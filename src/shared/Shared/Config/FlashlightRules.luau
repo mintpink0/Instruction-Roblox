@@ -5,7 +5,7 @@
 ]]
 
 return {
-	ToggleKey = Enum.KeyCode.F, -- 11/17 결정 (유니티는 좌클릭)
+	ToggleKey = Enum.UserInputType.MouseButton1, -- 좌클릭(유니티 동일). 11/17의 F 임시 결정은 P2-4에서 되돌림
 
 	Brightness = 2.2,
 	Range = 60,

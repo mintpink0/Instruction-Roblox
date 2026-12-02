@@ -13,6 +13,11 @@ local FlashlightService = {}
 local changed = Instance.new("BindableEvent")
 FlashlightService.Changed = changed.Event -- (player, on)
 
+-- 켜기 허용 여부(서버 가드). 배터리가 붙으면 BatteryService.Start가 덮어쓴다(빈 배터리·교체 중 거부).
+FlashlightService.CanTurnOn = function(player)
+	return true
+end
+
 local last = {}
 
 function FlashlightService.IsOn(player)
@@ -23,6 +28,9 @@ end
 function FlashlightService.Set(player, on)
 	local c = player.Character
 	if not c or c:GetAttribute("FlashlightOn") == on then
+		return
+	end
+	if on and not FlashlightService.CanTurnOn(player) then
 		return
 	end
 	c:SetAttribute("FlashlightOn", on)

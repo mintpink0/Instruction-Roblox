@@ -25,6 +25,7 @@ local nextFlicker = nil
 local flickerUntil = 0
 local noticeUntil = 0
 local swapStart = nil
+local dryFlashUntil = 0 -- 빈 손전등 딱깍 번쩍이 끝나는 시각(os.clock). 0 = 없음
 
 local function charge()
 	return player:GetAttribute("BatteryCharge") or 1
@@ -35,6 +36,9 @@ local function spare()
 end
 
 function BatteryController.ShowNotice(text, seconds)
+	if not ui.notice then
+		return -- HUD가 아직 없으면 알림을 띄울 곳이 없다
+	end
 	ui.notice.Text = text
 	ui.notice.Visible = true
 	noticeUntil = os.clock() + (seconds or 4)
@@ -42,10 +46,8 @@ end
 
 local function dryClick()
 	-- TODO 딱깍 소리(에셋 업로드 후)
+	dryFlashUntil = os.clock() + Rules.DryFlashSeconds -- 연타하면 끝 시각만 미룬다(타이머 여러 개 금지)
 	Flashlight.SetDryFlash(true)
-	task.delay(Rules.DryFlashSeconds, function()
-		Flashlight.SetDryFlash(false)
-	end)
 end
 
 local function onSwap(_, state)
@@ -60,6 +62,10 @@ local function onSwap(_, state)
 end
 
 local function updateLight(now)
+	if dryFlashUntil > 0 and now >= dryFlashUntil then
+		dryFlashUntil = 0
+		Flashlight.SetDryFlash(false)
+	end
 	local c = charge()
 	if c <= 0 then
 		Flashlight.SetOutput(Rules.DryFlashIntensity, 0.3, Rules.YellowColor)
@@ -91,6 +97,9 @@ local function updateLight(now)
 end
 
 local function updateHud(now)
+	if not ui.fill then
+		return -- HUD 바인딩 전
+	end
 	local c = charge()
 	local swapping = player:GetAttribute("BatterySwapping")
 	local shown = c
@@ -122,14 +131,17 @@ local function updateHud(now)
 end
 
 function BatteryController.Start()
-	local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD")
-	local bat = hud:WaitForChild("Battery")
-	ui.fill = bat.Body.Fill
-	ui.stroke = bat.Body:FindFirstChildOfClass("UIStroke")
-	ui.spare1 = bat.Spare1
-	ui.spare2 = bat.Spare2
-	ui.hint = bat.SwapHint
-	ui.notice = hud:WaitForChild("Notice")
+	-- HUD가 늦어도 빛 처리·교체 입력은 바로 동작하도록 UI 바인딩만 따로 기다린다. ui.fill이 마지막에 채워져 바인딩 완료 표시가 된다.
+	task.spawn(function()
+		local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD")
+		local bat = hud:WaitForChild("Battery")
+		ui.stroke = bat.Body:FindFirstChildOfClass("UIStroke")
+		ui.spare1 = bat.Spare1
+		ui.spare2 = bat.Spare2
+		ui.hint = bat.SwapHint
+		ui.notice = hud:WaitForChild("Notice")
+		ui.fill = bat.Body.Fill
+	end)
 
 	Flashlight.CanTurnOn = function()
 		if player:GetAttribute("BatterySwapping") then

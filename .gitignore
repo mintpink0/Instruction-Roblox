@@ -2,4 +2,8 @@
 *.rbxlx
 *.glb
 .env
-*mcp*.json
+*mcp
+*.json
+*.bat
+*.txt
+*rojo.exe

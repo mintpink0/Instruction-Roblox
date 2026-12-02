@@ -120,9 +120,12 @@ local function onInteract(_, inputState)
 end
 
 function InteractionController.Start()
-	local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD")
-	crosshair = hud:WaitForChild("Crosshair")
-	promptLabel = hud:WaitForChild("Prompt")
+	-- HUD가 늦게 와도 상호작용·외곽선은 바로 동작하도록 UI 바인딩만 따로 기다린다(update는 crosshair·promptLabel이 nil이면 건너뜀).
+	task.spawn(function()
+		local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD")
+		crosshair = hud:WaitForChild("Crosshair")
+		promptLabel = hud:WaitForChild("Prompt")
+	end)
 
 	highlight = Instance.new("Highlight")
 	highlight.Name = "InteractOutline"

@@ -18,6 +18,10 @@ GuiService.MenuClosed:Connect(function()
 end)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
-for _, name in ipairs({ "CameraController", "MovementController", "InteractionController", "FlashlightController", "BatteryController", "SensorController" }) do
-	require(Controllers:WaitForChild(name)).Start()
+-- 컨트롤러마다 따로 시작한다: 한 곳의 WaitForChild(HUD 등)가 지연돼도 뒤 컨트롤러(SensorController 등)가 멈추지 않는다.
+-- task.spawn은 처음 양보하기 전까지 바로 실행하므로 시작 순서는 그대로다.
+for _, name in ipairs({ "CameraController", "MovementController", "InteractionController", "FlashlightController", "BatteryController", "SensorController", "DevController" }) do
+	task.spawn(function()
+		require(Controllers:WaitForChild(name)).Start()
+	end)
 end

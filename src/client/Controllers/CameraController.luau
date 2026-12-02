@@ -25,6 +25,19 @@ local player = Players.LocalPlayer
 local character, humanoid, root
 local yaw, pitch = 0, 0 -- 도
 
+-- 내 몸은 내 화면에서 숨긴다(다른 플레이어에겐 보임). bind 때 한 번 + DescendantAdded로 새로 붙은 조각만 처리한다.
+-- Roblox 기본 투명도 컨트롤러가 값을 되돌리니(Play에서 확인), 바뀔 때만 다시 1로 잡는다 — 매 프레임 순회 없이 이벤트로.
+local function hideLocal(d)
+	if d:IsA("BasePart") or d:IsA("Decal") then
+		d.LocalTransparencyModifier = 1
+		d:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(function()
+			if d.LocalTransparencyModifier ~= 1 then
+				d.LocalTransparencyModifier = 1
+			end
+		end)
+	end
+end
+
 local function bind(char)
 	character = char
 	humanoid = char:WaitForChild("Humanoid")
@@ -32,6 +45,10 @@ local function bind(char)
 	humanoid.AutoRotate = false
 	local _, y = root.CFrame:ToOrientation()
 	yaw, pitch = math.deg(y), 0
+	for _, d in ipairs(char:GetDescendants()) do
+		hideLocal(d)
+	end
+	char.DescendantAdded:Connect(hideLocal)
 	char:GetAttributeChangedSignal("FaceLook"):Connect(function()
 		local v = char:GetAttribute("FaceLook")
 		if typeof(v) == "Vector3" then
@@ -61,7 +78,7 @@ end
 
 local function update()
 	local camera = workspace.CurrentCamera
-	if not CameraController.Enabled or not (root and root.Parent) then
+	if not CameraController.Enabled or not (root and root.Parent and humanoid) then
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -79,13 +96,6 @@ local function update()
 	local yawCF = CFrame.Angles(0, math.rad(yaw), 0)
 	camera.CFrame = CFrame.new(CameraController.GetEyePosition()) * yawCF * CFrame.Angles(math.rad(pitch), 0, 0)
 	root.CFrame = CFrame.new(root.Position) * yawCF
-
-	-- 내 몸은 내 화면에서 숨긴다(다른 플레이어에겐 보임)
-	for _, d in ipairs(character:GetDescendants()) do
-		if d:IsA("BasePart") or d:IsA("Decal") then
-			d.LocalTransparencyModifier = 1
-		end
-	end
 end
 
 function CameraController.Start()

@@ -203,13 +203,14 @@ return function()
 	local shared = need(ReplicatedStorage, "ReplicatedStorage", "Shared")
 	for _, n in { "Config", "Remotes", "ClientState", "UnityFrame" } do need(shared, "Shared", n) end
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "CameraSample")
+	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "DevCommand")
 	need(ServerScriptService, "ServerScriptService", "Main")
 	local services = need(ServerScriptService, "ServerScriptService", "Services")
-	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor" } do need(services, "Services", n, "Service") end
+	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Dev" } do need(services, "Services", n, "Service") end
 	local sps = StarterPlayer:FindFirstChild("StarterPlayerScripts")
 	need(sps, "StarterPlayerScripts", "ClientMain")
 	local controllers = need(sps, "StarterPlayerScripts", "Controllers")
-	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor" } do need(controllers, "Controllers", n, "Controller") end
+	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor", "Dev" } do need(controllers, "Controllers", n, "Controller") end
 	need(StarterGui, "StarterGui", "HUD")
 	need(ServerStorage, "ServerStorage", "RobloxTest_Templates_fix2")
 	if report(missing, "구조 누락", true) then pass("시스템 구조 정상") end

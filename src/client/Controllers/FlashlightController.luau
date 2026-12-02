@@ -1,5 +1,5 @@
 --[[
-	FlashlightController — F로 켜고 끄는 1인칭 손전등(내 화면). 정본: FlashlightRelay.cs.
+	FlashlightController — 좌클릭으로 켜고 끄는 1인칭 손전등(내 화면). 정본: FlashlightRelay.cs.
 	켜짐 상태는 서버에 알린다(캐릭터 속성 FlashlightOn) — 배터리 소모·다른 플레이어 표시에 쓴다.
 
 	배터리가 붙는 곳(다음 단계):
@@ -124,8 +124,10 @@ function FlashlightController.Start()
 	end)
 	ContextActionService:BindAction("NightDutyFlashlight", onToggle, false, Rules.ToggleKey)
 	player.CharacterAdded:Connect(function()
-		-- 리스폰하면 서버 속성이 새로 시작하므로 다시 알린다
-		remote:FireServer(isOn)
+		-- 리스폰: 서버 속성이 새로 시작한다. 로컬 상태를 밀어 넣지 않고 서버 값을 따른다(단방향).
+		-- 로컬 토글 여유 시간을 지워 매 프레임 syncFromServer가 바로 맞춘다.
+		lastLocalToggle = 0
+		syncFromServer()
 	end)
 	if Rules.StartsOn then
 		FlashlightController.SetOn(true)

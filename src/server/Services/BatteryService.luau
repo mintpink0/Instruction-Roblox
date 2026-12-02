@@ -21,6 +21,7 @@ local Remotes = ReplicatedStorage.Shared.Remotes
 local BatteryService = {}
 
 local charge = {} -- player -> 정확한 값(속성은 조금씩만 갱신)
+local swapGen = {} -- player -> 교체 세대. onSwap·ResetNight가 올려서, 이전 task.delay가 새 밤 상태를 덮어쓰지 못하게 한다.
 
 local function publish(player, force)
 	local c = charge[player]
@@ -39,6 +40,7 @@ function BatteryService.Get(player)
 end
 
 function BatteryService.ResetNight(player)
+	swapGen[player] = (swapGen[player] or 0) + 1
 	charge[player] = 1
 	player:SetAttribute("BatterySpare", 0)
 	player:SetAttribute("BatterySwapping", false)
@@ -68,12 +70,14 @@ local function onSwap(player)
 		return
 	end
 	local wasOn = FlashlightService.IsOn(player)
+	local gen = (swapGen[player] or 0) + 1
+	swapGen[player] = gen
 	player:SetAttribute("BatterySwapping", true)
 	player:SetAttribute("BatterySpare", spare - 1)
 	FlashlightService.Set(player, false)
 	task.delay(Rules.SwapSeconds, function()
-		if not player.Parent then
-			return
+		if not player.Parent or swapGen[player] ~= gen then
+			return -- 나갔거나, 그 사이 밤이 리셋·다시 교체되어 이 타이머는 낡았다
 		end
 		charge[player] = 1 -- 남은 양은 버린다
 		publish(player, true)
@@ -120,13 +124,12 @@ function BatteryService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		charge[p] = nil
+		swapGen[p] = nil
 	end)
-	-- 빈 배터리로 켜려 하면 되돌린다(클라이언트도 막지만 서버가 최종)
-	FlashlightService.Changed:Connect(function(player, on)
-		if on and ((charge[player] or 0) <= 0 or player:GetAttribute("BatterySwapping")) then
-			FlashlightService.Set(player, false)
-		end
-	end)
+	-- 빈 배터리·교체 중에는 켜기를 아예 거부한다(켰다가 되돌리면 판정 신호에 가짜 true→false가 들어간다). 서버가 최종.
+	FlashlightService.CanTurnOn = function(player)
+		return (charge[player] or 0) > 0 and not player:GetAttribute("BatterySwapping")
+	end
 	Remotes.BatterySwap.OnServerEvent:Connect(onSwap)
 	RunService.Heartbeat:Connect(step)
 end

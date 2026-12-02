@@ -196,8 +196,10 @@ local function register(model)
 	local kind = model:GetAttribute("Kind")
 	local path = model:GetAttribute("UnityPath") or ""
 	local locked = kind == "Sealed" or (path:find("LockerRoom/Locker", 1, true) ~= nil)
-	doors[model] = { parts = parts, progress = model:GetAttribute("OpenedAtStart") or 0 }
-	model:SetAttribute("IsOpen", false)
+	local start = model:GetAttribute("OpenedAtStart")
+	local progress = type(start) == "number" and start or (start == true and 1 or 0)
+	doors[model] = { parts = parts, progress = progress }
+	model:SetAttribute("IsOpen", progress > 0.5) -- 시작 자세와 상태 속성을 맞춘다
 	model:SetAttribute("Locked", locked)
 	model:SetAttribute("InteractKind", "Door")
 	refreshPrompt(model)

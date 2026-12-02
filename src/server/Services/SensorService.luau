@@ -16,7 +16,7 @@
 	센서는 기본이 꺼짐 — 밤이 시작할 때(P3) 또는 DevMode가 SetActive(player, true)를 부른다.
 
 	외부 API: Start, SetActive(player, on), IsActive(player), Reset(player), Emitted:Connect(function(player, signal)),
-			SetLog(on), GetDebug(player)
+			SetLog(on), GetDebug(player), NoteTeleport(player)
 ]]
 
 local Players = game:GetService("Players")
@@ -103,6 +103,17 @@ SensorService.SpaceAt = spaceAt
 -- 레이가 그대로 맞히고, 소유자 판단(ownerOf)도 같은 태그·속성으로 동작한다(다인 설계 후 추가).
 local candidates = {} -- inst -> { inst, id, kind }
 
+-- 문 모델의 움직이는 문짝(ClosedCFrame 파트). 등록 때 한 번 모아 두고 centerOf가 이 배열만 읽는다(0.1초 핫패스에서 GetDescendants 금지).
+local function collectDoorParts(model)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("ClosedCFrame") then
+			table.insert(parts, d)
+		end
+	end
+	return parts
+end
+
 local function register(inst)
 	local id = inst:GetAttribute("JudgeId")
 	if type(id) ~= "string" or id == "" then
@@ -112,7 +123,7 @@ local function register(inst)
 	if kind ~= "Box" and kind ~= "Point" and kind ~= "Door" then
 		return
 	end
-	candidates[inst] = { inst = inst, id = id, kind = kind }
+	candidates[inst] = { inst = inst, id = id, kind = kind, parts = kind == "Door" and collectDoorParts(inst) or nil }
 end
 
 local function centerOf(c)
@@ -120,12 +131,16 @@ local function centerOf(c)
 		return c.inst.Position
 	end
 	-- 문: 움직이는 문짝(ClosedCFrame 파트)의 중심(유니티 콜라이더 bounds 중심과 0.05 m 안팀 — SensorTests에서 확인)
+	-- 레지스트리 밖에서 만든 항목(SensorTests 등)은 parts가 없으니 한 번 모아서 쓴다.
+	local parts = c.parts
+	if not parts then
+		parts = collectDoorParts(c.inst)
+		c.parts = parts
+	end
 	local sum, n = Vector3.zero, 0
-	for _, d in ipairs(c.inst:GetDescendants()) do
-		if d:IsA("BasePart") and d:GetAttribute("ClosedCFrame") then
-			sum += d.Position
-			n += 1
-		end
+	for _, d in ipairs(parts) do
+		sum += d.Position
+		n += 1
 	end
 	return n > 0 and sum / n or nil
 end
@@ -363,6 +378,18 @@ function SensorService.SetActive(player, on)
 	end
 	st.active = on and true or false
 	resetState(st)
+	if st.active then
+		-- 켜는 순간 손전등 현재 상태를 한 번 보낸다(이후는 바뀔 때마다 Changed로).
+		emit(player, JudgeSignal.Flashlight(FlashlightService.IsOn(player)))
+	end
+end
+
+-- 순간이동(DevMode)·강제 이동 직후: 이전 발 위치를 지워 순간 이동이 달리기(Running true)로 읽히지 않게 한다. 전체 Reset은 하지 않는다.
+function SensorService.NoteTeleport(player)
+	local st = states[player]
+	if st then
+		st.lastFeetU = nil
+	end
 end
 
 function SensorService.IsActive(player)
@@ -411,6 +438,10 @@ local function stepAutoOpen()
 	end
 end
 
+local function badVector(v)
+	return v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z or v.Magnitude > 1e5
+end
+
 local function onCameraPacket(player, cf, fov, tablet)
 	local st = states[player]
 	if not st or typeof(cf) ~= "CFrame" or type(fov) ~= "number" or type(tablet) ~= "boolean" then
@@ -420,10 +451,8 @@ local function onCameraPacket(player, cf, fov, tablet)
 		return
 	end
 	local p, look, up = cf.Position, cf.LookVector, cf.UpVector
-	for _, v in ipairs({ p, look, up }) do
-		if v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z or v.Magnitude > 1e5 then
-			return
-		end
+	if badVector(p) or badVector(look) or badVector(up) then
+		return
 	end
 	if math.abs(look.Magnitude - 1) > 0.01 or math.abs(up.Magnitude - 1) > 0.01 then
 		return
@@ -489,6 +518,12 @@ function SensorService.Start()
 		end
 	end)
 
+	FlashlightService.Changed:Connect(function(player, on)
+		local st = states[player]
+		if st and st.active then
+			emit(player, JudgeSignal.Flashlight(on))
+		end
+	end)
 	cameraRemote.OnServerEvent:Connect(onCameraPacket)
 	DoorService.Accepted:Connect(onDoorAccepted)
 	RunService.Heartbeat:Connect(onHeartbeat)
