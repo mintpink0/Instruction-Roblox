@@ -1,0 +1,134 @@
+--[[
+	BatteryService — 플레이어별 손전등 배터리(서버 권한). 정본: FlashlightBattery.cs, FlashlightPower.cs.
+
+	Player 속성(클라이언트가 읽음): BatteryCharge(0~1), BatterySpare, BatterySwapping, BatterySwapBlocked
+	- 손전등이 켜져 있는 동안만 닳는다. 0이 되면 서버가 끈다.
+	- R(BatterySwap): 예비 하나 써서 1.2초 꺼졌다가 100%. 0.9 이상·정전 중엔 거부.
+
+	외부 API: AddSpare(player) -> bool(가득이면 false), SetSwapBlocked(player, bool),
+	          ResetNight(player)(100%, 예비 0), Get(player) -> charge, spare
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Rules = require(ReplicatedStorage.Shared.Config.BatteryRules)
+local FlashlightService = require(ServerScriptService.Services.FlashlightService)
+local Remotes = ReplicatedStorage.Shared.Remotes
+
+local BatteryService = {}
+
+local charge = {} -- player -> 정확한 값(속성은 조금씩만 갱신)
+
+local function publish(player, force)
+	local c = charge[player]
+	local shown = player:GetAttribute("BatteryCharge") or -1
+	if force or math.abs(shown - c) >= 0.002 or (c == 0 and shown ~= 0) then
+		player:SetAttribute("BatteryCharge", c)
+	end
+end
+
+local function notice(player, text)
+	Remotes.Notice:FireClient(player, text)
+end
+
+function BatteryService.Get(player)
+	return charge[player] or 0, player:GetAttribute("BatterySpare") or 0
+end
+
+function BatteryService.ResetNight(player)
+	charge[player] = 1
+	player:SetAttribute("BatterySpare", 0)
+	player:SetAttribute("BatterySwapping", false)
+	publish(player, true)
+end
+
+function BatteryService.AddSpare(player)
+	local spare = player:GetAttribute("BatterySpare") or 0
+	if spare >= Rules.PocketMax then
+		return false
+	end
+	player:SetAttribute("BatterySpare", spare + 1)
+	return true
+end
+
+function BatteryService.SetSwapBlocked(player, blocked)
+	player:SetAttribute("BatterySwapBlocked", blocked and true or false)
+end
+
+local function onSwap(player)
+	local c, spare = BatteryService.Get(player)
+	local refusal = Rules.SwapRefusal(c, spare, player:GetAttribute("BatterySwapping"), player:GetAttribute("BatterySwapBlocked"))
+	if refusal ~= nil then
+		if type(refusal) == "string" then
+			notice(player, refusal)
+		end
+		return
+	end
+	local wasOn = FlashlightService.IsOn(player)
+	player:SetAttribute("BatterySwapping", true)
+	player:SetAttribute("BatterySpare", spare - 1)
+	FlashlightService.Set(player, false)
+	task.delay(Rules.SwapSeconds, function()
+		if not player.Parent then
+			return
+		end
+		charge[player] = 1 -- 남은 양은 버린다
+		publish(player, true)
+		player:SetAttribute("BatterySwapping", false)
+		if wasOn then
+			FlashlightService.Set(player, true)
+		end
+	end)
+end
+
+local function step(dt)
+	for player, c in pairs(charge) do
+		if c > 0 and FlashlightService.IsOn(player) then
+			c = math.max(0, c - dt / Rules.FullSeconds)
+			charge[player] = c
+			if c <= 0 then
+				FlashlightService.Set(player, false)
+				notice(player, Rules.Text.Empty)
+			end
+			publish(player, false)
+		end
+	end
+end
+
+function BatteryService.Start()
+	local function add(player)
+		BatteryService.ResetNight(player)
+		player:SetAttribute("BatterySwapBlocked", false)
+		if RunService:IsStudio() then
+			-- 테스트용(Studio만): Player 속성 DebugBattery = Vector2(충전량, 예비)
+			player:GetAttributeChangedSignal("DebugBattery"):Connect(function()
+				local v = player:GetAttribute("DebugBattery")
+				if typeof(v) == "Vector2" then
+					charge[player] = math.clamp(v.X, 0, 1)
+					player:SetAttribute("BatterySpare", math.clamp(math.floor(v.Y), 0, Rules.PocketMax))
+					publish(player, true)
+				end
+			end)
+		end
+	end
+	Players.PlayerAdded:Connect(add)
+	for _, p in ipairs(Players:GetPlayers()) do
+		add(p)
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		charge[p] = nil
+	end)
+	-- 빈 배터리로 켜려 하면 되돌린다(클라이언트도 막지만 서버가 최종)
+	FlashlightService.Changed:Connect(function(player, on)
+		if on and ((charge[player] or 0) <= 0 or player:GetAttribute("BatterySwapping")) then
+			FlashlightService.Set(player, false)
+		end
+	end)
+	Remotes.BatterySwap.OnServerEvent:Connect(onSwap)
+	RunService.Heartbeat:Connect(step)
+end
+
+return BatteryService

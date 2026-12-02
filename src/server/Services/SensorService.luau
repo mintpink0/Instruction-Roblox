@@ -1,0 +1,497 @@
+--[[
+	SensorService — 플레이어 센서 허브(서버 권한). 정본: SpaceZones.cs, PlayerSensors.cs, GazeProbe.cs, FinalRuleRelay.cs, DoorRelay.cs.
+
+	구조(D안, 2026-12-03 확정)
+	- 위치 기반(공간·구역·자세·달리기)은 서버가 참조 캐릭터 위치로 직접 재는다.
+	- 클라이언트(SensorController)는 카메라 상태(CFrame·시야각·태블릿)만 10Hz로 보낸다. 서버는 이 패킷에서
+	  «최신 카메라 상태»만 갱신한다. 레이캐스트와 GazeSample 발행은 아래 Heartbeat 누산기가 한다(패킷 도착 시각과 무관).
+	- 누산기는 유니티 PlayerSensors와 같은 방식(acc += dt; while acc >= 0.1)이다. Time.time 게이트는 쓰지 않는다.
+	- Core로 나가는 값은 모두 유니티 미터·유니티 yaw다(UnityFrame 한 곳에서만 환산). 센서 내부 판정(상자·레이)은 stud 그대로.
+
+	한 샘플의 신호 순서(유니티 실행 순서를 따름):
+	  (Tick — NightRunDriver, 아직 없음) → 신호 구역 ZoneEntered/Exited → 공간 SpaceExited → SpaceEntered → GazeSample
+	  → PlayerPose → LookPitch → Running(바뀔 때만) → BeamSample. 문 명령(DoorCommandAccepted)은 문이 수락한 자리에서 바로.
+
+	다인: 모든 신호에 대상 플레이어를 싣는다(JudgeSignal.ForPlayer). 플레이어 없이 온 연출 문 명령은 귀속을 추정하지 않고 보내지 않는다(다인 규칙 스펙 대기).
+	센서는 기본이 꺼짐 — 밤이 시작할 때(P3) 또는 DevMode가 SetActive(player, true)를 부른다.
+
+	외부 API: Start, SetActive(player, on), IsActive(player), Reset(player), Emitted:Connect(function(player, signal)),
+			SetLog(on), GetDebug(player)
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Core = Shared.Core
+local MapData = require(Shared.MapData)
+local UnityFrame = require(Shared.UnityFrame)
+local PlayerRules = require(Shared.Config.PlayerRules)
+local Signal = require(Core.Signal)
+local Vocabulary = require(Core.Vocabulary)
+local JudgeSignal = require(Core.JudgeSignal)
+local SensingRules = require(Core.SensingRules)
+local DoorService = require(script.Parent.DoorService)
+local FlashlightService = require(script.Parent.FlashlightService)
+
+local K = Vocabulary.SignalKind
+local Space = Vocabulary.SpaceId
+local Src = Vocabulary.ActionSource
+
+local STEP = MapData.SampleSeconds -- 0.1·바꾸지 말 것(PlayerSensors.stepSeconds)
+local MAX_STEPS_PER_FRAME = 50
+local RUN_SPEED_MPS = 3.5 -- FinalRuleRelay.RunSpeed
+local GAZE_MAX_METERS = 30 -- GazeProbe.maxDistance
+local CAMERA_CLAMP_STUDS = 3.5 -- 클라이언트 카메라가 서버 눈에서 이보다 멀면 서버 눈으로 보정
+local CAMERA_STALE_SECONDS = 0.5
+local PACKET_MIN_INTERVAL = 0.03
+local MAX_RAY_SKIPS = 16
+-- 빔 가림 검사: 유니티는 «첫 충돌이 기준점의 소품(부모 아래)이면 보인다». Roblox 기준점 파트는 소품 밖에 있어
+-- 소품을 찾을 수 없다 → 기준점 근처(이 거리 이내)에서 맞은 첚 하는 충돌은 소품으로 본다. 근사치 — P3 때 Play에서 확인.
+local BEAM_PROP_SLACK_METERS = 1.0
+
+local SensorService = {}
+SensorService.Emitted = Signal.new() -- (player, signal)
+
+local cameraRemote = Shared.Remotes:WaitForChild("CameraSample")
+
+local states = {} -- player -> 상태
+local logOn = false
+local autoOpen = {} -- 문 model -> { player, id, reported }
+
+-- ── 맵 데이터 ──
+local function makeBox(b)
+	local h = b.Size / 2
+	return { min = b.Center - h, max = b.Center + h }
+end
+
+-- 유니티 Bounds.Contains는 경계를 포함한다.
+local function inBox(b, p)
+	return p.X >= b.min.X and p.X <= b.max.X and p.Y >= b.min.Y and p.Y <= b.max.Y and p.Z >= b.min.Z and p.Z <= b.max.Z
+end
+
+local zones = {}
+for _, z in ipairs(MapData.Zones) do
+	local space = Space[z.Space]
+	assert(space ~= nil, "MapData Zone Space 없음: " .. tostring(z.Space))
+	table.insert(zones, { space = z.OutOfScope and Space.None or space, box = makeBox(z.Box) })
+end
+local signalZones = {}
+for _, z in ipairs(MapData.SignalZones) do
+	table.insert(signalZones, { id = z.Id, box = makeBox(z.Box) })
+end
+local building = makeBox(MapData.Building)
+
+-- SpaceZones.SpaceAt: 방 상자를 순서대로 검사해 처음 포함하는 것, 없으면 건물 안이면 복도, 밖이면 None.
+-- (경계에서 직전 공간을 유지하는 규칙은 없다 — 소스 확인 2026-12-03.)
+local function spaceAt(p)
+	for _, z in ipairs(zones) do
+		if inBox(z.box, p) then
+			return z.space
+		end
+	end
+	return inBox(building, p) and Space.Corridor or Space.None
+end
+SensorService.SpaceAt = spaceAt
+
+-- ── 판정 대상 레지스트리 ──
+-- kind: Box(단단한 콜라이더=응시 후보·가림) / Point(기준점만) / Door(Openable 모델). 
+-- 응시 후보는 Box·Door만 — 유니티도 «트리거가 아닌 콜라이더가 있는 대상»만 후보다.
+-- 확장 지점: 클라이언트 전용 오브젝트를 대신할 논리 바운딩 박스는 이 레지스트리에 Box 파트(CanQuery 켜고 투명)로 등록하면
+-- 레이가 그대로 맞히고, 소유자 판단(ownerOf)도 같은 태그·속성으로 동작한다(다인 설계 후 추가).
+local candidates = {} -- inst -> { inst, id, kind }
+
+local function register(inst)
+	local id = inst:GetAttribute("JudgeId")
+	if type(id) ~= "string" or id == "" then
+		return
+	end
+	local kind = inst:IsA("Model") and "Door" or inst:GetAttribute("JudgeKind")
+	if kind ~= "Box" and kind ~= "Point" and kind ~= "Door" then
+		return
+	end
+	candidates[inst] = { inst = inst, id = id, kind = kind }
+end
+
+local function centerOf(c)
+	if c.kind == "Box" then
+		return c.inst.Position
+	end
+	-- 문: 움직이는 문짝(ClosedCFrame 파트)의 중심(유니티 콜라이더 bounds 중심과 0.05 m 안팀 — SensorTests에서 확인)
+	local sum, n = Vector3.zero, 0
+	for _, d in ipairs(c.inst:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("ClosedCFrame") then
+			sum += d.Position
+			n += 1
+		end
+	end
+	return n > 0 and sum / n or nil
+end
+SensorService.CenterOf = centerOf
+
+local function ownerOf(part)
+	local inst = part
+	while inst and inst ~= workspace do
+		local c = candidates[inst]
+		if c then
+			return c
+		end
+		inst = inst.Parent
+	end
+	return nil
+end
+
+-- 단단한 콜라이더로 볼 파트: CanCollide 또는 판정 대상(상자는 CanCollide 꺼져 있음) 또는 움직이는 문짝(움직이는 동안 CanCollide를 끈다).
+local function isSolid(part)
+	return part.CanCollide or part:GetAttribute("ClosedCFrame") ~= nil or CollectionService:HasTag(part, "JudgeTarget")
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- 척터 자신의 콜라이더와 단단하지 않은 파트를 건너뛴 첫 충돌(유니티 Raycast + QueryTriggerInteraction.Ignore 와 같은 뜯).
+local function firstSolid(character, origin, vec)
+	local ignore = { character }
+	for _ = 1, MAX_RAY_SKIPS do
+		rayParams.FilterDescendantsInstances = ignore
+		local r = workspace:Raycast(origin, vec, rayParams)
+		if not r then
+			return nil
+		end
+		if isSolid(r.Instance) then
+			return r
+		end
+		table.insert(ignore, r.Instance)
+	end
+	return nil
+end
+
+-- ── 플레이어 상태 ──
+local function newState()
+	return {
+		active = false,
+		acc = 0,
+		cam = nil, -- { cf, fov, tablet, t } 최신 카메라 상태
+		lastPacket = 0,
+		space = Space.None,
+		inZone = {},
+		gazeId = "",
+		lastFeetU = nil,
+		running = false,
+		clamped = false, -- 마지막 샘플에서 카메라 위치를 서버 눈으로 보정했는지(디버그)
+	}
+end
+
+local function emit(player, signal)
+	local s = JudgeSignal.ForPlayer(signal, player)
+	if logOn then
+		print(("[센서] %s %s space=%s id=%q flag=%s value=%.2f"):format(player.Name, tostring(Vocabulary.SignalKindName[s.Kind]), tostring(Vocabulary.SpaceIdName[s.Space]), s.TargetId, tostring(s.Flag), s.Value))
+	end
+	SensorService.Emitted:Fire(player, s)
+end
+
+local function characterParts(player)
+	local c = player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart")
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if not (root and hum) or hum.Health <= 0 then
+		return nil
+	end
+	return c, root, hum
+end
+
+-- 발바닥과 눈 위치(서버 기준). CameraController.GetEyePosition과 같은 식.
+local function bodyPoints(root, hum)
+	local p = root.Position
+	local feetY = p.Y - root.Size.Y / 2 - hum.HipHeight
+	return Vector3.new(p.X, feetY, p.Z), Vector3.new(p.X, feetY + PlayerRules.EyeHeight, p.Z)
+end
+
+-- 최신 카메라 상태. 패킷이 없거나 끊겼으면 몸 방향(수평)으로 대신한다.
+local function cameraState(st, root, eye)
+	local cam = st.cam
+	if not cam or os.clock() - cam.t > CAMERA_STALE_SECONDS then
+		st.clamped = false
+		return eye, root.CFrame.LookVector, Vector3.yAxis, 70, false
+	end
+	local pos = cam.cf.Position
+	st.clamped = (pos - eye).Magnitude > CAMERA_CLAMP_STUDS
+	if st.clamped then
+		pos = eye
+	end
+	return pos, cam.cf.LookVector, cam.cf.UpVector, cam.fov, cam.tablet
+end
+
+-- GazeProbe.Probe: 원뿔 10° 안에서 가려지지 않은 대상 중 각도가 가장 작은 것. 없으면 기준점 레이의 첫 판정 충돌체(벽이면 빈 ID).
+-- 기준점 높이 v는 유니티 뷰포트 Y(아래 0 → 위 1). Roblox 픽셀 Y가 아니라 수직 FOV로 직접 계산한다.
+local function probeGaze(character, origin, look, up, fov, tablet)
+	local v = SensingRules.GazeViewportY(tablet)
+	local dir = (look + up * (math.tan(math.rad(fov) / 2) * (2 * v - 1))).Unit
+	local maxStud = UnityFrame.ToStuds(GAZE_MAX_METERS)
+	local minStud = UnityFrame.ToStuds(0.01)
+
+	local best, bestAngle
+	for _, c in pairs(candidates) do
+		if c.kind == "Point" then
+			continue
+		end
+		local center = centerOf(c)
+		if not center then
+			continue
+		end
+		local to = center - origin
+		local dist = to.Magnitude
+		if dist > maxStud or dist < minStud then
+			continue
+		end
+		local angle = UnityFrame.AngleDegrees(dir, to)
+		if angle > SensingRules.GazeConeDegrees or (bestAngle and angle >= bestAngle) then
+			continue
+		end
+		local hit = firstSolid(character, origin, to)
+		local owner = hit and ownerOf(hit.Instance)
+		if hit == nil or owner == c then
+			best, bestAngle = c, angle
+		end
+	end
+	if best then
+		return best.id
+	end
+
+	local hit = firstSolid(character, origin, dir * maxStud)
+	local owner = hit and ownerOf(hit.Instance)
+	return owner and owner.id or ""
+end
+SensorService.ProbeGaze = probeGaze
+
+-- FinalRuleRelay.LitTarget: 손전등이 켜져 있으면 원뿔 15·사거리 안에서 가려지지 않은 rule.* 기준점 중 가장 가까운 것.
+-- 베터리 10% 미만일 때 5 m(NightRun.BeamRange)는 밤 상태가 생기는 P3에서 연결한다.
+local function litTarget(player, character, origin, look)
+	if not FlashlightService.IsOn(player) then
+		return ""
+	end
+	local originU, forwardU = UnityFrame.PointToUnity(origin), UnityFrame.DirToUnity(look)
+	local slack = UnityFrame.ToStuds(BEAM_PROP_SLACK_METERS)
+	local best, bestD = "", math.huge
+	for _, c in pairs(candidates) do
+		if c.kind ~= "Point" or c.id:sub(1, 5) ~= "rule." then
+			continue
+		end
+		local point = c.inst.Position
+		local pointU = UnityFrame.PointToUnity(point)
+		if not SensingRules.InBeam(originU, forwardU, pointU, SensingRules.BeamRange) then
+			continue
+		end
+		local d = (pointU - originU).Magnitude
+		if d >= bestD then
+			continue
+		end
+		local hit = firstSolid(character, origin, point - origin)
+		if hit == nil or (hit.Position - point).Magnitude <= slack then
+			best, bestD = c.id, d
+		end
+	end
+	return best
+end
+
+-- ── 한 샘플(0.1초) ──
+local function sample(player, st, character, root, hum)
+	local feet, eye = bodyPoints(root, hum)
+	local feetU = UnityFrame.PointToUnity(feet)
+
+	-- ① SpaceZones(실행 순서 40): 신호 구역 → 공간
+	for i, z in ipairs(signalZones) do
+		local inside = inBox(z.box, feet)
+		if inside ~= (st.inZone[i] or false) then
+			st.inZone[i] = inside
+			emit(player, JudgeSignal.Target(inside and K.ZoneEntered or K.ZoneExited, z.id))
+		end
+	end
+	local space = spaceAt(feet)
+	if space ~= st.space then
+		if st.space ~= Space.None then
+			emit(player, JudgeSignal.OfSpace(K.SpaceExited, st.space))
+		end
+		st.space = space
+		if space ~= Space.None then
+			emit(player, JudgeSignal.OfSpace(K.SpaceEntered, space))
+		end
+	end
+
+	-- ② PlayerSensors(50): 응시. 대상이 없어도 빈 ID로 반드시 보낸다.
+	local origin, look, up, fov, tablet = cameraState(st, root, eye)
+	st.gazeId = probeGaze(character, origin, look, up, fov, tablet)
+	emit(player, JudgeSignal.Gaze(st.gazeId, STEP))
+
+	-- ③ FinalRuleRelay: 자세(몸 방향 yaw, 카메라 아님), 고개, 달리기(바뀔 때만), 비춤
+	emit(player, JudgeSignal.Pose(feetU, UnityFrame.YawDegrees(root.CFrame.LookVector)))
+	emit(player, JudgeSignal.Pitch(UnityFrame.PitchDegrees(look)))
+	if st.lastFeetU then
+		local running = SensingRules.HorizontalDistance(feetU, st.lastFeetU) / STEP > RUN_SPEED_MPS
+		if running ~= st.running then
+			st.running = running
+			emit(player, JudgeSignal.Run(running))
+		end
+	end
+	st.lastFeetU = feetU
+	emit(player, JudgeSignal.Beam(litTarget(player, character, origin, look), STEP))
+end
+
+local function resetState(st)
+	st.acc = 0
+	st.space = Space.None
+	st.inZone = {}
+	st.gazeId = ""
+	st.lastFeetU = nil
+	st.running = false
+end
+
+-- 밤이 다시 시작될 때(NightRestarted) 지금 공간·구역 기억을 비워 다음 샘플에 다시 보낸다(SpaceZones.OnNightRestarted).
+function SensorService.Reset(player)
+	local st = states[player]
+	if st then
+		resetState(st)
+	end
+end
+
+function SensorService.SetActive(player, on)
+	local st = states[player]
+	if not st then
+		return
+	end
+	st.active = on and true or false
+	resetState(st)
+end
+
+function SensorService.IsActive(player)
+	local st = states[player]
+	return st ~= nil and st.active
+end
+
+function SensorService.SetLog(on)
+	logOn = on and true or false
+end
+
+function SensorService.GetDebug(player)
+	local st = states[player]
+	if not st then
+		return nil
+	end
+	return { space = st.space, gazeId = st.gazeId, running = st.running, clamped = st.clamped, hasCamera = st.cam ~= nil }
+end
+
+-- ── 문 신호(DoorRelay) ──
+local function onDoorAccepted(model, isClose, source, player)
+	local id = model:GetAttribute("JudgeId")
+	local st = player and states[player]
+	autoOpen[model] = nil
+	if type(id) ~= "string" or not st or not st.active then
+		return -- JudgeId 없는 문은 판정 대상이 아니다. 플레이어 없는 연출 문은 다인 규칙 스펙 전까지 신호를 만들지 않는다.
+	end
+	emit(player, JudgeSignal.DoorCommand(id, isClose, source))
+	-- 자동 개방을 «보았다» — 연출이 여는 동작이 진행되는 동안 플레이어가 그 문을 응시하면 한 번만.
+	if source == Src.Direction and not isClose then
+		autoOpen[model] = { player = player, id = id, reported = false }
+	end
+end
+
+local function stepAutoOpen()
+	for model, e in pairs(autoOpen) do
+		if not DoorService.IsMoving(model) then
+			autoOpen[model] = nil
+		elseif not e.reported then
+			local st = states[e.player]
+			if st and st.active and st.gazeId == e.id then
+				e.reported = true
+				emit(e.player, JudgeSignal.Target(K.DoorAutoOpenObserved, e.id))
+			end
+		end
+	end
+end
+
+local function onCameraPacket(player, cf, fov, tablet)
+	local st = states[player]
+	if not st or typeof(cf) ~= "CFrame" or type(fov) ~= "number" or type(tablet) ~= "boolean" then
+		return
+	end
+	if fov ~= fov or fov < 20 or fov > 120 then
+		return
+	end
+	local p, look, up = cf.Position, cf.LookVector, cf.UpVector
+	for _, v in ipairs({ p, look, up }) do
+		if v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z or v.Magnitude > 1e5 then
+			return
+		end
+	end
+	if math.abs(look.Magnitude - 1) > 0.01 or math.abs(up.Magnitude - 1) > 0.01 then
+		return
+	end
+	local now = os.clock() -- 벽시계와 같이 흐른다(time()은 Studio에서 벽시계보다 훨씬 느리게 흐른 적이 있었다)
+	if now - st.lastPacket < PACKET_MIN_INTERVAL then
+		return
+	end
+	st.lastPacket = now
+	-- 최신 상태만 갱신한다. 샘플링과 신호 발행은 Heartbeat 누산기가 한다.
+	st.cam = { cf = cf, fov = fov, tablet = tablet, t = now }
+end
+
+local function onHeartbeat(dt)
+	for player, st in pairs(states) do
+		if not st.active then
+			continue
+		end
+		local character, root, hum = characterParts(player)
+		if not character then
+			st.acc = 0
+			continue
+		end
+		-- 고정 간격 누산: 프레임 지터가 샘플을 밀지 않아 3초 응시가 정확히 3초가 된다.
+		st.acc += dt
+		local steps = 0
+		while st.acc >= STEP do
+			st.acc -= STEP
+			steps += 1
+			if steps > MAX_STEPS_PER_FRAME then
+				warn(("[SensorService] 한 프레임에 %d 샘플을 넘겼습니다. 남은 %.2f초를 버립니다."):format(MAX_STEPS_PER_FRAME, st.acc))
+				st.acc = 0
+				break
+			end
+			sample(player, st, character, root, hum)
+		end
+	end
+	stepAutoOpen()
+end
+
+function SensorService.Start()
+	for _, inst in ipairs(CollectionService:GetTagged("JudgeTarget")) do
+		register(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("JudgeTarget"):Connect(register)
+	CollectionService:GetInstanceRemovedSignal("JudgeTarget"):Connect(function(inst)
+		candidates[inst] = nil
+	end)
+
+	local function onPlayer(player)
+		states[player] = states[player] or newState()
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, p in ipairs(Players:GetPlayers()) do
+		onPlayer(p)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		states[player] = nil
+		for model, e in pairs(autoOpen) do
+			if e.player == player then
+				autoOpen[model] = nil
+			end
+		end
+	end)
+
+	cameraRemote.OnServerEvent:Connect(onCameraPacket)
+	DoorService.Accepted:Connect(onDoorAccepted)
+	RunService.Heartbeat:Connect(onHeartbeat)
+end
+
+return SensorService

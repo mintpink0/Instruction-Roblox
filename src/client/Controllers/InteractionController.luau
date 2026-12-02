@@ -1,0 +1,140 @@
+--[[
+	InteractionController — 조준선 상호작용. 정본: PlayerInteractor / InteractionHud / InteractionOutline.
+	- 카메라에서 구(반경 AimRadius)를 한 번 쏘서 "처음 맞은 것 하나"만 대상. 벽 뒤·옆은 자연히 제외.
+	- 맞은 조각의 조상 중 "Interactable" 태그가 붙은 것이 대상, 거리 ≤ 대상 Range.
+	- 대상이 있으면 조준선 밝히기 + 안내 한 줄(Prompt 속성) + Highlight 외곽선.
+	- [E] → 서버에 InteractRequest(대상). 결과 반영은 서버가 한다.
+	- 붙잡힘·일시정지·태블릿 확대 중에는 대상 없음.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Rules = require(ReplicatedStorage.Shared.Config.InteractionRules)
+local ClientState = require(ReplicatedStorage.Shared.ClientState)
+local remote = ReplicatedStorage.Shared.Remotes.InteractRequest
+
+local InteractionController = {}
+
+local player = Players.LocalPlayer
+local targetChanged = Instance.new("BindableEvent")
+local interacted = Instance.new("BindableEvent")
+InteractionController.TargetChanged = targetChanged.Event -- (target | nil)
+InteractionController.Interacted = interacted.Event -- (target) 클라이언트 쪽 즉시 반응용
+
+local currentTarget = nil
+local outlineT = 0
+local crosshair, promptLabel
+local highlight
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+
+local maxRange = math.max(Rules.DefaultRange, Rules.PickupRange)
+
+local function findInteractable(inst)
+	while inst and inst ~= workspace do
+		if CollectionService:HasTag(inst, Rules.Tag) then
+			return inst
+		end
+		inst = inst.Parent
+	end
+	return nil
+end
+
+local function aim()
+	if ClientState.InteractionBlocked() then
+		return nil
+	end
+	local camera = workspace.CurrentCamera
+	params.FilterDescendantsInstances = { player.Character }
+	local origin = camera.CFrame.Position
+	local hit = workspace:Spherecast(origin, Rules.AimRadius, camera.CFrame.LookVector * maxRange, params)
+	if not hit then
+		return nil
+	end
+	local target = findInteractable(hit.Instance)
+	if not target or target:GetAttribute("Enabled") == false then
+		return nil
+	end
+	local range = target:GetAttribute("Range") or Rules.DefaultRange
+	if hit.Distance > range then
+		return nil
+	end
+	return target
+end
+
+function InteractionController.GetTarget()
+	return currentTarget
+end
+
+local function setTarget(target)
+	if target == currentTarget then
+		return
+	end
+	currentTarget = target
+	outlineT = 0
+	highlight.Adornee = target
+	highlight.Enabled = target ~= nil
+	targetChanged:Fire(target)
+end
+
+local function update(dt)
+	setTarget(aim())
+
+	-- 조준선 밝기
+	local goal = currentTarget and Rules.CrosshairActiveAlpha or Rules.CrosshairIdleAlpha
+	if crosshair then
+		local a = 1 - crosshair.BackgroundTransparency
+		a += (goal - a) * math.min(1, dt * Rules.CrosshairFadeSpeed)
+		crosshair.BackgroundTransparency = 1 - a
+		crosshair.Visible = not ClientState.Get("TabletZoomed")
+	end
+
+	-- 안내 한 줄
+	if promptLabel then
+		local text = currentTarget and currentTarget:GetAttribute("Prompt") or ""
+		promptLabel.Text = text
+		promptLabel.Visible = text ~= ""
+	end
+
+	-- 외곽선 페이드
+	if currentTarget then
+		outlineT = math.min(1, outlineT + dt / Rules.OutlineFade)
+		highlight.OutlineTransparency = 1 - Rules.OutlineAlpha * outlineT
+	end
+end
+
+local function onInteract(_, inputState)
+	if inputState ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if not currentTarget or ClientState.InteractionBlocked() then
+		return Enum.ContextActionResult.Pass
+	end
+	remote:FireServer(currentTarget)
+	interacted:Fire(currentTarget)
+	return Enum.ContextActionResult.Sink
+end
+
+function InteractionController.Start()
+	local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD")
+	crosshair = hud:WaitForChild("Crosshair")
+	promptLabel = hud:WaitForChild("Prompt")
+
+	highlight = Instance.new("Highlight")
+	highlight.Name = "InteractOutline"
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = Rules.OutlineColor
+	highlight.OutlineTransparency = 1
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Enabled = false
+	highlight.Parent = workspace.CurrentCamera
+
+	ContextActionService:BindAction("NightDutyInteract", onInteract, false, Rules.Key)
+	RunService:BindToRenderStep("NightDutyInteract", Enum.RenderPriority.Camera.Value + 2, update)
+end
+
+return InteractionController

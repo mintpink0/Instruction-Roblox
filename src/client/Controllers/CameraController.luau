@@ -1,0 +1,100 @@
+--[[
+	CameraController — 1인칭 고정 시점. 정본: FPController.CameraLook.
+	눈높이 = 발바닥 + EyeHeight, 상하 −85°~85°, 몸은 좌우 회전만 따라감.
+	Roblox 기본 카메라는 상하 80°에서 막히므로 Scriptable로 직접 움직인다.
+
+	CameraController.Enabled = false 면 카메라를 건드리지 않는다(연출이 카메라를 가져갈 때).
+
+	서버가 순간이동·연출 뒤 시선을 정할 때: 캐릭터 속성 "FaceLook" = Vector3(yaw°, pitch°, 아무 값)
+	— 값이 바뀔 때마다 그 방향으로 돌린다(같은 방향을 다시 주려면 Z를 바꾼다).
+	yaw 0 = −Z 방향, −90 = +X, 90 = −X.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PlayerRules = require(ReplicatedStorage.Shared.Config.PlayerRules)
+local ClientState = require(ReplicatedStorage.Shared.ClientState)
+
+local CameraController = {}
+CameraController.Enabled = true
+
+local player = Players.LocalPlayer
+local character, humanoid, root
+local yaw, pitch = 0, 0 -- 도
+
+local function bind(char)
+	character = char
+	humanoid = char:WaitForChild("Humanoid")
+	root = char:WaitForChild("HumanoidRootPart")
+	humanoid.AutoRotate = false
+	local _, y = root.CFrame:ToOrientation()
+	yaw, pitch = math.deg(y), 0
+	char:GetAttributeChangedSignal("FaceLook"):Connect(function()
+		local v = char:GetAttribute("FaceLook")
+		if typeof(v) == "Vector3" then
+			CameraController.SetLook(v.X, v.Y)
+		end
+	end)
+end
+
+function CameraController.GetLook()
+	return yaw, pitch
+end
+
+function CameraController.SetLook(newYaw, newPitch)
+	yaw = newYaw
+	pitch = math.clamp(newPitch, PlayerRules.PitchMin, PlayerRules.PitchMax)
+end
+
+-- 발바닥 기준 눈 위치
+function CameraController.GetEyePosition()
+	if not (root and humanoid) then
+		return nil
+	end
+	local p = root.Position
+	local feetY = p.Y - root.Size.Y / 2 - humanoid.HipHeight
+	return Vector3.new(p.X, feetY + PlayerRules.EyeHeight, p.Z)
+end
+
+local function update()
+	local camera = workspace.CurrentCamera
+	if not CameraController.Enabled or not (root and root.Parent) then
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+
+	if not ClientState.Get("Paused") then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		if not ClientState.Get("Caught") then
+			local d = UserInputService:GetMouseDelta()
+			local s = PlayerRules.LookDegreesPerPixel
+			yaw -= d.X * s
+			pitch = math.clamp(pitch - d.Y * s, PlayerRules.PitchMin, PlayerRules.PitchMax)
+		end
+	end
+
+	local yawCF = CFrame.Angles(0, math.rad(yaw), 0)
+	camera.CFrame = CFrame.new(CameraController.GetEyePosition()) * yawCF * CFrame.Angles(math.rad(pitch), 0, 0)
+	root.CFrame = CFrame.new(root.Position) * yawCF
+
+	-- 내 몸은 내 화면에서 숨긴다(다른 플레이어에겐 보임)
+	for _, d in ipairs(character:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			d.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+function CameraController.Start()
+	UserInputService.MouseIconEnabled = false
+	if player.Character then
+		task.spawn(bind, player.Character)
+	end
+	player.CharacterAdded:Connect(bind)
+	RunService:BindToRenderStep("NightDutyCamera", Enum.RenderPriority.Camera.Value + 1, update)
+end
+
+return CameraController

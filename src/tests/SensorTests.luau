@@ -1,0 +1,150 @@
+--[[
+	SensorTests — UnityFrame(좌표·yaw 환산)와 SensorService의 정적 판정(공간·문 중심)을 유니티 실측값으로 고정한다.
+	실행: require(game.ServerStorage.DevTools.SensorTests).run() → { pass, fail, lines }
+	유니티 실측값(2026-12-03, PlayScene): ShiftEndPhone (31.292, 2.110, 47.475) m, 대상 콜라이더 bounds 중심(아래 DOOR_CENTERS·BOX_CENTERS).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
+local MapData = require(ReplicatedStorage.Shared.MapData)
+local Space = require(ReplicatedStorage.Shared.Core.Vocabulary).SpaceId
+local SensorService = require(ServerScriptService.Services.SensorService)
+
+-- 문: 유니티 판정 콜라이더 bounds 중심(m)
+local DOOR_CENTERS = {
+	["corridor.door.11"] = Vector3.new(49.41, 1.80, 49.03),
+	["science.door"] = Vector3.new(53.68, 1.80, 41.07),
+	["toilet.stall.inner"] = Vector3.new(5.23, 2.64, 33.70),
+	["corridor.door.auto"] = Vector3.new(44.00, 2.59, 44.05),
+	["toilet.door"] = Vector3.new(-2.18, 2.59, 33.99),
+	["corridor.door.back"] = Vector3.new(30.06, 2.59, 38.00),
+	["toilet.stall.outer"] = Vector3.new(3.23, 2.64, 33.70),
+}
+-- 상자: 유니티 BoxCollider 중심(m)
+local BOX_CENTERS = {
+	["inspect.T-2"] = Vector3.new(3.86, 2.64, 34.18),
+	["inspect.C-3"] = Vector3.new(52.74, 1.73, 33.16),
+	["inspect.K-1"] = Vector3.new(32.86, 2.33, 47.56),
+	["inspect.L-1"] = Vector3.new(9.82, 1.94, 43.76),
+}
+
+local M = {}
+
+function M.run()
+	local DOOR_CENTERS, BOX_CENTERS = table.clone(DOOR_CENTERS), table.clone(BOX_CENTERS) -- 다시 실행해도 같은 결과가 나오게 사본으로 쓴다
+	local pass, fail, lines = 0, 0, {}
+	local function check(ok, name, detail)
+		if ok then
+			pass += 1
+		else
+			fail += 1
+			table.insert(lines, "실패: " .. name .. (detail and (" — " .. detail) or ""))
+		end
+	end
+	local function near(a, b, tol)
+		return (a - b).Magnitude <= tol
+	end
+
+	-- 1. 왽복 변환 (유니티 → Roblox → 유니티, Roblox → 유니티 → Roblox)
+	local unityPts = { Vector3.new(0, 0, 0), Vector3.new(31.292, 2.11, 47.475), Vector3.new(-12.5, 1.5, 99.9), Vector3.new(70, 4.3, -3.2) }
+	for i, u in ipairs(unityPts) do
+		local back = UnityFrame.PointToUnity(UnityFrame.PointToRoblox(u))
+		check(near(back, u, 1e-4), "유니티→Roblox→유니티 #" .. i, tostring(back)) -- Vector3는 float32라 1e-6 내외 오차가 난다
+	end
+	local robloxPts = { Vector3.new(0, 0, 0), Vector3.new(-34.757, 7.5357, 66.5536), Vector3.new(120.5, 9.1, -80.25) }
+	for i, r in ipairs(robloxPts) do
+		local back = UnityFrame.PointToRoblox(UnityFrame.PointToUnity(r))
+		check(near(back, r, 1e-4), "Roblox→유니티→Roblox #" .. i, tostring(back))
+	end
+
+	-- 2. 오프셋 출처: 유니티 실측 ShiftEndPhone이 MapData와 일치(오프셋 (77,0,-103)이 있어야 맞는다)
+	local phone = UnityFrame.PointToRoblox(Vector3.new(31.292, 2.11, 47.475))
+	check(near(phone, MapData.ShiftEndPhone, 0.01), "ShiftEndPhone 오프셋 대조", tostring(phone) .. " vs " .. tostring(MapData.ShiftEndPhone))
+
+	-- 3. yaw 부호: Roblox 방향 → 유니티 동서남북(북=+Z 0°, 동=+X 90°)
+	local function yawIs(look, want, name)
+		local got = UnityFrame.YawDegrees(look)
+		local d = math.abs((got - want + 180) % 360 - 180)
+		check(d < 1e-3, "yaw " .. name, string.format("got %.6f want %.6f", got, want)) -- CFrame.Angles는 float32 회전이라 1e-5도 정도 오차
+	end
+	yawIs(Vector3.new(0, 0, 1), 0, "Roblox +Z = 북 0°")
+	yawIs(Vector3.new(-1, 0, 0), 90, "Roblox −X = 동 90°")
+	yawIs(Vector3.new(0, 0, -1), 180, "Roblox −Z = 남 180°")
+	yawIs(Vector3.new(1, 0, 0), 270, "Roblox +X = 서 270°")
+	yawIs(Vector3.new(-1, 0, 1).Unit, 45, "북동 45°")
+	-- CameraController 시점 yaw(실제 캡터 루트 회전): yaw 0 = −Z, −90 = +X, 90 = −X
+	yawIs(CFrame.Angles(0, math.rad(0), 0).LookVector, 180, "카메라 yaw 0°(−Z) = 남")
+	yawIs(CFrame.Angles(0, math.rad(-90), 0).LookVector, 270, "카메라 yaw −90°(+X) = 서")
+	yawIs(CFrame.Angles(0, math.rad(90), 0).LookVector, 90, "카메라 yaw 90°(−X) = 동")
+	yawIs(CFrame.Angles(0, math.rad(180), 0).LookVector, 0, "카메라 yaw 180°(+Z) = 북")
+	-- 사인/코사인 공식(FinalRuleBook.Forward)이 원래 방향을 돌려주는지: Forward(yaw) = (sin, 0, cos) = DirToUnity(look)
+	for _, look in ipairs({ Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0), Vector3.new(0.6, 0, -0.8), Vector3.new(-0.28, 0, 0.96) }) do
+		local r = math.rad(UnityFrame.YawDegrees(look))
+		local fwd = Vector3.new(math.sin(r), 0, math.cos(r))
+		check(near(fwd, UnityFrame.DirToUnity(look), 1e-9), "Forward(yaw) = DirToUnity(look)", tostring(look))
+	end
+	-- 고개 각도: 위 +
+	check(math.abs(UnityFrame.PitchDegrees(Vector3.new(0, 1, 0)) - 90) < 1e-6 and math.abs(UnityFrame.PitchDegrees(Vector3.new(0, -1, 0)) + 90) < 1e-6
+		and math.abs(UnityFrame.PitchDegrees(Vector3.new(0, 0, 1))) < 1e-6, "pitch 위 +")
+
+	-- 4. 공간 판정(SpaceZones.SpaceAt): 시작 자리는 경비실, 스코프 밖 상자는 None, 방 밖 건물 안은 복도, 밖은 None
+	check(SensorService.SpaceAt(MapData.PlayerStart.Position) == Space.SecurityRoom, "PlayerStart = 경비실")
+	local oos
+	for _, z in ipairs(MapData.Zones) do
+		if z.OutOfScope then
+			oos = z
+		end
+	end
+	check(oos ~= nil and SensorService.SpaceAt(oos.Box.Center) == Space.None, "스코프 밖 상자 = None")
+	local bc, bs = MapData.Building.Center, MapData.Building.Size
+	local foundCorridor = false
+	for x = bc.X - bs.X / 2, bc.X + bs.X / 2, 4 do
+		for z = bc.Z - bs.Z / 2, bc.Z + bs.Z / 2, 4 do
+			if SensorService.SpaceAt(Vector3.new(x, bc.Y, z)) == Space.Corridor then
+				foundCorridor = true
+			end
+		end
+	end
+	check(foundCorridor, "방 밖 건물 안 = 복도")
+	check(SensorService.SpaceAt(bc + Vector3.new(bs.X, 0, 0)) == Space.None, "건물 밖 = None")
+	-- Bounds.Contains는 경계 포함
+	local z6 = MapData.Zones[6]
+	check(SensorService.SpaceAt(z6.Box.Center + z6.Box.Size / 2) == Space.SecurityRoom, "상자 경계는 안쪽(유니티 Bounds.Contains)")
+
+	-- 5. 응시 기준점: 문 중심과 상자 중심이 유니티 콜라이더 bounds 중심과 가깝다(문 0.5 m, 상자 0.05 m)
+	local map = workspace:FindFirstChild("RobloxTest_Map")
+	if map then
+		for _, m in ipairs(map.Openables:GetChildren()) do
+			local id = m:GetAttribute("JudgeId")
+			if id and DOOR_CENTERS[id] then
+				local c = SensorService.CenterOf({ kind = "Door", inst = m })
+				local d = c and (UnityFrame.PointToUnity(c) - DOOR_CENTERS[id]).Magnitude or math.huge
+				check(d <= 0.5, "문 중심 " .. id, string.format("어긋남 %.3f m", d))
+				DOOR_CENTERS[id] = nil
+			end
+		end
+		for id in pairs(DOOR_CENTERS) do
+			check(false, "문 모델 없음: " .. id)
+		end
+		for _, p in ipairs(map.JudgeTargets:GetChildren()) do
+			local id = p:GetAttribute("JudgeId")
+			if id and BOX_CENTERS[id] then
+				local d = (UnityFrame.PointToUnity(SensorService.CenterOf({ kind = "Box", inst = p })) - BOX_CENTERS[id]).Magnitude
+				check(d <= 0.05, "상자 중심 " .. id, string.format("어긋남 %.3f m", d))
+				BOX_CENTERS[id] = nil
+			end
+		end
+		for id in pairs(BOX_CENTERS) do
+			check(false, "상자 파트 없음: " .. id)
+		end
+	else
+		check(false, "RobloxTest_Map 없음")
+	end
+
+	table.insert(lines, 1, string.format("SensorTests: 통과 %d / 실패 %d", pass, fail))
+	return { pass = pass, fail = fail, lines = lines }
+end
+
+return M

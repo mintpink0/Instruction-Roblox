@@ -1,0 +1,5 @@
+*.rbxl
+*.rbxlx
+*.glb
+.env
+*mcp*.json

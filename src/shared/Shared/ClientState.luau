@@ -1,0 +1,40 @@
+--[[
+	ClientState — 클라이언트 쪽 공용 상태(컨트롤러끼리 공유). 클라이언트에서만 require.
+
+	Caught           붙잡힘(사망 연출) — 이동·시점·상호작용 막음
+	Paused           Roblox 메뉴(Esc) 열림 — 시점·상호작용 막음
+	TabletZoomed     태블릿 확대 중 — 상호작용 막음
+	TabletZoomAmount 0~1, 확대 진행도 — 이동 속도를 TabletZoomSpeed로 보간
+	Cutscene         주요 연출 중 — 태블릿 확대 불가·내림 (연출 쪽에서 켠다)
+]]
+
+local changed = Instance.new("BindableEvent")
+
+local state = {
+	Caught = false,
+	Paused = false,
+	TabletZoomed = false,
+	TabletZoomAmount = 0,
+	Cutscene = false,
+}
+
+local ClientState = {}
+ClientState.Changed = changed.Event -- (key, value)
+
+function ClientState.Get(key)
+	return state[key]
+end
+
+function ClientState.Set(key, value)
+	if state[key] == value then
+		return
+	end
+	state[key] = value
+	changed:Fire(key, value)
+end
+
+function ClientState.InteractionBlocked()
+	return state.Caught or state.Paused or state.TabletZoomed
+end
+
+return ClientState
