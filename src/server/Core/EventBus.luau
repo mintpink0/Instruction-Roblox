@@ -1,6 +1,6 @@
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- 플레이어(NightRun) 한 명이 가진 이벤트 허브. 유니티의 정적 EventBus를 인스턴스로 바꿨다 — 다인 서버에서 플레이어끼리 섞이지 않게.
--- P1에서는 Core 테스트에 쓰는 네 가지만 둔다. 나머지는 쓰는 단계(P2~)에서 덧붙인다.
+-- 신호는 쓰는 단계에서 덧붙인다(P1: 구간·붙잡힘, P3-1: 점검·밤 끝·재시작).
 local Signal = require(Shared.Signal)
 
 local EventBus = {}
@@ -12,6 +12,11 @@ function EventBus.new()
 		BandProgress = Signal.new(),  -- (space, axis, progress01)
 		AxisCritical = Signal.new(),  -- (axis) 옛 사망 통로
 		Captured = Signal.new(),      -- (axis) 붙잡힘
+		InspectionPlanned = Signal.new(),   -- (plan) 밤 시작에 점검 편성이 확정됐다
+		InspectionReported = Signal.new(),  -- (report) 받아들여진 보고(정정 포함)
+		InspectionStartled = Signal.new(),  -- (itemId, axis) 「가까이」 위반
+		DayEnded = Signal.new(),            -- (summary) 04:00 정산을 마친 하루
+		NightRestarted = Signal.new(),      -- (result) 붙잡힌 밤을 다시 시작했다
 	}, EventBus)
 end
 
