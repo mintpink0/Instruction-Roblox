@@ -13,6 +13,7 @@ function EventBus.new()
 		AxisCritical = Signal.new(),  -- (axis) 옛 사망 통로
 		Captured = Signal.new(),      -- (axis) 붙잡힘
 		InspectionPlanned = Signal.new(),   -- (plan) 밤 시작에 점검 편성이 확정됐다
+		ProgramBuilt = Signal.new(),        -- (program) 밤 시작에 그날 수칙 덱·조우 편성이 확정됐다
 		InspectionReported = Signal.new(),  -- (report) 받아들여진 보고(정정 포함)
 		InspectionStartled = Signal.new(),  -- (itemId, axis) 「가까이」 위반
 		DayEnded = Signal.new(),            -- (summary) 04:00 정산을 마친 하루

@@ -4,7 +4,7 @@
 	- 시계: 실시간 초를 Heartbeat로 누산하고, 분 = floor(NightClock.MinuteAtRealSeconds(초, 일차)). 일차별 배속은 NightClock이 정한다.
 	  04:00(ShiftEnd)에 닿으면 RequestEndNight. 재시작이 되면 결과의 StartMinute로 시계를 되돌린다.
 	- 공간: 센서 신호(SpaceEntered)를 NightRun:NoteSpace로 넘긴다.
-	- 아직 없음(뒤 단계): 밤 프로그램·조우·순차 지시기(드립)·붙잡힘 연출·결과창·일시정지 반영.
+	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 실행·순차 지시기(드립)·붙잡힘 연출·결과창·일시정지 반영.
 	외부 API: Start, RunOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), Describe(player)
 ]]
 
@@ -83,6 +83,14 @@ function NightService.Describe(player)
 			local item = a.Item
 			table.insert(rows, ("  %s %s [%s] %s%s state=%s"):format(a.Id, item.Name, tostring(Vocabulary.SpaceIdName[item.Space]), a.IsAnomaly and "이상" or "정상", a.IsLate and " 늦음" or "", tostring(Vocabulary.InspectionStateName[run.Board:StateOf(a.Id)])))
 		end
+	end
+	local prog = run.Program
+	if prog then
+		local deck, slots, extras = {}, {}, {}
+		for _, r in prog.Deck do table.insert(deck, r.Id) end
+		for _, sl in prog.Slots do table.insert(slots, sl.Encounter.Id) end
+		for _, x in prog.Extras do table.insert(extras, x.Id) end
+		table.insert(rows, ("  편성 덱[%s] 조우[%s] 겹침[%s] 서 있음[%s]"):format(table.concat(deck, " "), table.concat(slots, " "), table.concat(extras, " "), table.concat(prog.Standing, " ")))
 	end
 	table.insert(rows, ("  축 청각=%d 조도=%d 배치=%d 신뢰=%d · 경고 %d"):format(run.Axes:GetValue(0), run.Axes:GetValue(1), run.Axes:GetValue(2), run.Axes:GetValue(3), run.Ledger.Count))
 	return table.concat(rows, "\n")

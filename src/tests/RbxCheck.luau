@@ -277,7 +277,7 @@ return function()
 		if not md or not folder then
 			fail("P2 대상 구조 누락: Shared.MapData 또는 RobloxTest_Map.JudgeTargets")
 		else
-			local okM, data = pcall(require, md)
+			local okM, data = pcall(require, md:Clone()) -- 복제: Edit 모드 require 캐시가 옛 MapData를 보여 주는 것을 막는다
 			if not okM then
 				fail("MapData 로드 실패: " .. tostring(data))
 			else
@@ -346,7 +346,36 @@ return function()
 				for _, item in Catalog.All do
 					if not Catalog.IsRetired(item.Id) and not have[item.TargetId] then table.insert(absent, item.TargetId) end
 				end
-				if #absent > 0 then warn_("점검 표식이 씬에 없는 항목 " .. #absent .. "개: " .. few(absent) .. " — 유니티는 이 중 11개(H-4 제외)를 근무 중 RuntimeInspectTargets가 세운다(아직 미포팅 — 후속 단계). 그때까지 이 항목은 보고 센서가 잡지 못한다") else pass("점검 표식이 카탈로그와 일치") end
+				if #absent > 0 then warn_("점검 표식이 씬에 없는 항목 " .. #absent .. "개: " .. few(absent) .. " — 유니티는 이 중 H-4를 뺀 항목을 근무 중 RuntimeInspectTargets가 세운다(포팅 중: targets 덤프의 runtimeTargets → MapData). 미포팅 항목은 보고 센서가 잡지 못한다") else pass("점검 표식이 카탈로그와 일치") end
+			end
+		end
+	end
+
+	-- P3-2 편성: 구조 + ProgramTests(유니티 편성 골든 40시드 × 5일)
+	do
+		table.clear(missing)
+		need(coreShared, "Shared.Core", "ProgramCatalog")
+		for _, n in { "NightProgram", "ProgramDirector" } do need(coreServer, "ServerScriptService.Core", n) end
+		need(devTools, "ServerStorage.DevTools", "ProgramTests")
+		if report(missing, "P3 편성 구조 누락", true) then
+			local c = devTools.ProgramTests:Clone() -- require 캐시를 피해 현재 소스로 돌린다
+			c.Parent = devTools
+			local okReq, T = pcall(require, c)
+			local okRun, r = false, nil
+			if okReq then okRun, r = pcall(T.run) end
+			c:Destroy()
+			local okCD, cd = pcall(require, coreShared.CoreData)
+			if not okReq and okCD and cd.Program == nil and string.find(coreShared.CoreData.Source, "Program = {", 1, true) then
+				-- Studio 편집 모드의 require 캐시는 소스가 바뀌어도 옛 CoreData를 붙든다(Studio를 다시 열기 전까지). 플레이 모드(서버)에서 ProgramTests.run()으로 확인한다.
+				warn_("ProgramTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.ProgramTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
+			elseif not okReq then
+				fail("ProgramTests 로드 실패: " .. tostring(T))
+			elseif not okRun then
+				fail("ProgramTests 실행 오류: " .. tostring(r))
+			elseif r.fail > 0 then
+				fail("ProgramTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
+			else
+				pass("ProgramTests " .. r.pass .. "건 통과 (편성 고정 날짜표·덱 채움·줄이기 유니티 골든)")
 			end
 		end
 	end

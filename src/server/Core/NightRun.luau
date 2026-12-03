@@ -2,7 +2,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- 플레이어 한 명의 밤(유니티 NightRun). 유니티는 정적 클래스지만 여기서는 플레이어마다 한 개다 — NightRun.new(player).
 -- 이 단계(P3-1)는 점검 계층이 서는 데 필요한 뼈대만 옮겼다:
 --   밤 시작/끝(BeginNight·RequestEndNight) · 점검 보고/정정/가까이 · 체크포인트 서명 · 붙잡힌 밤 재시작.
--- 아직 없는 것(뒤 단계): 밤 프로그램·조우·수칙 판정기(FinalDispatch)·순차 지시기·근무 지시·피날레·회피 불가 역설·DaySummary 전체.
+-- P3-2: 밤 프로그램(편성) 연결 — 밤 시작에 점검 편성 뒤 ProgramDirector가 그날 덱·조우를 확정한다(재시작 때는 다시 뽑지 않는다).
+-- 아직 없는 것(뒤 단계): 조우 실행·수칙 판정기(FinalDispatch)·순차 지시기·근무 지시·피날레·회피 불가 역설·DaySummary 전체.
 --   회피 불가 역설의 재입실 금지 공간은 BannedSpace 자리만 두었다(기본 None).
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
@@ -21,6 +22,7 @@ local WarningLedger = require(script.Parent.WarningLedger)
 local NightSnapshot = require(script.Parent.NightSnapshot)
 local InspectionPlan = require(script.Parent.InspectionPlan)
 local InspectionBoard = require(script.Parent.InspectionBoard)
+local ProgramDirector = require(script.Parent.ProgramDirector)
 
 local A, Space, Rej = Vocabulary.FearAxis, Vocabulary.SpaceId, Vocabulary.ReportRejection
 local Outcome, RestartKind, NightOutcome = Vocabulary.ReportOutcome, Vocabulary.RestartKind, Vocabulary.NightOutcome
@@ -28,7 +30,7 @@ local Outcome, RestartKind, NightOutcome = Vocabulary.ReportOutcome, Vocabulary.
 local NightRun = {}
 NightRun.__index = NightRun
 
--- seed: 이상 배정기의 난수 시드(테스트·재현용). 비우면 시계로 잡는다.
+-- seed: 이상 배정기의 난수 시드(테스트·재현용). 편성기는 seed + 1000. 비우면 시계로 잡는다.
 function NightRun.new(player, seed)
 	local bus = EventBus.new()
 	local axes = FearAxisSystem.new(bus)
@@ -43,6 +45,9 @@ function NightRun.new(player, seed)
 		Ledger = WarningLedger.new(),
 		Board = InspectionBoard.new(),
 		Assigner = InspectionPlan.AnomalyAssigner.new(if seed then NetCompat.NetRandom.new(seed) else nil),
+		Director = ProgramDirector.new(if seed then NetCompat.NetRandom.new(seed + 1000) else nil),
+		Program = nil,               -- 이번 밤의 편성(NightProgram). 재시작해도 그대로
+		ForcedRules = {},            -- 회피 불가 역설이 정한 강제 수칙(뒤 단계)
 		Day = 0,
 		RestartsTonight = 0,
 		LastSummary = nil,
@@ -55,6 +60,7 @@ function NightRun.new(player, seed)
 		_currentSpace = Space.None,
 		_clockMinutes = nil,
 		_nightStart = nil,
+		_directorUsed = false,
 		_checkpoint = nil,
 	}, NightRun)
 	return self
@@ -111,6 +117,10 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 		self.WarnByAxis = {0, 0, 0}
 		planned = self.Assigner:Build(self.Day, self.Bands.Shown)
 		self.Board:Begin(planned, false)
+		-- 새 회차(1일차)면 편성기의 회차 기억(본 조우·덱)을 비운다.
+		if self.Day == 1 and self._directorUsed then self.Director:Reset() end
+		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self.ForcedRules})
+		self._directorUsed = true
 	end
 
 	self._currentSpace = Space.None
@@ -122,7 +132,10 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 
 	-- 씬이 새로 열렸으므로 연출에 현재 구간을 from == to로 한 번 알린다.
 	self.Bands:BroadcastAll()
-	if planned then self.Bus.InspectionPlanned:Fire(planned) end
+	if planned then
+		self.Bus.InspectionPlanned:Fire(planned)
+		self.Bus.ProgramBuilt:Fire(self.Program)
+	end
 end
 
 function NightRun:BeginNight(day, clockMinutes)
