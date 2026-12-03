@@ -204,13 +204,15 @@ return function()
 	for _, n in { "Config", "Remotes", "ClientState", "UnityFrame" } do need(shared, "Shared", n) end
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "CameraSample")
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "DevCommand")
+	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionFocus")
+	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionReport")
 	need(ServerScriptService, "ServerScriptService", "Main")
 	local services = need(ServerScriptService, "ServerScriptService", "Services")
-	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Dev" } do need(services, "Services", n, "Service") end
+	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Night", "InspectionSensor", "Dev" } do need(services, "Services", n, "Service") end
 	local sps = StarterPlayer:FindFirstChild("StarterPlayerScripts")
 	need(sps, "StarterPlayerScripts", "ClientMain")
 	local controllers = need(sps, "StarterPlayerScripts", "Controllers")
-	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor", "Dev" } do need(controllers, "Controllers", n, "Controller") end
+	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor", "Inspection", "Dev" } do need(controllers, "Controllers", n, "Controller") end
 	need(StarterGui, "StarterGui", "HUD")
 	need(ServerStorage, "ServerStorage", "RobloxTest_Templates_fix2")
 	if report(missing, "구조 누락", true) then pass("시스템 구조 정상") end
@@ -305,6 +307,46 @@ return function()
 				else
 					pass(string.format("P2 판정 대상 %d개 정상 (파트 %d · 문 모델 %d)", want.Box + want.Point + want.Openable, want.Box + want.Point, nOpen))
 				end
+			end
+		end
+	end
+
+	-- P3-1 점검 계층: 구조 + InspectionTests(유니티 골든) + 씬의 점검 표식(카탈로그 대상 중 없는 것은 경고)
+	do
+		table.clear(missing)
+		for _, n in { "NetCompat", "InspectionCatalog", "InspectionLedger" } do need(coreShared, "Shared.Core", n) end
+		for _, n in { "InspectionPlan", "InspectionBoard", "InspectionFocus", "NightRun" } do need(coreServer, "ServerScriptService.Core", n) end
+		need(devTools, "ServerStorage.DevTools", "InspectionTests")
+		if report(missing, "P3 점검 구조 누락", true) then
+			local c = devTools.InspectionTests:Clone() -- require 캐시를 피해 현재 소스로 돌린다
+			c.Parent = devTools
+			local okReq, T = pcall(require, c)
+			local okRun, r = false, nil
+			if okReq then okRun, r = pcall(T.run) end
+			c:Destroy()
+			if not okReq then
+				fail("InspectionTests 로드 실패: " .. tostring(T))
+			elseif not okRun then
+				fail("InspectionTests 실행 오류: " .. tostring(r))
+			elseif r.fail > 0 then
+				fail("InspectionTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
+			else
+				pass("InspectionTests " .. r.pass .. "건 통과 (점검판·배정기·카탈로그 유니티 골든)")
+			end
+
+			local okC, Catalog = pcall(require, coreShared.InspectionCatalog)
+			if okC then
+				local CS = game:GetService("CollectionService")
+				local have = {}
+				for _, inst in CS:GetTagged("JudgeTarget") do
+					local id = inst:GetAttribute("JudgeId")
+					if type(id) == "string" then have[id] = true end
+				end
+				local absent = {}
+				for _, item in Catalog.All do
+					if not Catalog.IsRetired(item.Id) and not have[item.TargetId] then table.insert(absent, item.TargetId) end
+				end
+				if #absent > 0 then warn_("점검 표식이 씬에 없는 항목 " .. #absent .. "개: " .. few(absent) .. " — 유니티는 이 중 11개(H-4 제외)를 근무 중 RuntimeInspectTargets가 세운다(아직 미포팅 — 후속 단계). 그때까지 이 항목은 보고 센서가 잡지 못한다") else pass("점검 표식이 카탈로그와 일치") end
 			end
 		end
 	end

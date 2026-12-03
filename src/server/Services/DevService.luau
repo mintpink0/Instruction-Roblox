@@ -20,6 +20,7 @@ local PlayerRules = require(Shared.Config.PlayerRules)
 local Src = require(Shared.Core.Vocabulary).ActionSource
 local DoorService = require(script.Parent.DoorService)
 local SensorService = require(script.Parent.SensorService)
+local NightService = require(script.Parent.NightService)
 
 local ALLOWED_USER_IDS = { [7158639061] = true }
 local RING_DISTANCES = { 7, 5, 9, 3.5 } -- 대상에서 떨어질 거리(stud) 후보. 앞쪽부터 시도
@@ -249,6 +250,22 @@ local function onCommand(player, cmd, arg)
 		SensorService.SetActive(player, not SensorService.IsActive(player))
 		pushState(player)
 		say(player, SensorService.IsActive(player) and "센서 켜짐" or "센서 꺼짐")
+	elseif cmd == "night" and type(arg) == "number" then
+		local run = NightService.Begin(player, arg)
+		pushState(player)
+		say(player, ("%d일차 밤 시작 — 점검 %d개(이상 %d)"):format(run.Day, run.Board:Total(), run.Board.Plan:AnomalyCount()))
+		print("[Dev] " .. NightService.Describe(player))
+	elseif cmd == "endnight" then
+		say(player, NightService.End(player) and "밤 정산(04:00)" or "정산할 밤이 없음")
+	elseif cmd == "restart" then
+		local r = NightService.Restart(player)
+		say(player, r and ("재시작 종류=%s 횟수=%s"):format(tostring(r.Kind), tostring(r.Restarts)) or "밤 없음")
+	elseif cmd == "minute" and type(arg) == "number" then
+		say(player, NightService.SetMinute(player, arg) and ("시계 → %d분"):format(arg) or "밤 없음")
+	elseif cmd == "plan" then
+		local text = NightService.Describe(player)
+		print("[Dev] " .. text)
+		say(player, (text:match("^[^\n]+")) or text)
 	elseif cmd == "log" then
 		logOn = not logOn
 		SensorService.SetLog(logOn)

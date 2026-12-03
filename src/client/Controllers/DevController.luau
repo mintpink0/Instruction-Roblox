@@ -141,6 +141,15 @@ local function build()
 	logBtn = button(list, "센서 로그 꺼짐", 3, function() fire("log") end)
 	button(list, "문 전부 열기 (Direction)", 4, function() fire("doors", true) end)
 	button(list, "문 전부 닫기 (Direction)", 5, function() fire("doors", false) end)
+	label(list, "밤·점검", 6, HEAD)
+	button(list, "1일차 밤 시작", 7, function() fire("night", 1) end)
+	button(list, "2일차 밤 시작", 8, function() fire("night", 2) end)
+	button(list, "3일차 밤 시작", 9, function() fire("night", 3) end)
+	button(list, "시계 → 02:16(136)", 10, function() fire("minute", 136) end)
+	button(list, "시계 → 03:50(230)", 11, function() fire("minute", 230) end)
+	button(list, "점검 계획 출력(서버)", 12, function() fire("plan") end)
+	button(list, "밤 정산(04:00)", 13, function() fire("endnight") end)
+	button(list, "붙잡힌 밤 재시작", 14, function() fire("restart") end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
@@ -154,7 +163,7 @@ local function setOpen(on)
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		if not targetsBuilt then
 			targetsBuilt = true
-			buildTargets(10)
+			buildTargets(20)
 		end
 		fire("sync")
 	end

@@ -1,4 +1,4 @@
--- 점검 항목 29개의 정본 표(유니티 InspectionCatalog). 값은 전부 CoreData.Inspection(유니티 덤프)에서 온다.
+-- 점검 항목 27개의 정본 표(유니티 InspectionCatalog). 값은 전부 CoreData.Inspection(유니티 덤프)에서 온다.
 -- 폐기 항목(Retired)은 All·Find에는 남지만 InSpace가 거른다 — 배정·지시·태블릿에 나오지 않는다.
 local CoreData = require(script.Parent.CoreData)
 local Vocabulary = require(script.Parent.Vocabulary)

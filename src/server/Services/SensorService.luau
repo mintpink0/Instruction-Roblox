@@ -16,7 +16,8 @@
 	센서는 기본이 꺼짐 — 밤이 시작할 때(P3) 또는 DevMode가 SetActive(player, true)를 부른다.
 
 	외부 API: Start, SetActive(player, on), IsActive(player), Reset(player), Emitted:Connect(function(player, signal)),
-			SetLog(on), GetDebug(player), NoteTeleport(player)
+			SetLog(on), GetDebug(player), NoteTeleport(player),
+			Sampled:Connect(function(player, step, gazeId, feet, feetU)) — 한 샘플의 응시 신호 직후, PointOf(judgeId) — 대상 기준점(stud)
 ]]
 
 local Players = game:GetService("Players")
@@ -54,6 +55,7 @@ local BEAM_PROP_SLACK_METERS = 1.0
 
 local SensorService = {}
 SensorService.Emitted = Signal.new() -- (player, signal)
+SensorService.Sampled = Signal.new() -- (player, step, gazeId, feetStuds, feetUnity) 샘플의 응시 신호를 낸 직후(유니티 PlayerSensors.Sampled)
 
 local cameraRemote = Shared.Remotes:WaitForChild("CameraSample")
 
@@ -102,6 +104,7 @@ SensorService.SpaceAt = spaceAt
 -- 확장 지점: 클라이언트 전용 오브젝트를 대신할 논리 바운딩 박스는 이 레지스트리에 Box 파트(CanQuery 켜고 투명)로 등록하면
 -- 레이가 그대로 맞히고, 소유자 판단(ownerOf)도 같은 태그·속성으로 동작한다(다인 설계 후 추가).
 local candidates = {} -- inst -> { inst, id, kind }
+local byId = {} -- JudgeId -> 후보(점검 센서가 대상 기준점을 찾는다)
 
 -- 문 모델의 움직이는 문짝(ClosedCFrame 파트). 등록 때 한 번 모아 두고 centerOf가 이 배열만 읽는다(0.1초 핫패스에서 GetDescendants 금지).
 local function collectDoorParts(model)
@@ -123,7 +126,9 @@ local function register(inst)
 	if kind ~= "Box" and kind ~= "Point" and kind ~= "Door" then
 		return
 	end
-	candidates[inst] = { inst = inst, id = id, kind = kind, parts = kind == "Door" and collectDoorParts(inst) or nil }
+	local c = { inst = inst, id = id, kind = kind, parts = kind == "Door" and collectDoorParts(inst) or nil }
+	candidates[inst] = c
+	byId[id] = c
 end
 
 local function centerOf(c)
@@ -145,6 +150,12 @@ local function centerOf(c)
 	return n > 0 and sum / n or nil
 end
 SensorService.CenterOf = centerOf
+
+-- JudgeId의 기준점(stud). 씬에 없으면 nil. (유니티 AnchorPosition의 근사 — 상자 위치. 문서에 기록.)
+function SensorService.PointOf(id)
+	local c = byId[id]
+	return c and centerOf(c) or nil
+end
 
 local function ownerOf(part)
 	local inst = part
@@ -339,6 +350,7 @@ local function sample(player, st, character, root, hum)
 	local origin, look, up, fov, tablet = cameraState(st, root, eye)
 	st.gazeId = probeGaze(character, origin, look, up, fov, tablet)
 	emit(player, JudgeSignal.Gaze(st.gazeId, STEP))
+	SensorService.Sampled:Fire(player, STEP, st.gazeId, feet, feetU)
 
 	-- ③ FinalRuleRelay: 자세(몸 방향 yaw, 카메라 아님), 고개, 달리기(바뀔 때만), 비춤
 	emit(player, JudgeSignal.Pose(feetU, UnityFrame.YawDegrees(root.CFrame.LookVector)))
@@ -499,6 +511,10 @@ function SensorService.Start()
 	end
 	CollectionService:GetInstanceAddedSignal("JudgeTarget"):Connect(register)
 	CollectionService:GetInstanceRemovedSignal("JudgeTarget"):Connect(function(inst)
+		local c = candidates[inst]
+		if c and byId[c.id] == c then
+			byId[c.id] = nil
+		end
 		candidates[inst] = nil
 	end)
 
