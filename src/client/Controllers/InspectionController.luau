@@ -2,6 +2,7 @@
 	InspectionController — 점검 보고 입력(내 화면). 정본: InspectionSensor.cs의 키·문구. 서버(InspectionSensor)가 보낸 보고 포커스가 있을 때만 동작한다.
 	Z = 정상(또는 있음) / X = 이상(또는 없음)을 0.5초(SensingRules.ReportHoldSeconds) 길게 누르면 서버에 보고 요청을 보낸다.
 	키를 바꿔 잡으면 처음부터. 보고했으면 «보고함 · 다른 키로 바꾸기»(정정). 판정은 서버가 한다 — 여기는 입력과 문구뿐이다.
+	점검 지시 목록(임시, 태블릿 P4에서 교체): Remotes.InspectionOrders가 보낸 문장을 그대로 오른쪽 위에 쌓고, 보고한 줄에는 취소선만 긋는다.
 ]]
 
 local Players = game:GetService("Players")
@@ -68,6 +69,34 @@ local function build()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
+local function buildOrderList()
+	local orderGui = Instance.new("ScreenGui")
+	orderGui.Name = "InspectionOrderHud"
+	orderGui.ResetOnSpawn = false
+	orderGui.DisplayOrder = 19
+
+	local text = Instance.new("TextLabel")
+	text.AnchorPoint = Vector2.new(1, 0)
+	text.Position = UDim2.new(1, -16, 0, 64) -- 오른쪽 위(배터리 아래). 왼쪽은 개발자 패널 자리
+	text.Size = UDim2.new(0, 360, 0, 0)
+	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.BackgroundTransparency = 0.45
+	text.BackgroundColor3 = Color3.new(0, 0, 0)
+	text.BorderSizePixel = 0
+	text.TextColor3 = WHITE
+	text.Font = Enum.Font.SourceSans
+	text.TextSize = 18
+	text.TextWrapped = true
+	text.RichText = true
+	text.TextXAlignment = Enum.TextXAlignment.Left
+	text.TextYAlignment = Enum.TextYAlignment.Top
+	text.Visible = false
+	text.Parent = orderGui
+
+	orderGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	return text
+end
+
 local function refresh()
 	if os.clock() < flashUntil then return end
 	gui.Enabled = focus ~= nil
@@ -85,6 +114,15 @@ function InspectionController.Start()
 	local focusRemote = remotes:WaitForChild("InspectionFocus")
 	local reportRemote = remotes:WaitForChild("InspectionReport")
 	build()
+	local orderText = buildOrderList()
+	remotes:WaitForChild("InspectionOrders").OnClientEvent:Connect(function(lines)
+		local rows = {}
+		for _, line in lines do
+			table.insert(rows, if line.done then "<s>" .. line.text .. "</s>" else line.text)
+		end
+		orderText.Text = table.concat(rows, "\n")
+		orderText.Visible = #rows > 0
+	end)
 
 	focusRemote.OnClientEvent:Connect(function(kind, payload)
 		if kind == "focus" then

@@ -150,6 +150,7 @@ local function build()
 	button(list, "점검 계획 출력(서버)", 12, function() fire("plan") end)
 	button(list, "밤 정산(04:00)", 13, function() fire("endnight") end)
 	button(list, "붙잡힌 밤 재시작", 14, function() fire("restart") end)
+	button(list, "다음 점검 지시 강제", 24, function() fire("order") end)
 	label(list, "연출 신호(수칙 판정 시험)", 15, HEAD)
 	local cues = { { "빨간불", "cue.redlight" }, { "유리", "cue.glass" }, { "빈 방", "cue.emptyroom" }, { "전화벨", "cue.phone.ring" } }
 	for i, c in cues do

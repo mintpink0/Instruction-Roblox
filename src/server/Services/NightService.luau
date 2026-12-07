@@ -5,8 +5,11 @@
 	  04:00(ShiftEnd)에 닿으면 RequestEndNight. 재시작이 되면 결과의 StartMinute로 시계를 되돌린다.
 	- 신호: 센서가 낸 모든 판정 신호를 그 플레이어의 NightRun:Send로 넘긴다(공간 진입은 NoteSpace도). 매 프레임 NightRun:Tick(dt)(P3-3a 수칙 판정).
 - 기준점: run.AnchorProvider = 센서의 PointOf(stud) → 유니티 m(UnityFrame). 없는 기준점은 nil.
-	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 실행·순차 지시기(드립)·붙잡힘 연출·결과창·일시정지 반영.
-	외부 API: Start, RunOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), Describe(player)
+	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 실행·붙잡힘 연출·결과창·일시정지 반영.
+	- 점검 순차 지시: 여기서 켠다(InspectionDripEnabled). 시작 붙듦 동안(NightRun:ClockHeld)은 밤 시계를 누산하지 않는다.
+	  지시 문장 목록은 Remotes.InspectionOrders로 보낸다(임시 HUD — 태블릿 P4에서 교체).
+	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
+	외부 API: Start, RunOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), Describe(player)
 ]]
 
 local Players = game:GetService("Players")
@@ -20,6 +23,7 @@ local NightClock = require(Core.NightClock)
 local InspectionCatalog = require(Core.InspectionCatalog)
 local NightRun = require(ServerScriptService.Core.NightRun)
 local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
+local MapData = require(ReplicatedStorage.Shared.MapData)
 local SensorService = require(script.Parent.SensorService)
 
 local K = Vocabulary.SignalKind
@@ -27,6 +31,7 @@ local K = Vocabulary.SignalKind
 local NightService = {}
 
 local runs = {} -- player -> { run, real = 실시간 초, day }
+local ordersRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("InspectionOrders")
 
 function NightService.RunOf(player)
 	local e = runs[player]
@@ -37,6 +42,26 @@ local function minuteOf(e)
 	return math.floor(NightClock.MinuteAtRealSeconds(e.real, e.day))
 end
 
+-- 지금까지 낸 지시를 항목마다 한 줄로(문장은 카탈로그 TabletLine 그대로, 보고했으면 done).
+local function pushOrders(player, run)
+	local lines = {}
+	for _, order in run.Orders and run.Orders.Orders or {} do
+		for _, id in order.ItemIds do
+			local a = run.Board.Plan:Find(id)
+			if a then
+				table.insert(lines, { text = a.Item.TabletLine, done = run.Board:StateOf(id) ~= Vocabulary.InspectionState.Pending })
+			end
+		end
+	end
+	ordersRemote:FireClient(player, lines)
+end
+
+-- 센서를 비우기 전에 부른다(옮긴 자리의 공간이 첫 신호로 나가게).
+local function placeAtStart(player)
+	local character = player.Character
+	if character then character:PivotTo(CFrame.lookAlong(MapData.PlayerStart.Position, MapData.PlayerStart.Look)) end
+end
+
 function NightService.Begin(player, day, seed)
 	local e = runs[player]
 	if not e then
@@ -45,12 +70,20 @@ function NightService.Begin(player, day, seed)
 			local p = SensorService.PointOf(id)
 			return p and UnityFrame.PointToUnity(p) or nil
 		end
+		e.run.InspectionDripEnabled = true
+		local run = e.run
+		local function push() pushOrders(player, run) end
+		run.Bus.InspectionOrdered:Connect(push)
+		run.Bus.InspectionReported:Connect(push)
+		run.Bus.NightRestarted:Connect(push)
 		runs[player] = e
 	end
 	e.day = math.max(1, math.floor(day))
 	e.real = 0
+	placeAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
+	pushOrders(player, e.run) -- 지난 밤의 목록을 비운다
 	return e.run
 end
 
@@ -66,6 +99,7 @@ function NightService.Restart(player)
 	local result = e.run:RestartAfterCapture()
 	if result.StartMinute >= 0 then
 		e.real = NightClock.RealSecondsAt(result.StartMinute, e.day)
+		placeAtStart(player)
 		SensorService.Reset(player)
 	end
 	return result
@@ -79,6 +113,12 @@ function NightService.SetMinute(player, minute)
 	return true
 end
 
+-- 개발자 모드: 다음 점검 지시를 지금 낸다.
+function NightService.ForceOrder(player)
+	local e = runs[player]
+	return e ~= nil and e.run:DebugIssueOrder()
+end
+
 function NightService.Describe(player)
 	local e = runs[player]
 	if not e then return "밤 없음" end
@@ -89,6 +129,12 @@ function NightService.Describe(player)
 			local item = a.Item
 			table.insert(rows, ("  %s %s [%s] %s%s state=%s"):format(a.Id, item.Name, tostring(Vocabulary.SpaceIdName[item.Space]), a.IsAnomaly and "이상" or "정상", a.IsLate and " 늦음" or "", tostring(Vocabulary.InspectionStateName[run.Board:StateOf(a.Id)])))
 		end
+	end
+	if run.Orders then
+		local issued = {}
+		for _, order in run.Orders.Orders do table.insert(issued, run.Orders.OrderText(order)) end
+		table.insert(rows, ("  %s%s"):format(run.Orders:Describe(run:NightMinute(), run.BannedSpace), run:StartHeld() and " · 시작 붙듦" or ""))
+		table.insert(rows, "  낸 지시: " .. table.concat(issued, " / "))
 	end
 	local prog = run.Program
 	if prog then
@@ -128,7 +174,7 @@ function NightService.Start()
 			local run = e.run
 			if run:IsNightActive() and not run:IsCaptured() then
 				run:Tick(dt)
-				e.real += dt
+				if not run:ClockHeld() then e.real += dt end
 				if minuteOf(e) >= NightClock.ShiftEnd then
 					run:RequestEndNight()
 				end

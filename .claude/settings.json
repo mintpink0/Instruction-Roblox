@@ -3,5 +3,28 @@
   "permissions": {
     "deny": ["Bash(git *)", "PowerShell(git *)"],
     "additionalDirectories": ["G:\\NCAI_BrokenCompass\\horror house"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-project python -I -X utf8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_generated.py\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -Command \"if(Get-NetTCPConnection -LocalPort 34872 -State Listen -ErrorAction SilentlyContinue){'Rojo serve: ON'}else{'Rojo serve: OFF'}\""
+          }
+        ]
+      }
+    ]
   }
 }

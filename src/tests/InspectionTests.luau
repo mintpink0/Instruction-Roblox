@@ -1,5 +1,6 @@
 -- P3-1 점검 계층 테스트. 유니티 InspectionBoard·AnomalyAssigner·InspectionCatalog를 같은 연산으로 돌린 골든(CoreGolden.inspection)과 비교하고,
--- 골든이 없는 NightRun 뼈대·보고 센서(InspectionFocus)는 손으로 계산한 시나리오로 확인한다.
+-- 골든이 없는 NightRun 뼈대·보고 센서(InspectionFocus)·시작 붙듦은 손으로 계산한 시나리오로 확인한다.
+-- 순차 지시기(InspectionDispatcher)는 CoreGolden.inspection.orders와 비교한다. 골든이 지나지 않는 대기 사유(문자 직후·지시 간격)는 손 시나리오.
 -- 실행: require(game.ServerStorage.DevTools.InspectionTests).run()  → {pass, fail, lines}
 -- 어긋나면 첫 어긋난 연산 번호와 Luau 쪽 정규화 문자열을 낸다. 유니티 쪽은 tools/nightduty_rbx_coregolden.cs의 RunBoard 등으로 같은 연산을 다시 돌려 본다.
 local RS = game:GetService("ReplicatedStorage")
@@ -23,6 +24,8 @@ local InspectionPlan = require(Server.InspectionPlan)
 local InspectionBoard = require(Server.InspectionBoard)
 local InspectionFocus = require(Server.InspectionFocus)
 local NightRun = require(Server.NightRun)
+local Dispatcher = require(Server.InspectionDispatcher)
+local JudgeSignal = require(Shared.JudgeSignal)
 
 local F = F32.r
 local A, Space = Vocabulary.FearAxis, Vocabulary.SpaceId
@@ -502,9 +505,195 @@ local function suiteFocus()
 	eq("focus/밤이 닫히면 포커스 없음", f.Focus, "")
 end
 
--- ── 7. 불변 검사: 새 Core 모듈이 월드를 참조하지 않는다 ───
+-- ── 7. 순차 지시기(골든: nightduty_rbx_coregolden.cs 9절) ──
+local DTS = {F(0.1), F(1 / 60), 0.5, 2}
+local function r100(v) return math.floor(v * 100 + 0.5) end
+
+local function runOrders(sc)
+	local day = sc.day
+	local list = {}
+	for _, e in string.split(sc.spec, ",") do
+		local q = string.split(e, ":")
+		table.insert(list, InspectionPlan.Assignment.new(Catalog.Find(q[1]), q[2] == "a", tonumber(q[3]), q[4] == "1"))
+	end
+	local board = InspectionBoard.new()
+	board:Begin(InspectionPlan.Plan.new(day, list, Space[sc.late], sc.call1), true)
+	if sc.hold ~= "" then board:Hold(sc.hold) end
+	local enc = {}
+	if sc.enc ~= "" then
+		for _, e in string.split(sc.enc, ",") do
+			local q = string.split(e, ":")
+			table.insert(enc, {Slot = tonumber(q[1]), Space = Space[q[2]]})
+		end
+	end
+	local disp = Dispatcher.new(board, day, enc)
+	local fear = FearAxisSystem.new(EventBus.new())
+
+	local real, known, floorMin = 0, true, true
+	local busy, dutyActive, dutyTurn, dutyWait, pacer, banned = false, false, false, 0, nil, Space.None
+	local ds, bs
+	local function minuteOf()
+		if not known then return -1 end
+		local m = NightClock.MinuteAtRealSeconds(real, day)
+		return if floorMin then math.floor(m) else m
+	end
+
+	local out = {}
+	for _, op in string.split(sc.ops, ";") do
+		local q = string.split(op, " ")
+		local c, res, issued = q[1], "", {}
+		if c == "adv" then
+			local dt = DTS[tonumber(q[3]) + 1]
+			for i = 0, tonumber(q[2]) - 1 do
+				local o = disp:Tick({Minute = minuteOf(), Dt = dt, DirectorBusy = busy, Pacer = pacer, Banned = banned, DutyActive = dutyActive, DutyTurn = dutyTurn, DutyWait = dutyWait})
+				if o then table.insert(issued, i .. ":" .. Dispatcher.OrderText(o)) end
+				real = F(real + dt)
+			end
+		elseif c == "pose" then disp:Observe(JudgeSignal.Pose(Vector3.new(tonumber(q[2]) / 10, 0, tonumber(q[3]) / 10), 0))
+		elseif c == "enter" then disp:Observe(JudgeSignal.OfSpace(Vocabulary.SignalKind.SpaceEntered, Space[q[2]]))
+		elseif c == "exit" then disp:Observe(JudgeSignal.OfSpace(Vocabulary.SignalKind.SpaceExited, Space[q[2]]))
+		elseif c == "report" then
+			local rep = board:Report(q[2], q[3] == "1", math.floor(minuteOf()), fear, Space.None)
+			res = if rep.Accepted then "1" else "0"
+			if rep.Accepted then disp:NoteReport() end
+		elseif c == "set" then
+			busy, dutyActive, dutyTurn = q[2] == "1", q[3] == "1", q[4] == "1"
+			dutyWait = F(tonumber(q[5]) / 10)
+			pacer = if q[6] == "0" then nil else {IsHot = q[7] == "1", IsCalm = q[8] == "1", State = "?"}
+			banned = Space[q[9]]
+		elseif c == "jump" then
+			local t = NightClock.RealSecondsAt(tonumber(q[2]), day)
+			if t > real then real = t end
+		elseif c == "clock" then known, floorMin = q[2] == "1", q[3] == "1"
+		elseif c == "msg" then disp:NoteMessage()
+		elseif c == "hold" then res = if board:Hold(q[2]) then "1" else "0"
+		elseif c == "release" then res = if board:Release(q[2]) then "1" else "0"
+		elseif c == "witness" then
+			local d = tonumber(q[3])
+			res = if disp:QueueWitness(q[2], if d < 0 then nil else F(d / 10)) then "1" else "0"
+		elseif c == "force" then
+			local o = disp:ForceNext(minuteOf(), banned)
+			if o then table.insert(issued, Dispatcher.OrderText(o)) end
+		elseif c == "snap" then ds, bs = disp:CaptureState(), board:CaptureState()
+		elseif c == "restore" then
+			board:RestoreState(bs)
+			disp:RestoreState(ds)
+		end
+
+		local mm = minuteOf()
+		local line = {op, "#", res, table.concat(issued, "|"), "#", table.concat({
+			#disp.Orders, board:IssuedCount(), board:IssuedPendingCount(), r100(disp:SinceActivity()), disp.Reserved,
+			if disp:SpaceUnfinished() then 1 else 0, if disp:AllIssued() then 1 else 0, disp:Allowed(mm),
+			r100(disp:Slack(mm, banned)), r100(disp:EstimateWork(banned)), r100(disp:OldestPendingSeconds(banned)),
+		}, ","), "#"}
+		for s = 1, 8 do
+			table.insert(line, `{r100(disp:ReleaseOf(s))}/{r100(disp:Cost(s))}/{r100(disp:Score(s, mm))};`)
+		end
+		table.insert(out, table.concat(line))
+	end
+	return out
+end
+
+local function suiteOrders()
+	for i, sc in G.orders.scen do
+		local out = runOrders(sc)
+		if i == 1 then
+			for n, expected in G.orders.head do
+				if out[n] ~= expected then
+					check("orders/첫 시나리오 원문 " .. n, false, `got={out[n]} exp={expected}`)
+					break
+				end
+			end
+		end
+		eqTrace("orders/시나리오 " .. i, out, sc.h)
+		task.wait()
+	end
+
+	-- 골든이 지나지 않는 대기 사유. 밤 시계를 모름(-1)으로 두면 호출·따라잡기 없이 평소 지시만 본다.
+	local board = InspectionBoard.new()
+	board:Begin(mkPlan(1, "135027:n:0:0,135007:a:1:0,135013:a:1:0,135006:n:0:0"), true)
+	local disp = Dispatcher.new(board, 1, {})
+	local function advance(seconds)
+		local got
+		for _ = 1, math.floor(seconds * 2 + 0.5) do
+			got = disp:Tick({Minute = -1, Dt = 0.5}) or got
+		end
+		return got
+	end
+	eq("orders/8초 전에는 첫 지시 없음", advance(7.5), nil)
+	local first = advance(0.5)
+	check("orders/첫 지시는 경비실 화분", first ~= nil and first.ItemIds[1] == Catalog.TutorialOpening)
+	board:Report(Catalog.TutorialOpening, false, 0, FearAxisSystem.new(EventBus.new()), Space.None)
+	disp:NoteReport()
+	disp:Observe(JudgeSignal.OfSpace(Vocabulary.SignalKind.SpaceEntered, Space.SecurityRoom))
+	eq("orders/경비실 10초: 지시 간격 안이라 대기", advance(10), nil)
+	eq("orders/대기 사유 지시 간격", disp.Waiting, "지시 간격")
+	disp:NoteMessage()
+	eq("orders/문자 직후 대기", advance(0.5), nil)
+	eq("orders/대기 사유 문자 직후", disp.Waiting, "문자 직후")
+	check("orders/문자에서 12초 뒤 발송", advance(12) ~= nil and #disp.Orders == 2)
+end
+
+-- ── 8. NightRun: 시작 붙듦 · 순차 지시 · 재시작 ────────────
+local function suiteStartHold()
+	local function drip(minute)
+		local run = NightRun.new(nil, 77)
+		run.InspectionDripEnabled = true
+		local orders = {}
+		run.Bus.InspectionOrdered:Connect(function(o) table.insert(orders, o) end)
+		run:BeginNight(1, function() return minute end)
+		return run, orders
+	end
+	local function tick(run, seconds)
+		for _ = 1, math.floor(seconds * 2 + 0.5) do run:Tick(0.5) end
+	end
+
+	local plain = newRun(1, {v = 0})
+	check("hold/순차 지시를 끄면 전 항목이 지시된 상태", plain.Orders == nil and plain.Board:IssuedCount() == plain.Board.Plan.Count)
+
+	local run, orders = drip(0)
+	check("hold/밤 시작은 붙듦", run:StartHeld() and run:ClockHeld())
+	eq("hold/지시 전에는 점검판이 비어 있음", run.Board:IssuedCount(), 0)
+	tick(run, 20)
+	check("hold/붙듦 중에는 지시 없음", #orders == 0 and run:StartHeld())
+	run:Send(JudgeSignal.OfSpace(Vocabulary.SignalKind.SpaceEntered, Space.SecurityRoom))
+	check("hold/경비실에 들어서는 것은 출발이 아님", run:StartHeld())
+	run:Send(JudgeSignal.OfSpace(Vocabulary.SignalKind.SpaceExited, Space.SecurityRoom))
+	check("hold/경비실을 나서면 풀림", not run:StartHeld() and not run:ClockHeld())
+	tick(run, 7.5)
+	eq("hold/풀린 뒤 8초 전에는 없음", #orders, 0)
+	tick(run, 0.5)
+	eq("hold/8초에 첫 지시", #orders, 1)
+	eq("hold/지시한 만큼만 점검판에 오름", run.Board:IssuedCount(), 1)
+
+	check("hold/지시받은 항목 보고", run:ReportInspection(orders[1].ItemIds[1], false).Accepted)
+	tick(run, 14.5)
+	eq("hold/보고 뒤 15초 전에는 없음", #orders, 1)
+	tick(run, 0.5)
+	eq("hold/보고 뒤 15초에 다음 지시", #orders, 2)
+
+	run.Axes:Apply(A.Auditory, 100, "test", Space.None)
+	run:_closeIfCaptured()
+	run:RestartAfterCapture()
+	check("hold/재시작 뒤 지시·점검판 되돌림", #run.Orders.Orders == 0 and run.Board:IssuedCount() == 0)
+	check("hold/재시작 뒤 다시 붙듦", run:StartHeld())
+
+	local run2, orders2 = drip(0)
+	tick(run2, 59.5)
+	check("hold/60초 전에는 붙듦", run2:StartHeld() and #orders2 == 0)
+	tick(run2, 0.5)
+	check("hold/60초 상한에 풀림", not run2:StartHeld())
+	tick(run2, 8)
+	eq("hold/상한 뒤 첫 지시", #orders2, 1)
+
+	local run3 = drip(30)
+	check("hold/00:00이 아니면 붙듦 없음", not run3:StartHeld())
+	check("hold/개발자 강제 지시", run3:DebugIssueOrder() and run3.Board:IssuedCount() == 1)
+end
+
+-- ── 9. 불변 검사: 새 Core 모듈이 월드를 참조하지 않는다 ───
 local function suitePurity()
-	for _, mod in {Server.InspectionPlan, Server.InspectionBoard, Server.InspectionFocus, Server.NightRun, Shared.InspectionCatalog, Shared.InspectionLedger, Shared.NetCompat} do
+	for _, mod in {Server.InspectionPlan, Server.InspectionBoard, Server.InspectionFocus, Server.InspectionDispatcher, Server.NightRun, Shared.InspectionCatalog, Shared.InspectionLedger, Shared.NetCompat} do
 		local src = mod.Source
 		for svc in string.gmatch(src, 'GetService%(%s*["\'](%w+)["\']%s*%)') do
 			check("purity/" .. mod.Name, svc == "ReplicatedStorage", "허용 안 되는 서비스 " .. svc)
@@ -519,7 +708,7 @@ function InspectionTests.run()
 	pass, fail, lines = 0, 0, {}
 	local suites = {
 		{"catalog", suiteCatalog}, {"board", suiteBoard}, {"assigner", suiteAssigner}, {"ledger", suiteLedger},
-		{"nightrun", suiteNightRun}, {"focus", suiteFocus}, {"purity", suitePurity},
+		{"nightrun", suiteNightRun}, {"focus", suiteFocus}, {"orders", suiteOrders}, {"starthold", suiteStartHold}, {"purity", suitePurity},
 	}
 	for _, s in suites do
 		local ok, err = pcall(s[2])

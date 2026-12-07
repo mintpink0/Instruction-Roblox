@@ -4,7 +4,9 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 --   밤 시작/끝(BeginNight·RequestEndNight) · 점검 보고/정정/가까이 · 체크포인트 서명 · 붙잡힌 밤 재시작.
 -- P3-2: 밤 프로그램(편성) 연결 — 밤 시작에 점검 편성 뒤 ProgramDirector가 그날 덱·조우를 확정한다(재시작 때는 다시 뽑지 않는다).
 -- P3-3a: 수칙 판정 책(FinalRuleBook) 연결 — Send(신호 → 판정)·Tick(판정 시간)·밤 종료 정산·스냅샷 부품. 판정기는 1일차 풀·경비실·공통 수칙 일부만(나머지는 P3-3b).
--- 아직 없는 것(뒤 단계): 조우 실행·나머지 수칙 판정기·순차 지시기·근무 지시·피날레·회피 불가 역설·DaySummary 전체.
+-- P3-A1: 점검 순차 지시기(InspectionDispatcher) 연결과 밤 시작 붙듦(경비실을 나설 때까지 밤 시계를 멈추고 지시를 내지 않는다).
+--   1일차 태블릿 내리기까지 붙드는 규칙(HoldStartUntilReleased)은 태블릿(P4) 때. 지시 제한시간은 유니티에서 꺼져 있어(DT 390004) 옮기지 않았다.
+-- 아직 없는 것(뒤 단계): 조우 실행·조우에 맞춘 점검 보정/묶기(PatchPlanForProgram·HoldForProgram)·나머지 수칙 판정기·근무 지시·피날레·회피 불가 역설·DaySummary 전체.
 --   회피 불가 역설의 재입실 금지 공간은 BannedSpace 자리만 두었다(기본 None).
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
@@ -28,6 +30,8 @@ local InspectionPlan = require(script.Parent.InspectionPlan)
 local InspectionBoard = require(script.Parent.InspectionBoard)
 local ProgramDirector = require(script.Parent.ProgramDirector)
 local FinalRuleBook = require(script.Parent.FinalRuleBook)
+local InspectionDispatcher = require(script.Parent.InspectionDispatcher)
+local CoreData = require(Shared.CoreData)
 
 local A, Space, Rej = Vocabulary.FearAxis, Vocabulary.SpaceId, Vocabulary.ReportRejection
 local Outcome, RestartKind, NightOutcome = Vocabulary.ReportOutcome, Vocabulary.RestartKind, Vocabulary.NightOutcome
@@ -65,6 +69,10 @@ function NightRun.new(player, seed)
 		BannedSpace = Space.None,    -- 회피 불가 역설의 재입실 금지 공간(자리만)
 		JudgingWindowEnabled = true,
 		Sandbox = false,             -- 71차: 개발자 모드 흐름 정지 중에는 늘 판정
+		InspectionDripEnabled = false, -- 점검 순차 지시. 게임 구동기(NightService)가 켠다. 꺼져 있으면 전 항목이 지시된 상태
+		Orders = nil,                -- 오늘의 점검 지시기(InspectionDispatcher). 순차 지시가 꺼져 있으면 nil
+		ShiftStarted = false,        -- 경비실을 나섰거나 붙듦 상한이 지났다
+		_startHoldSeconds = 0,
 		_nightOpen = false,
 		_tabletOpen = false,
 		_currentSpace = Space.None,
@@ -126,13 +134,18 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 		self.Outcomes = {}
 		self.WarnByAxis = {0, 0, 0}
 		planned = self.Assigner:Build(self.Day, self.Bands.Shown)
-		self.Board:Begin(planned, false)
+		local drip = self.InspectionDripEnabled and planned.Count > 0
+		self.Board:Begin(planned, drip)
 		-- 새 회차(1일차)면 편성기의 회차 기억(본 조우·덱)을 비운다.
 		if self.Day == 1 and self._directorUsed then self.Director:Reset() end
 		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self.ForcedRules})
 		self._directorUsed = true
 		self:_beginFinalRules()
+		-- 고정 편성은 조우를 시간창 없이 차례로 열어(1일차는 조우 없음) 지시기에 넘길 슬롯 조우가 없다.
+		self.Orders = if drip then InspectionDispatcher.new(self.Board, self.Day, {}) else nil
 	end
+	self.ShiftStarted = false -- 밤 시작·재시작마다 붙듦을 새로 건다(00:00이 아닌 체크포인트 재시작은 StartHeld가 거른다)
+	self._startHoldSeconds = 0
 
 	self._currentSpace = Space.None
 	self._nightOpen = true
@@ -155,7 +168,8 @@ end
 
 function NightRun:_snapshotParts()
 	local parts = {self.Board}
-	if self.Final then table.insert(parts, self.Final) end -- 유니티 SnapshotParts: Board, _finalBook, …
+	if self.Final then table.insert(parts, self.Final) end -- 유니티 SnapshotParts: Board, _finalBook, _orders, …
+	if self.Orders then table.insert(parts, self.Orders) end
 	return parts
 end
 
@@ -183,12 +197,13 @@ function NightRun:_onFinalSettled(result)
 	-- 뒤 단계: ParadoxSettled·DutiesRuleSettled(54차: 지시는 수칙 위반을 면책하지 않는다)
 end
 
--- T4: 목격한 칸의 변기는 그때 처음 점검에 오른다 — 순차 지시기가 없으니(P3-3b 이후) 바로 푼다.
+-- T4: 목격한 칸의 변기는 그때 처음 점검에 오른다 — 순차 지시면 3초 뒤 단독 지시, 아니면 바로 푼다.
 function NightRun:_onReverseReportArmed(itemId)
 	self.Board:SetReverseReport(itemId, true)
 	local item = InspectionCatalog.FindByTarget(itemId)
 	local id = if item then item.Id else itemId
-	if self.Board:IsHeld(id) then self.Board:Release(id) end
+	if not self.Board:IsHeld(id) then return end
+	if self.Orders == nil or not self.Orders:QueueWitness(id) then self.Board:Release(id) end
 end
 
 -- 점검판이 이미 델타를 준 결과를 새 수칙 기록에 남긴다(T4 역보고).
@@ -209,6 +224,48 @@ function NightRun:_guardRoomDwellPaused(space)
 	if Vocabulary.Canonical(space) ~= Space.SecurityRoom then return false end
 	if self:CanSignCheckpointNow() then return true end
 	return self.Board:IssuedPendingCount() > self.Board:IssuedPendingCountExcept(Space.SecurityRoom)
+end
+
+-- ── 밤 시작 붙듦 ────────────────────────────────────────
+-- 00:00에 경비실을 아직 나서지 않았다 — 구동기가 밤 시계를 붙든다(수칙을 읽을 시간).
+function NightRun:StartHeld()
+	return self._nightOpen and not self:IsCaptured() and not self.ShiftStarted and not self.Sandbox and self:NightMinute() < 1
+end
+
+-- 밤 시계를 멈춰야 하는지. 남은 조우 때문에 03:30에 붙드는 것은 조우 실행 단계에서 더한다.
+function NightRun:ClockHeld()
+	return self:StartHeld()
+end
+
+-- 경비실을 나서면(경비실 공간을 나가거나 다른 공간에 들어서면) 근무가 시작된다.
+function NightRun:_observeShiftStart(signal)
+	if self.ShiftStarted then return end
+	local left = (signal.Kind == K.SpaceExited and Vocabulary.Canonical(signal.Space) == Space.SecurityRoom)
+		or (signal.Kind == K.SpaceEntered and signal.Space ~= Space.None and Vocabulary.Canonical(signal.Space) ~= Space.SecurityRoom)
+	if left then self.ShiftStarted = true end
+end
+
+function NightRun:_startHoldTick(realSeconds)
+	if self.ShiftStarted then return end
+	self._startHoldSeconds = F32.r(self._startHoldSeconds + F32.r(realSeconds))
+	if self._startHoldSeconds >= CoreData.Dispatch.StartHoldMaxSeconds then self.ShiftStarted = true end
+end
+
+-- ── 점검 순차 지시 ──────────────────────────────────────
+function NightRun:_ordersTick(realSeconds)
+	if self.Orders == nil or self:IsCaptured() or self.Sandbox then return end
+	-- 조우(긴장)·근무 지시는 아직 없다: DirectorBusy·Pacer·DutyActive·DutyTurn·DutyWait는 기본값.
+	local order = self.Orders:Tick({Minute = self:NightMinute(), Dt = realSeconds, Banned = self.BannedSpace})
+	if order then self.Bus.InspectionOrdered:Fire(order) end
+end
+
+-- 개발자 모드: 다음 점검 지시를 지금 낸다(조건 무시). 낼 것이 없으면 false.
+function NightRun:DebugIssueOrder()
+	if not self._nightOpen or self.Orders == nil then return false end
+	local order = self.Orders:ForceNext(self:NightMinute(), self.BannedSpace)
+	if order == nil then return false end
+	self.Bus.InspectionOrdered:Fire(order)
+	return true
 end
 
 -- ── 판정 신호 ───────────────────────────────────────────
@@ -237,6 +294,8 @@ function NightRun:Send(signal)
 	self.Axes:BeginFrame()
 	local ok, err = pcall(function()
 		self:_trackSpace(signal)
+		self:_observeShiftStart(signal)
+		if self.Orders then self.Orders:Observe(signal) end
 		if not self:IsCaptured() and self.Final then self.Final:Dispatch(signal, judging) end
 	end)
 	self.Axes:EndFrame()
@@ -245,9 +304,12 @@ function NightRun:Send(signal)
 	if not ok then error(err, 0) end
 end
 
--- 판정 시간 경과(유니티 NightRun.Tick). 판정 정지 구간에는 시간이 흐르지 않는다. 0 이하는 무시한다.
+-- 판정 시간 경과(유니티 NightRun.Tick). 붙듦 상한과 점검 지시는 판정 정지 구간에도 흐르고, 수칙 판정 시간은 흐르지 않는다. 0 이하는 무시한다.
 function NightRun:Tick(judgeSeconds)
 	if not self._nightOpen or judgeSeconds <= 0 then return end
+	self:_startHoldTick(judgeSeconds)
+	-- 경비실에서 수칙을 읽는 동안(붙듦)은 지시를 내지 않는다.
+	if not (self.JudgingWindowEnabled and self:StartHeld()) then self:_ordersTick(judgeSeconds) end
 	if not self:IsJudgingNow() then return end
 
 	self.Axes.SoftCap = nil
@@ -298,6 +360,7 @@ function NightRun:ReportInspection(itemId, saysAnomaly)
 	end)
 	if report.Accepted then
 		self.Outcomes[id] = report.Outcome
+		if self.Orders then self.Orders:NoteReport() end
 		self:_onFinalInspectionReported(report)
 		self.Bus.InspectionReported:Fire(report)
 	end

@@ -3,7 +3,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- 거리(2m)·응시(1초)·길게 누르기(0.5초)는 센서가 거른 뒤 부른다. 상한(95)은 부르는 쪽이 FearAxisSystem.SoftCap으로 건다.
 -- 재시작 때 되돌리는 것(ISnapshotable): 한도 사용량·「가까이」 기록·역보고 표시·지시·묶음·보고 상태·정정용 몫.
 -- 부품 계약(NightSnapshot): SnapshotKey 필드 + CaptureState/RestoreState 메서드.
--- 순차 지시(DripMode)는 InspectionDispatcher(P3 뒤쪽 단계)가 쓴다. 지금은 꺼진 채(늦은 공간만 호출 2에 열림)로 돌아간다.
+-- 순차 지시(DripMode)는 InspectionDispatcher가 쓴다. 게임에서는 켜고(NightService), 꺼진 기본값은 늦은 공간만 호출 2에 열린다.
 local Vocabulary = require(Shared.Vocabulary)
 local Deltas = require(Shared.Deltas)
 local NightClock = require(Shared.NightClock)

@@ -206,6 +206,7 @@ return function()
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "DevCommand")
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionFocus")
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionReport")
+	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionOrders") -- 없으면 NightService가 WaitForChild에서 멈춘다
 	need(ServerScriptService, "ServerScriptService", "Main")
 	local services = need(ServerScriptService, "ServerScriptService", "Services")
 	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Night", "InspectionSensor", "Dev" } do need(services, "Services", n, "Service") end
@@ -315,7 +316,7 @@ return function()
 	do
 		table.clear(missing)
 		for _, n in { "NetCompat", "InspectionCatalog", "InspectionLedger" } do need(coreShared, "Shared.Core", n) end
-		for _, n in { "InspectionPlan", "InspectionBoard", "InspectionFocus", "NightRun" } do need(coreServer, "ServerScriptService.Core", n) end
+		for _, n in { "InspectionPlan", "InspectionBoard", "InspectionDispatcher", "InspectionFocus", "NightRun" } do need(coreServer, "ServerScriptService.Core", n) end
 		need(devTools, "ServerStorage.DevTools", "InspectionTests")
 		if report(missing, "P3 점검 구조 누락", true) then
 			local c = devTools.InspectionTests:Clone() -- require 캐시를 피해 현재 소스로 돌린다
@@ -331,7 +332,7 @@ return function()
 			elseif r.fail > 0 then
 				fail("InspectionTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
 			else
-				pass("InspectionTests " .. r.pass .. "건 통과 (점검판·배정기·카탈로그 유니티 골든)")
+				pass("InspectionTests " .. r.pass .. "건 통과 (점검판·배정기·카탈로그·순차 지시기 유니티 골든)")
 			end
 
 			local okC, Catalog = pcall(require, coreShared.InspectionCatalog)
