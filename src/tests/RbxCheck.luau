@@ -380,6 +380,48 @@ return function()
 		end
 	end
 
+	-- P3-3a 수칙 판정기: 구조 + FinalRuleTests + 기준점 존재(없으면 그 수칙은 영영 발동 못 한다 → 경고)
+	do
+		table.clear(missing)
+		for _, n in { "FinalCues", "FinalJudges", "SampleStreak" } do need(coreShared, "Shared.Core", n) end
+		need(coreServer, "ServerScriptService.Core", "FinalRuleBook")
+		need(devTools, "ServerStorage.DevTools", "FinalRuleTests")
+		if report(missing, "P3-3a 수칙 판정 구조 누락", true) then
+			local c = devTools.FinalRuleTests:Clone()
+			c.Parent = devTools
+			local okReq, T = pcall(require, c)
+			local okRun, r = false, nil
+			if okReq then okRun, r = pcall(T.run) end
+			c:Destroy()
+			local okCD, cd = pcall(require, coreShared.CoreData)
+			if not okReq and okCD and (cd.Program == nil or cd.Program.Judge == nil) then
+				warn_("FinalRuleTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.FinalRuleTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
+			elseif not okReq then
+				fail("FinalRuleTests 로드 실패: " .. tostring(T))
+			elseif not okRun then
+				fail("FinalRuleTests 실행 오류: " .. tostring(r))
+			elseif r.fail > 0 then
+				fail("FinalRuleTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
+			else
+				pass("FinalRuleTests " .. r.pass .. "건 통과 (수칙 판정기 유니티 골든)")
+			end
+			local okM, md = pcall(require, shared.MapData:Clone())
+			local okCu, Cues = pcall(require, coreShared.FinalCues)
+			if okM and okCu then
+				local have = {}
+				for _, e in md.Targets or {} do
+					for _, id in e.Ids or {} do have[id] = true end
+				end
+				for _, e in md.Boxes or {} do if e.Id then have[e.Id] = true end end
+				local absent = {}
+				for _, id in { Cues.H1Object, Cues.S1Center, Cues.ModelTarget, Cues.LegsTarget, Cues.BoyTarget, Cues.HallFigureTarget } do
+					if id and string.sub(id, 1, 5) == "rule." and not have[id] then table.insert(absent, id) end
+				end
+				if #absent > 0 then warn_("수칙 기준점이 MapData에 없음: " .. few(absent) .. " — 그 기준점이 필요한 수칙(예: H1)은 발동하지 않는다") end
+			end
+		end
+	end
+
 	table.insert(out, 1, string.format("rbx_check: 실패 %d / 경고 %d", nFail, nWarn))
 	local text = table.concat(out, "\n")
 	print(text)

@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage.Shared
 local MapData = require(Shared.MapData)
 local PlayerRules = require(Shared.Config.PlayerRules)
 local Src = require(Shared.Core.Vocabulary).ActionSource
+local JudgeSignal = require(Shared.Core.JudgeSignal)
 local DoorService = require(script.Parent.DoorService)
 local SensorService = require(script.Parent.SensorService)
 local NightService = require(script.Parent.NightService)
@@ -266,6 +267,15 @@ local function onCommand(player, cmd, arg)
 		local text = NightService.Describe(player)
 		print("[Dev] " .. text)
 		say(player, (text:match("^[^\n]+")) or text)
+	elseif (cmd == "cue" or cmd == "cueend") and type(arg) == "string" then
+		local run = NightService.RunOf(player)
+		if not run or not run:IsNightActive() then
+			say(player, "진행 중인 밤 없음")
+		else
+			-- 연출 신호는 아직 어느 시스템도 만들지 않는다 → 개발자 모드가 대신 넣는다(P3-3a 검증용).
+			run:Send(cmd == "cue" and JudgeSignal.Cue(arg, nil) or JudgeSignal.CueEnd(arg))
+			say(player, ("%s %s"):format(cmd == "cue" and "연출 시작" or "연출 끝", arg))
+		end
 	elseif cmd == "log" then
 		logOn = not logOn
 		SensorService.SetLog(logOn)

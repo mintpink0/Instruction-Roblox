@@ -3,7 +3,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- 이 단계(P3-1)는 점검 계층이 서는 데 필요한 뼈대만 옮겼다:
 --   밤 시작/끝(BeginNight·RequestEndNight) · 점검 보고/정정/가까이 · 체크포인트 서명 · 붙잡힌 밤 재시작.
 -- P3-2: 밤 프로그램(편성) 연결 — 밤 시작에 점검 편성 뒤 ProgramDirector가 그날 덱·조우를 확정한다(재시작 때는 다시 뽑지 않는다).
--- 아직 없는 것(뒤 단계): 조우 실행·수칙 판정기(FinalDispatch)·순차 지시기·근무 지시·피날레·회피 불가 역설·DaySummary 전체.
+-- P3-3a: 수칙 판정 책(FinalRuleBook) 연결 — Send(신호 → 판정)·Tick(판정 시간)·밤 종료 정산·스냅샷 부품. 판정기는 1일차 풀·경비실·공통 수칙 일부만(나머지는 P3-3b).
+-- 아직 없는 것(뒤 단계): 조우 실행·나머지 수칙 판정기·순차 지시기·근무 지시·피날레·회피 불가 역설·DaySummary 전체.
 --   회피 불가 역설의 재입실 금지 공간은 BannedSpace 자리만 두었다(기본 None).
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
@@ -14,6 +15,9 @@ local NightClock = require(Shared.NightClock)
 local RestartPolicy = require(Shared.RestartPolicy)
 local InspectionCatalog = require(Shared.InspectionCatalog)
 local InspectionLedger = require(Shared.InspectionLedger)
+local F32 = require(Shared.F32)
+local ProgramCatalog = require(Shared.ProgramCatalog)
+local JudgeSignal = require(Shared.JudgeSignal)
 local NetCompat = require(Shared.NetCompat)
 local EventBus = require(script.Parent.EventBus)
 local FearAxisSystem = require(script.Parent.FearAxisSystem)
@@ -23,9 +27,11 @@ local NightSnapshot = require(script.Parent.NightSnapshot)
 local InspectionPlan = require(script.Parent.InspectionPlan)
 local InspectionBoard = require(script.Parent.InspectionBoard)
 local ProgramDirector = require(script.Parent.ProgramDirector)
+local FinalRuleBook = require(script.Parent.FinalRuleBook)
 
 local A, Space, Rej = Vocabulary.FearAxis, Vocabulary.SpaceId, Vocabulary.ReportRejection
 local Outcome, RestartKind, NightOutcome = Vocabulary.ReportOutcome, Vocabulary.RestartKind, Vocabulary.NightOutcome
+local K = Vocabulary.SignalKind
 
 local NightRun = {}
 NightRun.__index = NightRun
@@ -48,6 +54,9 @@ function NightRun.new(player, seed)
 		Director = ProgramDirector.new(if seed then NetCompat.NetRandom.new(seed + 1000) else nil),
 		Program = nil,               -- 이번 밤의 편성(NightProgram). 재시작해도 그대로
 		ForcedRules = {},            -- 회피 불가 역설이 정한 강제 수칙(뒤 단계)
+		Final = nil,                 -- 이번 밤의 수칙 판정 책(FinalRuleBook). 재시작해도 새로 만들지 않고 스냅샷으로 되돌린다
+		AnchorProvider = nil,        -- function(id) → Vector3?(유니티 m). 씬 기준점(서비스가 붙인다)
+		ViolationMinutes = {},       -- 결과창 위반 시각(게임 분)
 		Day = 0,
 		RestartsTonight = 0,
 		LastSummary = nil,
@@ -57,6 +66,7 @@ function NightRun.new(player, seed)
 		JudgingWindowEnabled = true,
 		Sandbox = false,             -- 71차: 개발자 모드 흐름 정지 중에는 늘 판정
 		_nightOpen = false,
+		_tabletOpen = false,
 		_currentSpace = Space.None,
 		_clockMinutes = nil,
 		_nightStart = nil,
@@ -121,6 +131,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 		if self.Day == 1 and self._directorUsed then self.Director:Reset() end
 		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self.ForcedRules})
 		self._directorUsed = true
+		self:_beginFinalRules()
 	end
 
 	self._currentSpace = Space.None
@@ -143,7 +154,110 @@ function NightRun:BeginNight(day, clockMinutes)
 end
 
 function NightRun:_snapshotParts()
-	return {self.Board}
+	local parts = {self.Board}
+	if self.Final then table.insert(parts, self.Final) end -- 유니티 SnapshotParts: Board, _finalBook, …
+	return parts
+end
+
+-- ── 수칙 판정 책(유니티 NightRun.Final.cs) ────────────────
+-- 그날 편성이 정해진 직후(재시작 제외) 새 판정 책을 만든다.
+function NightRun:_beginFinalRules()
+	self.ViolationMinutes = {}
+	local book = FinalRuleBook.new(self.Program.Deck, self.Axes, self.Day)
+	book.Anchor = function(id)
+		local f = self.AnchorProvider
+		return if f then f(id) else nil
+	end
+	book.World.DwellPaused = function(space) return self:_guardRoomDwellPaused(space) end
+	book.Settled:Connect(function(result) self:_onFinalSettled(result) end)
+	book.ReverseReportArmed:Connect(function(itemId) self:_onReverseReportArmed(itemId) end)
+	book.EncounterRequested:Connect(function(encounterId) self.Bus.EncounterRequested:Fire(encounterId) end)
+	self.Final = book
+end
+
+function NightRun:_onFinalSettled(result)
+	if result.Outcome == FinalRuleBook.Outcome.Violated then
+		table.insert(self.ViolationMinutes, self:NightMinute()) -- 결과창 위반 시각
+	end
+	self.Bus.FinalRuleSettled:Fire(result)
+	-- 뒤 단계: ParadoxSettled·DutiesRuleSettled(54차: 지시는 수칙 위반을 면책하지 않는다)
+end
+
+-- T4: 목격한 칸의 변기는 그때 처음 점검에 오른다 — 순차 지시기가 없으니(P3-3b 이후) 바로 푼다.
+function NightRun:_onReverseReportArmed(itemId)
+	self.Board:SetReverseReport(itemId, true)
+	local item = InspectionCatalog.FindByTarget(itemId)
+	local id = if item then item.Id else itemId
+	if self.Board:IsHeld(id) then self.Board:Release(id) end
+end
+
+-- 점검판이 이미 델타를 준 결과를 새 수칙 기록에 남긴다(T4 역보고).
+function NightRun:_onFinalInspectionReported(report)
+	local book = self.Final
+	if book == nil then return end
+	if report.Outcome == Outcome.ReverseKept then
+		book:NoteExternal(ProgramCatalog.ReverseReportRule, false, report.ItemId .. " 역보고 준수")
+	elseif report.Outcome == Outcome.ReverseViolated then
+		book:NoteExternal(ProgramCatalog.ReverseReportRule, true, report.ItemId .. " 역보고 위반")
+		table.insert(self.ViolationMinutes, self:NightMinute())
+	end
+end
+
+-- 104차 QA: K3 머문 시간 판정을 쉬는지 — 경비실에서 할 일이 있는 동안(유니티 GuardRoomDwellPaused → ExemptFor(false) · 경비실 조우).
+-- P3-3a 근사: 서명 시간(체크포인트)과 경비실 점검(지시받고 아직 안 한 경비실 항목)만 본다. 경비실 지시(Duty)·CCTV 역설·경비실 수칙 연출·경비실 조우는 그 시스템이 생기는 단계에서 더한다.
+function NightRun:_guardRoomDwellPaused(space)
+	if Vocabulary.Canonical(space) ~= Space.SecurityRoom then return false end
+	if self:CanSignCheckpointNow() then return true end
+	return self.Board:IssuedPendingCount() > self.Board:IssuedPendingCountExcept(Space.SecurityRoom)
+end
+
+-- ── 판정 신호 ───────────────────────────────────────────
+-- 현재 공간을 갱신한다(판정 정지 중에도). 나간 공간이 지금 공간일 때만 비운다(유니티 TrackSpace).
+function NightRun:_trackSpace(signal)
+	if signal.Kind == K.SpaceEntered then
+		self._currentSpace = signal.Space
+	elseif signal.Kind == K.SpaceExited and self._currentSpace == signal.Space then
+		self._currentSpace = Space.None
+	end
+end
+
+-- 판정 신호 하나(유니티 NightRun.Send). 밤이 진행 중이 아니면 무시한다.
+-- 판정 정지 구간에는 상태만 갱신한다 — 책이 judging으로 거른다. 한 신호가 낸 델타는 한 프레임으로 묶는다.
+-- TabChanged는 판정에 넘기지 않고 상태로만 받는다(79차 G4).
+function NightRun:Send(signal)
+	if not self._nightOpen then return end
+	if signal.Kind == K.TabChanged then
+		self._tabletOpen = signal.Flag
+		if self.Final then self.Final.World.TabletOpen = signal.Flag end
+		return
+	end
+
+	local judging = self:IsJudgingNow()
+	self.Axes.SoftCap = if judging then nil else Deltas.SoftCap
+	self.Axes:BeginFrame()
+	local ok, err = pcall(function()
+		self:_trackSpace(signal)
+		if not self:IsCaptured() and self.Final then self.Final:Dispatch(signal, judging) end
+	end)
+	self.Axes:EndFrame()
+	self.Axes.SoftCap = nil
+	self:_closeIfCaptured()
+	if not ok then error(err, 0) end
+end
+
+-- 판정 시간 경과(유니티 NightRun.Tick). 판정 정지 구간에는 시간이 흐르지 않는다. 0 이하는 무시한다.
+function NightRun:Tick(judgeSeconds)
+	if not self._nightOpen or judgeSeconds <= 0 then return end
+	if not self:IsJudgingNow() then return end
+
+	self.Axes.SoftCap = nil
+	self.Axes:BeginFrame()
+	local ok, err = pcall(function()
+		if self.Final then self.Final:Dispatch(JudgeSignal.Tick(F32.r(judgeSeconds)), true) end
+	end)
+	self.Axes:EndFrame()
+	self:_closeIfCaptured()
+	if not ok then error(err, 0) end
 end
 
 -- ── 점검 보고 ───────────────────────────────────────────
@@ -184,6 +298,7 @@ function NightRun:ReportInspection(itemId, saysAnomaly)
 	end)
 	if report.Accepted then
 		self.Outcomes[id] = report.Outcome
+		self:_onFinalInspectionReported(report)
 		self.Bus.InspectionReported:Fire(report)
 	end
 	self:_closeIfCaptured()
@@ -201,6 +316,7 @@ function NightRun:ReviseInspection(itemId, saysAnomaly)
 	end)
 	if report.Accepted then
 		self.Outcomes[id] = report.Outcome
+		self:_onFinalInspectionReported(report)
 		self.Bus.InspectionReported:Fire(report)
 	end
 	self:_closeIfCaptured()
@@ -245,6 +361,7 @@ function NightRun:RequestEndNight()
 
 	self.Axes.SoftCap = Deltas.SoftCap
 	local ok, err = pcall(function()
+		if self.Final then self.Final:EndNight() end -- 수칙 정산이 점검 정산 앞(유니티 FinalEndNight)
 		local settle = self.Board:Settle(self.Axes, true)
 		if settle.Unfinished > 0 then
 			for i = 1, #self.WarnByAxis do

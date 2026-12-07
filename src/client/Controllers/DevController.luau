@@ -150,6 +150,12 @@ local function build()
 	button(list, "점검 계획 출력(서버)", 12, function() fire("plan") end)
 	button(list, "밤 정산(04:00)", 13, function() fire("endnight") end)
 	button(list, "붙잡힌 밤 재시작", 14, function() fire("restart") end)
+	label(list, "연출 신호(수칙 판정 시험)", 15, HEAD)
+	local cues = { { "빨간불", "cue.redlight" }, { "유리", "cue.glass" }, { "빈 방", "cue.emptyroom" }, { "전화벨", "cue.phone.ring" } }
+	for i, c in cues do
+		button(list, c[1] .. " 시작", 16 + (i - 1) * 2, function() fire("cue", c[2]) end)
+		button(list, c[1] .. " 끝", 17 + (i - 1) * 2, function() fire("cueend", c[2]) end)
+	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end

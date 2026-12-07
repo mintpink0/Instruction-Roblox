@@ -2,6 +2,8 @@
 -- 판정 조건은 여기 없다(편성용 데이터만). Core 순수 모듈 — 월드를 참조하지 않는다.
 local CoreData = require(script.Parent.CoreData)
 local Vocabulary = require(script.Parent.Vocabulary)
+local F32 = require(script.Parent.F32)
+local NightClock = require(script.Parent.NightClock)
 
 local P = CoreData.Program
 local Space, Axis = Vocabulary.SpaceId, Vocabulary.FearAxis
@@ -27,6 +29,8 @@ for _, r in P.Rules do
 		Axis = Axis[r.Axis],
 		HasAxis = r.HasAxis,
 		UsesFlashlight = r.Flash,
+		IsThreat = r.Threat, -- 위협 수칙(어기면 +20만, 지키면 신뢰 +3만) — P3-3a
+		IsWaitType = r.Wait, -- 대기형 수칙(1일차 채움에서 빠진다)
 		BoundEncounter = r.Bound,
 		IsStandalone = r.Bound == "",
 		HasVariant = r.Variant,
@@ -59,6 +63,32 @@ ProgramCatalog.SecurityPool = table.freeze(table.clone(P.SecurityPool))
 ProgramCatalog.RuleSpaces = table.freeze({Space.Corridor, Space.Classroom, Space.ScienceRoom, Space.Toilet, Space.Library})
 
 function ProgramCatalog.Rule(id) return ruleIndex[id] end
+
+-- DT Rule_Table 판정 수치(유니티 DesignData.Judge). 칸 이름: Judge_Time·Judge_Time2·Judge_Dist·Judge_Dist2·Judge_Angle·Judge_Angle2·Judge_Angle3·Judge_Count.
+-- 행이 없거나 값이 비면 오류(빈칸이 0으로 조용히 읽히지 않게). 값은 float32.
+function ProgramCatalog.Judge(id, column)
+	local row = P.Judge[tostring(id)]
+	local v = row and row[column]
+	if v == nil then error(("DT Rule %s 「%s」 값이 없음 또는 비어 있음"):format(tostring(id), column), 2) end
+	return F32.r(v)
+end
+
+-- 판정 수치(정수로 반올림 — Mathf.RoundToInt: 반올림 중간값은 짝수 쪽).
+function ProgramCatalog.JudgeInt(id, column)
+	local v = ProgramCatalog.Judge(id, column)
+	local f = math.floor(v)
+	local d = v - f
+	if d < 0.5 then return f end
+	if d > 0.5 then return f + 1 end
+	return if f % 2 == 0 then f else f + 1
+end
+
+-- C6 판정 시간(실제 초): 문구의 게임 24분을 그날 배속으로 바꾼다(1일차 90 · 2일차 75 · 그 뒤 60초). 유니티 ClassroomDwellRealSecondsFor.
+-- 코드 상수: ClassroomDwellGameMinutes = 24 (ProgramCatalog.cs 211줄).
+ProgramCatalog.ClassroomDwellGameMinutes = 24
+function ProgramCatalog.ClassroomDwellRealSecondsFor(day)
+	return F32.r(F32.r(ProgramCatalog.ClassroomDwellGameMinutes * 60) / NightClock.GameSecondsPerRealSecondFor(day))
+end
 function ProgramCatalog.Encounter(id) return encIndex[id] end
 function ProgramCatalog.IsRetired(ruleId) return ruleId ~= nil and retired[ruleId] == true end
 

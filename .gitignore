@@ -3,8 +3,7 @@
 *.glb
 .env
 *mcp
-*.json
 *.bat
 *.txt
 *rojo.exe
-*.md
+
