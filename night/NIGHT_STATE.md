@@ -6,7 +6,7 @@
 
 ## 단계
 - [x] S0 기준선 확인: Studio·Unity·Rojo 연결 확인 → 편집 rbx_check → Play 서버 전체 테스트 → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
-- [ ] S1a 연출② 소등 중 손전등 끔·R 차단 + 화장실 문 잠금
+- [x] S1a 연출② 소등 중 손전등 끔·R 차단 + 화장실 문 잠금
 - [ ] S1b 연출② 발소리(소리 키만) + C4 등 재질 물들임·흔들림
 - [ ] S2a 연출③ 걷기·달려오기·덮치기 + 화면 효과
 - [ ] S2b 연출③ 소년 앉히기(자리 가려질 때)·머리 박기
@@ -30,16 +30,26 @@
 - S0 → S1a: 기준선은 위 「기준선」 그대로(v104와 동일). 새 실패 0을 이 숫자와 비교한다.
 - Studio id는 실행마다 바뀌므로 `list_roblox_studios`부터. Studio는 편집 모드로 두고 끝냈다.
 - `Lighting:GetAttribute("DevLight_On")`이 nil로 읽혔다(Off로 간주). 저장 전 DevLight 확인은 `DevLight.Off()` 호출로 처리할 것.
+- S1a → S1b: 유니티 `Assets/_Game/Flow/Direction/DirectionStage.cs`(소등 블록 ~630행 부근) · `Flow/Direction/LightGroup.cs`(C4 재질 물들임·흔들림) · `Flow/Editor/DirectionSoundTableBuilder.cs`(발소리 키).
+- S1a에서 고친 Luau: `DirectionService.luau`(정리 목록 `entry.undo`·화장실 잠금 `sampleToilet`) · `BatteryService.luau`(`BlackoutStart/End`, 속성 `BlackoutDark`) · `BatteryController.luau`.
+- 소등 정리는 `entry.undo`에 넣으면 중단·새 밤에서 같이 풀린다. 새 연출 정리도 이 목록을 쓸 것.
+- 편집 rbx_check는 RbxCheck Clone을 require하면 **함수**가 돌아온다 → 그 함수를 `task.spawn`으로 호출하고 콘솔에서 결과를 읽는다.
+- 1회차가 60턴 한도로 끊겼다(저장·문서는 됐고 NIGHT_STATE만 안 됨). 확인 단계는 짧게 묶을 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
 - S0: 연결 확인(Studio 1개 = 야간 근무, Unity ready, Rojo ON) 후 기준선 측정. 코드·인스턴스 변경 없음.
 - S0: rbx_check 실패 0/경고 1, Play 테스트 7종 전부 통과(기준선 v104와 같음).
 - S0: 저장 안 함(바뀐 것이 없음) — 플레이스 v104 유지.
+- S1a: 소등 순간 손전등 끔·2.5초 켜기 막음·소등 중 R 거부·갈던 중 취소(`BatteryService`), 소녀(120003) 세움 중 화장실 안 1.4m에서 출입문 닫고 잠금 → 대면·정리 시 풀림(`DirectionService`). 2회차는 1회차 코드를 유니티 104차와 대조만 함(수정 없음).
+- S1a: 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536 전부 실패 0(기준선과 같음).
+- S1a: `save_place` → 플레이스 **v116**(DevLight Off 후).
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S0: `save_place`·docs 로그 추가를 하지 않음 — 코드·인스턴스 변경이 없어 저장·이력 남길 대상이 없음. 기준선은 이 파일에만 기록.
+- S1a(2회차): DevMode Play 동작 확인(소등·잠금)은 다시 하지 않음 — 1회차가 로그에 확인했다고 남겼고, 이번에는 코드 대조와 테스트 7종·rbx_check로 갈음. 아침에 직접 한 번 확인 권장.
+- S1a: 이번 단계에 새 단위 테스트는 없음(서비스 계층이라 기존 DevTools 테스트 대상 밖) — B1에서 보강 후보.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)

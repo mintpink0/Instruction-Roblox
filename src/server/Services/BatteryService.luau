@@ -5,7 +5,7 @@
 	- 손전등이 켜져 있는 동안만 닳는다. 0이 되면 서버가 끈다.
 	- R(BatterySwap): 예비 하나 써서 1.2초 꺼졌다가 100%. 0.9 이상·정전 중엔 거부.
 
-	외부 API: AddSpare(player) -> bool(가득이면 false), SetSwapBlocked(player, bool),
+	외부 API: AddSpare(player) -> bool(가득이면 false), SetSwapBlocked(player, bool), BlackoutStart(player, darkSeconds)/BlackoutEnd(player),
 	          ResetNight(player)(100%, 예비 0), Get(player) -> charge, spare
 ]]
 
@@ -58,6 +58,40 @@ end
 
 function BatteryService.SetSwapBlocked(player, blocked)
 	player:SetAttribute("BatterySwapBlocked", blocked and true or false)
+end
+
+-- 소등 연출(FlashlightPower.BlackoutStart/End): 손전등을 끄고 darkSeconds초 켜지지 않게 하며(Player 속성 BlackoutDark),
+-- 소등이 끝날 때까지 R을 받지 않는다. 갈던 중이면 그만둔다(예비는 쓰지 않음). 겹친 소등은 수를 센다.
+local blackouts = {} -- player -> 진행 중인 소등 수
+local darkGen = {} -- player -> 켜기 막힘 세대(새 소등이 시간을 덮어쓴다)
+
+function BatteryService.BlackoutStart(player, darkSeconds)
+	blackouts[player] = (blackouts[player] or 0) + 1
+	BatteryService.SetSwapBlocked(player, true)
+	if player:GetAttribute("BatterySwapping") then
+		swapGen[player] = (swapGen[player] or 0) + 1 -- 진행 중인 교체 타이머를 무효로
+		player:SetAttribute("BatterySwapping", false)
+		player:SetAttribute("BatterySpare", (player:GetAttribute("BatterySpare") or 0) + 1)
+	end
+	local gen = (darkGen[player] or 0) + 1
+	darkGen[player] = gen
+	player:SetAttribute("BlackoutDark", true)
+	FlashlightService.Set(player, false)
+	task.delay(math.max(0, darkSeconds), function()
+		if player.Parent and darkGen[player] == gen then
+			player:SetAttribute("BlackoutDark", false)
+		end
+	end)
+end
+
+function BatteryService.BlackoutEnd(player)
+	local n = math.max(0, (blackouts[player] or 0) - 1)
+	blackouts[player] = n
+	if n == 0 then
+		BatteryService.SetSwapBlocked(player, false)
+		darkGen[player] = (darkGen[player] or 0) + 1
+		player:SetAttribute("BlackoutDark", false)
+	end
 end
 
 local function onSwap(player)
@@ -125,10 +159,12 @@ function BatteryService.Start()
 	Players.PlayerRemoving:Connect(function(p)
 		charge[p] = nil
 		swapGen[p] = nil
+		blackouts[p] = nil
+		darkGen[p] = nil
 	end)
 	-- 빈 배터리·교체 중에는 켜기를 아예 거부한다(켰다가 되돌리면 판정 신호에 가짜 true→false가 들어간다). 서버가 최종.
 	FlashlightService.CanTurnOn = function(player)
-		return (charge[player] or 0) > 0 and not player:GetAttribute("BatterySwapping")
+		return (charge[player] or 0) > 0 and not player:GetAttribute("BatterySwapping") and not player:GetAttribute("BlackoutDark")
 	end
 	Remotes.BatterySwap.OnServerEvent:Connect(onSwap)
 	RunService.Heartbeat:Connect(step)

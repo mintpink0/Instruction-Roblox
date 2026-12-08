@@ -5,7 +5,8 @@
 	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·flicker·clear·clearAll / 클라→서버 "seen"(대역을 알아봄).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
-	아직 없음(날짜별 연출 단계): 소등 중 손전등 끔, 화장실 문 잠금, 걷기·달려오기·머리 박기·덮치기·화면 효과, CCTV 사람,
+	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
+아직 없음(날짜별 연출 단계): 걷기·달려오기·머리 박기·덮치기·화면 효과, CCTV 사람,
 	  창밖 얼굴(stage.window.man 덮어쓰기), 사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기(시체 제외), 시체 바퀴벌레·사다리 방 빛.
 ]]
 
@@ -46,6 +47,8 @@ local AUTO_OPEN_DOOR = "corridor.door.auto"
 local RED_RULE, RED_ID = "110008", "c4.spot"
 local RED_SPACES = { Space.Corridor, Space.Classroom_1_1, Space.Classroom_1_3, Space.ScienceRoom, Space.Library, Space.Toilet }
 local CUE_NEAR, CUE_FAR = 3.5, 8 -- 수칙 단서 소리를 내는 거리(m)
+local BLACKOUT_FLASHLIGHT_OFF_SECONDS = 2.5 -- 소등 순간 손전등이 켜지지 않는 시간(DirectionStage.BlackoutFlashlightOffSeconds)
+local TOILET_LOCK_DEPTH = 1.4 -- 화장실 출입문에서 이만큼(m, 수평) 들어오면 잠근다(DirectionStage.ToiletLockDepth)
 
 local DirectionService = {}
 
@@ -234,13 +237,20 @@ end
 
 -- ── 무대 ─────────────────────────────────────────────
 local function newEntry()
-	return { targets = {}, zones = {}, at = nil, gate = nil }
+	return { targets = {}, zones = {}, undo = {}, at = nil, gate = nil }
 end
 
 local function release(player, entry)
 	if not entry then
 		return
 	end
+	for i = #entry.undo, 1, -1 do
+		local ok, err = pcall(entry.undo[i])
+		if not ok then
+			warn("[DirectionService] " .. tostring(err))
+		end
+	end
+	table.clear(entry.undo)
 	for _, part in entry.targets do
 		SensorService.RemoveRuntimeTarget(part)
 	end
@@ -322,6 +332,79 @@ local function placeMain(player, entry, script, e, p)
 		script.Placement == Placement.CeilingAhead, point, script.AnchorId)
 end
 
+-- ── 화장실 문 잠금(DirectionStage.HoldToiletDoor) ──────
+-- 소녀가 서 있는 동안 플레이어가 화장실 안으로 들어오면 출입문을 닫고 잠근다. 소녀를 알아보면(대면) 푼다.
+local function closedCenter(model)
+	local sum, n = Vector3.zero, 0
+	for _, part in model:GetDescendants() do
+		local cf = part:IsA("BasePart") and part:GetAttribute("ClosedCFrame")
+		if cf then
+			sum += cf.Position
+			n += 1
+		end
+	end
+	return n > 0 and sum / n or nil
+end
+
+-- 화장실 출입문: 화장실 상자(수평 1m·위아래 2m 넓힌) 안의 여닫는 문 중 칸 문(Cabin)이 아닌 것.
+local function toiletEntrance()
+	local box = spaceBox(Space.Toilet)
+	if not box then
+		return nil
+	end
+	local wide = { Center = box.Center, Size = box.Size + Vector3.new(S(2), S(4), S(2)) }
+	for _, model in CollectionService:GetTagged("Openable") do
+		if model:GetAttribute("Kind") ~= "Openable" or string.find(model.Name, "Cabin") then
+			continue
+		end
+		local at = closedCenter(model)
+		if at and inBox(wide, at) then
+			return model, at
+		end
+	end
+	return nil
+end
+
+local function releaseToiletDoor(st)
+	local t = st.toilet
+	st.toilet = nil
+	if t and t.held then
+		DoorService.SetLocked(t.door, t.wasLocked)
+		print("[연출] 화장실 문 풀림")
+	end
+end
+
+local function holdToiletDoor(st, entry)
+	releaseToiletDoor(st)
+	local door, at = toiletEntrance()
+	if not door then
+		return
+	end
+	local t = { door = door, at = at, held = false }
+	st.toilet = t
+	table.insert(entry.undo, function()
+		if st.toilet == t then
+			releaseToiletDoor(st)
+		end
+	end)
+end
+
+-- 센서 샘플(0.1초)마다: 화장실 안쪽으로 들어왔으면 닫고 잠근다.
+local function sampleToilet(player, st, feet)
+	local t = st.toilet
+	if not t or t.held or Vocabulary.Canonical(SensorService.SpaceAt(feet)) ~= Space.Toilet then
+		return
+	end
+	if UnityFrame.ToMeters(flat(feet - t.at).Magnitude) < TOILET_LOCK_DEPTH then
+		return
+	end
+	DoorService.Close(t.door, player, Src.Direction)
+	t.wasLocked = t.door:GetAttribute("Locked") == true
+	DoorService.SetLocked(t.door, true)
+	t.held = true
+	print("[연출] 화장실 문 잠금 — " .. t.door.Name .. "(소녀를 볼 때까지)")
+end
+
 -- 대역만 세우고 플레이어가 알아보기를 기다린다.
 local function present(player, st, e, p)
 	local id = e.SourceId
@@ -340,6 +423,9 @@ local function present(player, st, e, p)
 		probe.look = entry.at + UP * S(1.5)
 	end
 	send(player, "probe", probe)
+	if id == ProgramCatalog.ToiletGirl then
+		holdToiletDoor(st, entry) -- 목격 전까지 화장실 문 잠금
+	end
 end
 
 local function confront(player, st, e, p)
@@ -349,6 +435,9 @@ local function confront(player, st, e, p)
 		return
 	end
 	local entry = st.presented[id]
+	if id == ProgramCatalog.ToiletGirl then
+		releaseToiletDoor(st) -- 소녀를 봤다 — 화장실 문을 푼다
+	end
 	if entry then
 		st.presented[id] = nil -- 세워 둔 대역을 이어 쓴다
 		release(player, st.staged[id])
@@ -372,6 +461,11 @@ local function confront(player, st, e, p)
 		if box then
 			send(player, "blackout", { id = id, center = box.Center, size = box.Size })
 		end
+		-- 불이 나가는 순간 손전등도 꺼지고 잠깐 켜지지 않는다 · 소등 동안 R을 받지 않는다.
+		BatteryService.BlackoutStart(player, BLACKOUT_FLASHLIGHT_OFF_SECONDS)
+		table.insert(entry.undo, function()
+			BatteryService.BlackoutEnd(player)
+		end)
 	end
 	if script.Zone == FinalCues.ScienceDarkZone then
 		local box = spaceBox(script.Space)
@@ -730,6 +824,7 @@ function DirectionService.Start()
 		local st = states[player]
 		if st then
 			sampleRed(player, st, feet)
+			sampleToilet(player, st, feet)
 		end
 	end)
 

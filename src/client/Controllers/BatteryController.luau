@@ -144,8 +144,8 @@ function BatteryController.Start()
 	end)
 
 	Flashlight.CanTurnOn = function()
-		if player:GetAttribute("BatterySwapping") then
-			return false
+		if player:GetAttribute("BatterySwapping") or player:GetAttribute("BlackoutDark") then
+			return false -- 소등 순간 잠깐은 켜지지 않는다(FlashlightPower.CanTurnOn)
 		end
 		if charge() <= 0 then
 			dryClick()
