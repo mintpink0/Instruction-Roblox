@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "Roblox_Studio": {
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "C:\\Users\\Public\\RobloxStudioMCP.cmd"
+      ]
+    },
+    "unity": {
+      "command": "C:\\Users\\이성현\\AppData\\Local\\Unity\\bin\\unity.exe",
+      "args": [
+        "mcp",
+        "--project-path",
+        "G:\\NCAI_BrokenCompass\\horror house"
+      ]
+    }
+  }
+}
