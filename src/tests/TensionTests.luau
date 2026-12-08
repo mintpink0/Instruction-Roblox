@@ -363,9 +363,10 @@ local function suiteDump()
 end
 
 -- ── 3. NightRun 연결(손 시나리오) ─────────────────────────
-local function newRun(day)
+local function newRun(day, corpseOnReport)
 	local clock = {v = 0}
 	local run = NightRun.new(nil, 77)
+	run.CorpseOnReport = corpseOnReport == true
 	local events, cues = {}, {}
 	run.Bus.DirectionEmitted:Connect(function(e) table.insert(events, e) end)
 	run.Send = function(self, signal) -- 판정에 들어가는 단서를 엿본다
@@ -484,6 +485,20 @@ local function suiteNightRun()
 		check("run/붙잡힘 중단", has(events, Kind.Encounter, Phase.Aborted, id))
 		run:Send(JudgeSignal.Pose(Vector3.zero, 0)) -- 밤 닫기는 신호·판정 중 Tick에서(유니티와 같음)
 		check("run/붙잡힘 뒤 강제 거절", not run:DebugForceEncounter(id))
+	end
+
+	-- 보고 키 홀드 → 디렉터(사다리 보고 도중 시체 낙하)
+	do
+		local run = newRun(2, true)
+		check("run/보고 방아쇠 켬", run.Tension.GazeTargetReportMode)
+		run:NoteReportHold("135009") -- 사다리
+		check("run/보고 홀드 전달", run.Tension._reportHoldId == "inspect.C-3", run.Tension._reportHoldId)
+		run:NoteReportHold("")
+		check("run/포커스 없는 홀드 무시", run.Tension._reportHoldId == "inspect.C-3")
+		check("run/평소에는 보고 중단 아님", not run:ReportInterrupted())
+		run.Tension._reportInterruptUntil = run.Tension.Now + 1
+		check("run/낙하 중 보고 중단", run:ReportInterrupted())
+		check("run/끄면 옛 방식", not newRun(2).Tension.GazeTargetReportMode)
 	end
 end
 

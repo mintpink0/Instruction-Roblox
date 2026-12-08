@@ -17,6 +17,7 @@ local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local DirectionSounds = require(Shared.DirectionSounds)
 local FlashlightController = require(script.Parent.FlashlightController)
+local CorpseScene = require(script.Parent.CorpseScene)
 
 local Sight = CoreData.Encounter.Sight
 local Stage = CoreData.Encounter.Stage
@@ -53,7 +54,11 @@ local function clear(id)
 	end
 	staged[id] = nil
 	for _, m in st.models do
-		m:Destroy()
+		if CorpseScene.Owns(m) then
+			CorpseScene.Release(m) -- 보이는 동안은 남는다
+		else
+			m:Destroy()
+		end
 	end
 	for i = #st.undo, 1, -1 do
 		st.undo[i]()
@@ -67,6 +72,7 @@ local function clearAll()
 	table.clear(probes)
 	table.clear(gazeWaits)
 	table.clear(darkRooms)
+	CorpseScene.Clear()
 end
 
 -- ── 대역 ─────────────────────────────────────────────
@@ -81,14 +87,14 @@ local function hiddenPart(parent, position)
 	return p
 end
 
-local function spawnStandIn(data)
-	local shape = StandInShapes.Of(data.standIn)
+local function buildStandIn(standIn, cframe)
+	local shape = StandInShapes.Of(standIn)
 	local model = Instance.new("Model")
-	model.Name = data.standIn
+	model.Name = standIn
 	local body = Instance.new("Part")
 	body.Name = "Body"
 	body.Size = shape.Size / UnityFrame.MetersPerStud
-	body.CFrame = data.cframe * CFrame.new(0, S(shape.CenterY), 0)
+	body.CFrame = cframe * CFrame.new(0, S(shape.CenterY), 0)
 	body.Color = shape.Color
 	body.Material = Enum.Material.SmoothPlastic
 	body.Anchored = true
@@ -104,12 +110,16 @@ local function spawnStandIn(data)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = Color3.fromRGB(150, 150, 150)
 	label.TextSize = 12
-	label.Text = "[임시] " .. data.standIn
+	label.Text = "[임시] " .. standIn
 	label.Parent = tag
 	tag.Parent = body
 
 	model.Parent = folder
-	table.insert(stage(data.id).models, model)
+	return model
+end
+
+local function spawnStandIn(data)
+	table.insert(stage(data.id).models, buildStandIn(data.standIn, data.cframe))
 end
 
 local function bodyOf(id)
@@ -298,10 +308,25 @@ local function onFrame(dt)
 		end
 	end
 	updateDarken(camera)
+	CorpseScene.Update(camera, dt)
 end
 
 local handlers = {
 	spawn = spawnStandIn,
+	corpseForeshadow = function(data)
+		local floor, top = CorpseScene.Spot()
+		if floor then
+			playNow({ name = data.name, position = Vector3.new(floor.X, top, floor.Z) })
+		end
+	end,
+	corpse = function(data)
+		-- 전조 때 고른 자리를 다시 쓰지 않는다 — 떨어지는 지금의 시선으로 고른다.
+		local model, floor = CorpseScene.Drop(data.id)
+		if model then
+			table.insert(stage(data.id).models, model)
+			playSound({ name = data.name, position = floor, gazeId = data.id })
+		end
+	end,
 	probe = function(data)
 		probes[data.id] = { look = data.look, seen = 0 }
 	end,
@@ -326,6 +351,7 @@ function DirectionController.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "DirectionLocal"
 	folder.Parent = workspace
+	CorpseScene.Init(folder, buildStandIn, playNow)
 	darken = Instance.new("ColorCorrectionEffect")
 	darken.Name = "DirectionDarken"
 	darken.Brightness = DARKEN_BRIGHTNESS

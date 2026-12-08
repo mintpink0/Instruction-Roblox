@@ -4,7 +4,8 @@
 	- 샘플: SensorService.Sampled(응시 신호 직후, 유니티 PlayerSensors.Sampled와 같은 자리)에서 한 번.
 	- 거리: 발밑(유니티 m)에서 대상 기준점까지 수평 거리. 기준점은 점검 표식 상자의 위치(유니티 AnchorPosition의 근사 — 변경기록에 적음).
 	- 0.5초 길게 누르기(Z 정상 / X 이상)는 클라이언트가 잰다. 서버는 «포커스가 있고 항목이 열려 있는가»만 권위를 갖는다.
-	Remotes(Shared.Remotes): InspectionFocus(서버→클라, "focus"/"result"), InspectionReport(클라→서버, anomaly:boolean)
+	- 누르기 시작("hold")을 NightRun에 알리고, 보고 도중 시체가 떨어지는 동안은 보고를 멈춘다("interrupt").
+	Remotes(Shared.Remotes): InspectionFocus(서버→클라, "focus"/"result"/"interrupt"), InspectionReport(클라→서버, anomaly:boolean 또는 "hold")
 ]]
 
 local Players = game:GetService("Players")
@@ -71,15 +72,25 @@ local function onSampled(player, _, gazeId, _, feetU)
 		if not point then return nil end
 		return SensingRules.HorizontalDistance(feetU, UnityFrame.PointToUnity(point))
 	end, gazeId, STEP)
+	local cut = e.run:ReportInterrupted()
+	if cut ~= (e.cut == true) then
+		e.cut = cut
+		focusRemote:FireClient(player, "interrupt", cut)
+	end
 end
 
 local function onReport(player, anomaly)
+	if anomaly == "hold" then
+		local e = entryOf(player)
+		if e then e.focus:NoteHold(e.run) end
+		return
+	end
 	if type(anomaly) ~= "boolean" then return end
 	local now = os.clock()
 	if now - (lastRequest[player] or 0) < 0.2 then return end -- 연타 방지
 	lastRequest[player] = now
 	local e = entryOf(player)
-	if not e then return end
+	if not e or e.run:ReportInterrupted() then return end
 	local report = e.focus:TryReport(e.run, anomaly)
 	focusRemote:FireClient(player, "result", {
 		accepted = report.Accepted,

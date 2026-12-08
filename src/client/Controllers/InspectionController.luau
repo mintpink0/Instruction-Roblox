@@ -186,8 +186,11 @@ function InspectionController.Start()
 		end
 	end)
 
+	local interrupted = false -- 보고 도중 시체가 떨어지는 동안
 	focusRemote.OnClientEvent:Connect(function(kind, payload)
-		if kind == "focus" then
+		if kind == "interrupt" then
+			interrupted = payload
+		elseif kind == "focus" then
 			focus = payload
 			hold = 0
 			refresh()
@@ -209,12 +212,13 @@ function InspectionController.Start()
 		local blocked = ClientState.Get("Paused") or ClientState.Get("Caught") or focus == nil
 		local z = not blocked and UserInputService:IsKeyDown(NORMAL_KEY)
 		local x = not blocked and UserInputService:IsKeyDown(ANOMALY_KEY)
-		if not z and not x then
+		if interrupted or (not z and not x) then
 			hold = 0
 		else
 			local anomaly = x
 			if hold > 0 and holdAnomaly ~= anomaly then hold = 0 end -- 키를 바꿔 잡았으면 처음부터
 			holdAnomaly = anomaly
+			if hold <= 0 then reportRemote:FireServer("hold") end
 			hold += dt
 			if hold >= SensingRules.ReportHoldSeconds then
 				hold = 0

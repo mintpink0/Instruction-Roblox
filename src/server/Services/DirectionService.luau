@@ -2,10 +2,11 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·flicker·clear·clearAll / 클라→서버 "seen"(대역을 알아봄).
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·flicker·clear·clearAll / 클라→서버 "seen"(대역을 알아봄).
+	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
-	아직 없음(날짜별 연출 단계): 시체 낙하·보고 중 낙하(CorpseOnReport), 소등 중 손전등 끔, 화장실 문 잠금, 걷기·달려오기·머리 박기·
-	  덮치기·화면 효과, CCTV 사람, 창밖 얼굴(stage.window.man 덮어쓰기), 사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기.
+	아직 없음(날짜별 연출 단계): 소등 중 손전등 끔, 화장실 문 잠금, 걷기·달려오기·머리 박기·덮치기·화면 효과, CCTV 사람,
+	  창밖 얼굴(stage.window.man 덮어쓰기), 사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기(시체 제외), 시체 바퀴벌레·사다리 방 빛.
 ]]
 
 local Players = game:GetService("Players")
@@ -316,10 +317,9 @@ local gateSpace = {
 
 local function placeMain(player, entry, script, e, p)
 	local id = e.SourceId
-	local corpse = script.StandIn == EncounterScripts.CorpseStandIn
 	local point = pointOr(e.Point, p, script.Distance > 0 and script.Distance or 3)
 	return spawnStandIn(player, entry, id, script.StandIn, script.StageAnchor,
-		not corpse and script.Placement == Placement.CeilingAhead, point, script.AnchorId)
+		script.Placement == Placement.CeilingAhead, point, script.AnchorId)
 end
 
 -- 대역만 세우고 플레이어가 알아보기를 기다린다.
@@ -358,6 +358,11 @@ local function confront(player, st, e, p)
 		entry = newEntry()
 	end
 	st.staged[id] = entry
+
+	if script.StandIn == EncounterScripts.CorpseStandIn then
+		send(player, "corpse", { id = id, name = id .. ".confront" })
+		return
+	end
 
 	local soundAt = pointOr(e.Point, p, script.Distance > 0 and script.Distance or 3)
 	local seesTarget = false
@@ -408,7 +413,12 @@ local noReleaseSound = {
 local function onEncounter(player, st, e, p)
 	local id = e.SourceId
 	if e.Phase == Phase.Foreshadow or e.Phase == Phase.FalseForeshadow then
-		sound(player, id .. ".foreshadow", pointOr(e.Point, p, 6))
+		local script = EncounterScripts.Find(id)
+		if script and script.StandIn == EncounterScripts.CorpseStandIn then
+			send(player, "corpseForeshadow", { name = id .. ".foreshadow" }) -- 떨어질 자리 위 천장에서 삐걱
+		else
+			sound(player, id .. ".foreshadow", pointOr(e.Point, p, 6))
+		end
 	elseif e.Phase == Phase.Present then
 		present(player, st, e, p)
 	elseif e.Phase == Phase.Confront then
@@ -665,6 +675,7 @@ local function attach(player, run)
 	local st = { run = run, staged = {}, presented = {} }
 	states[player] = st
 	run.EncounterSightGating = true
+	run.CorpseOnReport = true
 	run.DeepInSpaceProbe = function(space, margin)
 		return deepIn(player, space, margin)
 	end

@@ -4,7 +4,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 --   · 항목마다 보고 준비(ReportReadiness: 2m 안 1초 응시) · 「가까이」(0.8m 안 0.3초 응시 → NightRun.InspectionStartle).
 --   · 보고 포커스 = 보고 가능한 항목 중 가장 가까운 것. 없으면 정정할 수 있는 보고한 항목 중 가장 가까운 것(보고 전 항목이 먼저).
 -- 전용 키 길게 누르기(0.5초)와 화면 문구는 클라이언트 몫이다. 서버는 포커스만 권위를 갖고, 보고 요청이 오면 포커스와 맞는지 본다(TryReport).
--- 유니티에 있는 NoteReportHold/ReportInterrupted(사다리 보고 도중 시체 낙하)는 연출 단계에서 붙인다.
+-- 길게 누르기 시작(NoteHold)은 NightRun에 알린다(사다리 보고 도중 시체 낙하). 그동안(run:ReportInterrupted) 보고는 서비스가 막는다.
 local Signal = require(Shared.Signal)
 local Vocabulary = require(Shared.Vocabulary)
 local ReportReadiness = require(Shared.ReportReadiness)
@@ -98,6 +98,11 @@ function InspectionFocus:Sample(run, distanceOf, gazedId, step)
 	end
 
 	self:_setFocus(if #best > 0 then best else bestReported)
+end
+
+-- 보고 키를 누르기 시작했다.
+function InspectionFocus:NoteHold(run)
+	run:NoteReportHold(self.Focus)
 end
 
 -- 포커스 항목을 보고한다(클라이언트가 0.5초 길게 누르기를 잰 뒤 요청). 포커스가 없으면 받지 않는다 — 보고는 현장에서만.

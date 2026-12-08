@@ -21,7 +21,8 @@ local shapes = {
 	["mob.windowman"] = shape(0.45, 0.5, 0.3, 1.55, true, YELLOW),
 	["mob.tree"] = shape(0.9, 2.9, 0.9, 1.45, false, DARK),
 	["mob.legs"] = shape(0.32, 1.2, 0.12, -0.6, true, DARK),
-	["mob.corpse"] = shape(1.7, 0.35, 0.5, 0.175, false, DARK), -- 낙하 없이 바닥에 놓는다(시체 낙하는 2일차 연출)
+	["mob.corpse"] = shape(1.7, 0.35, 0.5, 0.175, false, DARK), -- 천장에서 떨어뜨린다(CorpseScene)
+	["mob.boy.stand"] = human(1.35, 0.18, false), -- 교탁 옆에 선 사람(CorpseScene)
 	["prop.phantomdoor"] = shape(1, 2.1, 0.08, 1.05, false, DARK),
 }
 local fallback = human(1.7, 0.22, false)

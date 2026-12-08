@@ -84,6 +84,17 @@ return function(NightRun)
 		t.InspectionPendingIn = function(space) return self:_spacePending(space) end
 	end
 
+	-- 점검 항목의 보고 키를 누르기 시작했다(사다리 보고 도중 시체 낙하의 방아쇠). InspectionFocus가 부른다.
+	function NightRun:NoteReportHold(itemId)
+		if self.Tension == nil or itemId == nil or itemId == "" then return end
+		self.Tension:NoteReportHold(InspectionCatalog.TargetOf(itemId))
+	end
+
+	-- 보고 도중 시체가 떨어져 보고를 잠깐 멈춰야 하는지.
+	function NightRun:ReportInterrupted()
+		return self.Tension ~= nil and self.Tension:ReportInterrupted()
+	end
+
 	function NightRun:_issuedItemPending(itemId)
 		local plan = self.Board.Plan
 		local a = plan and itemId and plan:Find(itemId)
