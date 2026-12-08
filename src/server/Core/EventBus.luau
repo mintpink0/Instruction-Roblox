@@ -17,6 +17,7 @@ function EventBus.new()
 		InspectionOrdered = Signal.new(),   -- (order) 점검 지시 한 통(순차 지시)
 		InspectionReported = Signal.new(),  -- (report) 받아들여진 보고(정정 포함)
 		InspectionStartled = Signal.new(),  -- (itemId, axis) 「가까이」 위반
+		DutySent = Signal.new(),            -- (message {Id, DutyId, Space, Text, Minute}) 근무 지시·답장·퇴근 안내 문자
 		DayEnded = Signal.new(),            -- (summary) 04:00 정산을 마친 하루
 		NightRestarted = Signal.new(),      -- (result) 붙잡힌 밤을 다시 시작했다
 		FinalRuleSettled = Signal.new(),    -- (result) 수칙 정산 한 건(위반·위협 성공·밤 종료 준수·기록)

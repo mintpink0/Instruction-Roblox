@@ -151,6 +151,8 @@ local function build()
 	button(list, "밤 정산(04:00)", 13, function() fire("endnight") end)
 	button(list, "붙잡힌 밤 재시작", 14, function() fire("restart") end)
 	button(list, "다음 점검 지시 강제", 24, function() fire("order") end)
+	button(list, "다음 근무 지시 강제", 13, function() fire("duty") end) -- 20 이후는 buildTargets가 쓴다
+	button(list, "시계 → 02:00(120, 일지)", 10, function() fire("minute", 120) end)
 	label(list, "연출 신호(수칙 판정 시험)", 15, HEAD)
 	local cues = { { "빨간불", "cue.redlight" }, { "유리", "cue.glass" }, { "빈 방", "cue.emptyroom" }, { "전화벨", "cue.phone.ring" } }
 	for i, c in cues do

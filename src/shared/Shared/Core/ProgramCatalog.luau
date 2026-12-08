@@ -25,6 +25,7 @@ local rules, ruleList, ruleIndex = {}, {}, {}
 for _, r in P.Rules do
 	local def = table.freeze({
 		Id = r.Id,
+		Text = r.Text, -- 태블릿 수칙 본문
 		Space = Space[r.Space],
 		Axis = Axis[r.Axis],
 		HasAxis = r.HasAxis,

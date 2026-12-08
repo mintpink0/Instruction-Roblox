@@ -9,9 +9,9 @@ local EXPECT = {
 	Offset = Vector3.new(77, 0, -103),
 	Spawn = Vector3.new(-23, 5.46, 45.5),
 	DoorwayWalls = 49,
-	Openables = 58,
-	Kinds = { Storage = 32, Openable = 7, Sealed = 19 },
-	Motions = { Hinge = 75, Slide = 8 },
+	Openables = 59, -- 59번째 = 1-3 교탁 서랍(근무 지시 W17)
+	Kinds = { Storage = 33, Openable = 7, Sealed = 19 },
+	Motions = { Hinge = 75, Slide = 9 },
 	ClosedTolerance = 0.05,
 	FallY = -50,
 	MaxExamples = 5,
@@ -209,11 +209,11 @@ return function()
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionOrders") -- 없으면 NightService가 WaitForChild에서 멈춘다
 	need(ServerScriptService, "ServerScriptService", "Main")
 	local services = need(ServerScriptService, "ServerScriptService", "Services")
-	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Night", "InspectionSensor", "Dev" } do need(services, "Services", n, "Service") end
+	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Night", "InspectionSensor", "Duty", "Dev" } do need(services, "Services", n, "Service") end
 	local sps = StarterPlayer:FindFirstChild("StarterPlayerScripts")
 	need(sps, "StarterPlayerScripts", "ClientMain")
 	local controllers = need(sps, "StarterPlayerScripts", "Controllers")
-	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor", "Inspection", "Dev" } do need(controllers, "Controllers", n, "Controller") end
+	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor", "Inspection", "Duty", "Dev" } do need(controllers, "Controllers", n, "Controller") end
 	need(StarterGui, "StarterGui", "HUD")
 	need(ServerStorage, "ServerStorage", "RobloxTest_Templates_fix2")
 	if report(missing, "구조 누락", true) then pass("시스템 구조 정상") end
@@ -419,6 +419,56 @@ return function()
 					if id and string.sub(id, 1, 5) == "rule." and not have[id] then table.insert(absent, id) end
 				end
 				if #absent > 0 then warn_("수칙 기준점이 MapData에 없음: " .. few(absent) .. " — 그 기준점이 필요한 수칙(예: H1)은 발동하지 않는다") end
+			end
+		end
+	end
+
+	-- P3-3b 근무 지시: 구조 + DutyTests + 씬 쪽(지시 구역·물건 자리·1-3 서랍 교탁·클라이언트 잔재)
+	do
+		table.clear(missing)
+		for _, n in { "DutyCatalog", "FakeRuleCatalog" } do need(coreShared, "Shared.Core", n) end
+		for _, n in { "DutyDispatcher", "NightRunDuties" } do need(coreServer, "ServerScriptService.Core", n) end
+		need(devTools, "ServerStorage.DevTools", "DutyTests")
+		need(shared, "Shared", "DutySpots")
+		for _, n in { "NightHud", "DutyAction" } do need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", n) end
+		if report(missing, "P3-3b 근무 지시 구조 누락", true) then
+			local c = devTools.DutyTests:Clone()
+			c.Parent = devTools
+			local okReq, T = pcall(require, c)
+			local okRun, r = false, nil
+			if okReq then okRun, r = pcall(T.run) end
+			c:Destroy()
+			local okCD, cd = pcall(require, coreShared.CoreData)
+			if (not okReq or not okRun) and okCD and cd.Duty == nil then
+				warn_("DutyTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.DutyTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
+			elseif not okReq then
+				fail("DutyTests 로드 실패: " .. tostring(T))
+			elseif not okRun then
+				fail("DutyTests 실행 오류: " .. tostring(r))
+			elseif r.fail > 0 then
+				fail("DutyTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
+			else
+				pass("DutyTests " .. r.pass .. "건 통과 (근무 지시·가짜 수칙 유니티 골든, NightRun 연결)")
+			end
+
+			local okM, md = pcall(require, shared.MapData:Clone())
+			local zones = {}
+			for _, z in okM and md.SignalZones or {} do
+				if string.sub(z.Id, 1, 5) == "duty." then table.insert(zones, z.Id) end
+			end
+			local drawers = 0
+			local openables = workspace:FindFirstChild("RobloxTest_Map") and workspace.RobloxTest_Map:FindFirstChild("Openables")
+			for _, m in openables and openables:GetChildren() or {} do
+				if m:GetAttribute("DutyDrawer") then drawers += 1 end
+			end
+			if not okM or md.Duty == nil or #zones ~= 6 then
+				fail("MapData 근무 지시 자리 누락 (Duty 표 " .. tostring(okM and md.Duty ~= nil) .. " · 구역 " .. #zones .. "/6)")
+			elseif drawers ~= 1 then
+				fail("DutyDrawer 모델 " .. drawers .. "개 (기대 1 — W17 카드가 든 1-3 교탁 서랍)")
+			elseif workspace:FindFirstChild("DutyObjects") and not game:GetService("RunService"):IsRunning() then
+				fail("workspace.DutyObjects가 편집 모드에 남아 있음 — 클라이언트 전용 물건 잔재")
+			else
+				pass("근무 지시 구역 6 · 물건 자리 · 1-3 서랍 정상")
 			end
 		end
 	end

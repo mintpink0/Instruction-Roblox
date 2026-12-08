@@ -8,8 +8,10 @@
 	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 실행·붙잡힘 연출·결과창·일시정지 반영.
 	- 점검 순차 지시: 여기서 켠다(InspectionDripEnabled). 시작 붙듦 동안(NightRun:ClockHeld)은 밤 시계를 누산하지 않는다.
 	  지시 문장 목록은 Remotes.InspectionOrders로 보낸다(임시 HUD — 태블릿 P4에서 교체).
+	- 근무 지시: 여기서 켠다(DutiesEnabled). 지시 문자·수칙 목록·하루 요약은 Remotes.NightHud("log"·"rules"·"summary")로 보낸다.
+	  가짜 수칙 표시는 클라이언트에 보내지 않고, 요약에는 수치 없이 말만 싣는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
-	외부 API: Start, RunOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), Describe(player)
+	외부 API: Start, RunOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
 ]]
 
 local Players = game:GetService("Players")
@@ -21,6 +23,8 @@ local Core = ReplicatedStorage.Shared.Core
 local Vocabulary = require(Core.Vocabulary)
 local NightClock = require(Core.NightClock)
 local InspectionCatalog = require(Core.InspectionCatalog)
+local DutyCatalog = require(Core.DutyCatalog)
+local DaySummary = require(Core.DaySummary)
 local NightRun = require(ServerScriptService.Core.NightRun)
 local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
 local MapData = require(ReplicatedStorage.Shared.MapData)
@@ -30,8 +34,9 @@ local K = Vocabulary.SignalKind
 
 local NightService = {}
 
-local runs = {} -- player -> { run, real = 실시간 초, day }
+local runs = {} -- player -> { run, real = 실시간 초, day, log = 받은 지시 문자 {dutyId, text} }
 local ordersRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("InspectionOrders")
+local hudRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("NightHud")
 
 function NightService.RunOf(player)
 	local e = runs[player]
@@ -56,6 +61,35 @@ local function pushOrders(player, run)
 	ordersRemote:FireClient(player, lines)
 end
 
+local function pushLog(player, e)
+	local lines = {}
+	for _, m in e.log do table.insert(lines, m.text) end
+	hudRemote:FireClient(player, "log", lines)
+end
+
+-- 태블릿 수칙 목록(본문만 — Id·Fake는 보내지 않는다).
+local function pushRules(player, run)
+	local lines = {}
+	for _, r in run:DisplayDeck() do table.insert(lines, r.Text) end
+	hudRemote:FireClient(player, "rules", lines)
+end
+
+local function pushSummary(player, summary)
+	local times, lines = {}, {}
+	for _, m in summary.ViolationMinutes do table.insert(times, DaySummary.FormatMinutes(m)) end
+	for _, row in summary.DutyLog do
+		table.insert(lines, { text = row.Text, struck = row.Verdict == "Violated" }) -- 유니티 결과창: 어긴 수칙은 빨간 줄, 나머지는 표시 없음
+	end
+	hudRemote:FireClient(player, "summary", {
+		day = summary.Day,
+		absent = summary.Outcome == Vocabulary.NightOutcome.Absent,
+		reported = summary.Reported,
+		total = summary.Total,
+		times = times,
+		lines = lines,
+	})
+end
+
 -- 센서를 비우기 전에 부른다(옮긴 자리의 공간이 첫 신호로 나가게).
 local function placeAtStart(player)
 	local character = player.Character
@@ -65,7 +99,7 @@ end
 function NightService.Begin(player, day, seed)
 	local e = runs[player]
 	if not e then
-		e = { run = NightRun.new(player, seed or (os.time() % 100000)), real = 0, day = 1 }
+		e = { run = NightRun.new(player, seed or (os.time() % 100000)), real = 0, day = 1, log = {} }
 		e.run.AnchorProvider = function(id)
 			local p = SensorService.PointOf(id)
 			return p and UnityFrame.PointToUnity(p) or nil
@@ -76,14 +110,35 @@ function NightService.Begin(player, day, seed)
 		run.Bus.InspectionOrdered:Connect(push)
 		run.Bus.InspectionReported:Connect(push)
 		run.Bus.NightRestarted:Connect(push)
+		run.DutiesEnabled = true
+		local entry = e
+		run.Bus.DutySent:Connect(function(m)
+			table.insert(entry.log, { dutyId = m.DutyId, text = m.Text })
+			pushLog(player, entry)
+		end)
+		-- 재시작: 되돌린 스냅샷에서 끝난 지시의 문자만 남긴다(퇴근 알림은 다시 온다).
+		run.Bus.NightRestarted:Connect(function()
+			local kept = {}
+			for _, m in entry.log do
+				if m.dutyId ~= DutyCatalog.D.ShiftReadyId and run:DutyRecordStands(m.dutyId) then table.insert(kept, m) end
+			end
+			entry.log = kept
+			pushLog(player, entry)
+			pushRules(player, run)
+		end)
+		run.Bus.DayEnded:Connect(function(summary) pushSummary(player, summary) end)
 		runs[player] = e
 	end
 	e.day = math.max(1, math.floor(day))
 	e.real = 0
+	e.log = {}
 	placeAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
 	pushOrders(player, e.run) -- 지난 밤의 목록을 비운다
+	pushLog(player, e)
+	pushRules(player, e.run)
+	hudRemote:FireClient(player, "summary", nil)
 	return e.run
 end
 
@@ -119,6 +174,19 @@ function NightService.ForceOrder(player)
 	return e ~= nil and e.run:DebugIssueOrder()
 end
 
+-- 개발자 모드: 오늘의 근무 지시 가운데 아직 안 끝난 첫 항목을 지금 낸다.
+function NightService.ForceDuty(player)
+	local e = runs[player]
+	local duties = e and e.run.Duties
+	if not duties or duties.Active then return false end
+	for _, def in DutyCatalog.All do
+		if def.Kind ~= "LogSign" and DutyCatalog.OnDay(def, e.run.Day) and not duties:Finished(def.Id) then
+			return e.run:DebugIssueDuty(def.Id)
+		end
+	end
+	return false
+end
+
 function NightService.Describe(player)
 	local e = runs[player]
 	if not e then return "밤 없음" end
@@ -135,6 +203,10 @@ function NightService.Describe(player)
 		for _, order in run.Orders.Orders do table.insert(issued, run.Orders.OrderText(order)) end
 		table.insert(rows, ("  %s%s"):format(run.Orders:Describe(run:NightMinute(), run.BannedSpace), run:StartHeld() and " · 시작 붙듦" or ""))
 		table.insert(rows, "  낸 지시: " .. table.concat(issued, " / "))
+	end
+	local duties = run.Duties
+	if duties then
+		table.insert(rows, ("  근무 지시 진행=%s 낸 것[%s]%s · 퇴근 %s"):format(duties.Active and duties.Active.Id or "-", table.concat(duties.IssuedIds, " "), duties.LogOpen and " · 일지" or "", run:CanEndShiftEarly() and "가능" or "아직"))
 	end
 	local prog = run.Program
 	if prog then

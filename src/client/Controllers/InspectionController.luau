@@ -3,6 +3,7 @@
 	Z = 정상(또는 있음) / X = 이상(또는 없음)을 0.5초(SensingRules.ReportHoldSeconds) 길게 누르면 서버에 보고 요청을 보낸다.
 	키를 바꿔 잡으면 처음부터. 보고했으면 «보고함 · 다른 키로 바꾸기»(정정). 판정은 서버가 한다 — 여기는 입력과 문구뿐이다.
 	점검 지시 목록(임시, 태블릿 P4에서 교체): Remotes.InspectionOrders가 보낸 문장을 그대로 오른쪽 위에 쌓고, 보고한 줄에는 취소선만 긋는다.
+	같은 자리의 근무 지시 문자·수칙 목록과 가운데 하루 요약은 Remotes.NightHud가 보낸다(역시 임시).
 ]]
 
 local Players = game:GetService("Players")
@@ -69,32 +70,79 @@ local function build()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
-local function buildOrderList()
-	local orderGui = Instance.new("ScreenGui")
-	orderGui.Name = "InspectionOrderHud"
-	orderGui.ResetOnSpawn = false
-	orderGui.DisplayOrder = 19
-
+local function textBlock(parent, textSize, order)
 	local text = Instance.new("TextLabel")
-	text.AnchorPoint = Vector2.new(1, 0)
-	text.Position = UDim2.new(1, -16, 0, 64) -- 오른쪽 위(배터리 아래). 왼쪽은 개발자 패널 자리
-	text.Size = UDim2.new(0, 360, 0, 0)
+	text.Size = UDim2.new(1, 0, 0, 0)
 	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.LayoutOrder = order
 	text.BackgroundTransparency = 0.45
 	text.BackgroundColor3 = Color3.new(0, 0, 0)
 	text.BorderSizePixel = 0
 	text.TextColor3 = WHITE
 	text.Font = Enum.Font.SourceSans
-	text.TextSize = 18
+	text.TextSize = textSize
 	text.TextWrapped = true
 	text.RichText = true
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	text.Visible = false
-	text.Parent = orderGui
+	text.Parent = parent
+	return text
+end
+
+local function setBlock(text, rows)
+	text.Text = table.concat(rows, "\n")
+	text.Visible = #rows > 0
+end
+
+-- 임시 HUD: 오른쪽 위에 점검 지시 · 근무 지시 문자(최근 4통) · 수칙, 가운데에 하루 요약.
+local function buildTempHud()
+	local orderGui = Instance.new("ScreenGui")
+	orderGui.Name = "InspectionOrderHud"
+	orderGui.ResetOnSpawn = false
+	orderGui.DisplayOrder = 19
+
+	local column = Instance.new("Frame")
+	column.AnchorPoint = Vector2.new(1, 0)
+	column.Position = UDim2.new(1, -16, 0, 64) -- 오른쪽 위(배터리 아래). 왼쪽은 개발자 패널 자리
+	column.Size = UDim2.new(0, 360, 1, -80)
+	column.BackgroundTransparency = 1
+	column.Parent = orderGui
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = column
+
+	local hud = {
+		ring = textBlock(column, 18, 0),
+		orders = textBlock(column, 18, 1),
+		log = textBlock(column, 15, 2),
+		rules = textBlock(column, 14, 3),
+		summary = textBlock(orderGui, 18, 0),
+	}
+	hud.summary.AnchorPoint = Vector2.new(0.5, 0.5)
+	hud.summary.Position = UDim2.new(0.5, 0, 0.45, 0)
+	hud.summary.Size = UDim2.new(0, 560, 0, 0)
+	hud.summary.BackgroundTransparency = 0.15
 
 	orderGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	return text
+	return hud
+end
+
+local function escape(s)
+	return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+-- 결과에는 수치 없이 말만. 어긴 수칙은 빨간 줄(유니티 결과창과 같다). 제목·항목 말은 임시 표기.
+local function summaryRows(s)
+	local rows = { ("<b>%d일차 %s</b>"):format(s.day, s.absent and "결근" or "근무 종료"), ("점검 %d/%d"):format(s.reported, s.total) }
+	if #s.times > 0 then table.insert(rows, "어긴 시각 " .. table.concat(s.times, " · ")) end
+	for i, line in s.lines do
+		local text = escape(line.text)
+		if line.struck then text = '<font color="#E06464"><s>' .. text .. "</s></font>" end
+		table.insert(rows, ("%d. %s"):format(i, text))
+	end
+	return rows
 end
 
 local function refresh()
@@ -114,14 +162,28 @@ function InspectionController.Start()
 	local focusRemote = remotes:WaitForChild("InspectionFocus")
 	local reportRemote = remotes:WaitForChild("InspectionReport")
 	build()
-	local orderText = buildOrderList()
+	local hud = buildTempHud()
 	remotes:WaitForChild("InspectionOrders").OnClientEvent:Connect(function(lines)
 		local rows = {}
 		for _, line in lines do
 			table.insert(rows, if line.done then "<s>" .. line.text .. "</s>" else line.text)
 		end
-		orderText.Text = table.concat(rows, "\n")
-		orderText.Visible = #rows > 0
+		setBlock(hud.orders, rows)
+	end)
+	remotes:WaitForChild("NightHud").OnClientEvent:Connect(function(kind, payload)
+		local rows = {}
+		if kind == "log" then
+			for i = math.max(1, #payload - 3), #payload do table.insert(rows, escape(payload[i])) end
+			setBlock(hud.log, rows)
+		elseif kind == "rules" then
+			for i, text in payload do table.insert(rows, ("%d. %s"):format(i, escape(text))) end
+			setBlock(hud.rules, rows)
+		elseif kind == "summary" then
+			setBlock(hud.summary, payload and summaryRows(payload) or {})
+		elseif kind == "duty" then
+			-- 벨 소리 에셋이 아직 없어 글로 알린다(임시).
+			setBlock(hud.ring, payload.ringing and { "[임시] 전화벨" } or {})
+		end
 	end)
 
 	focusRemote.OnClientEvent:Connect(function(kind, payload)

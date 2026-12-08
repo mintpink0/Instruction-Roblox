@@ -259,6 +259,9 @@ local function onCommand(player, cmd, arg)
 	elseif cmd == "order" then
 		say(player, NightService.ForceOrder(player) and "점검 지시 발송" or "낼 지시 없음(밤이 없거나 순차 지시 아님)")
 		print("[Dev] " .. NightService.Describe(player))
+	elseif cmd == "duty" then
+		say(player, NightService.ForceDuty(player) and "근무 지시 발송" or "낼 근무 지시 없음(밤이 없거나 진행 중인 지시가 있음)")
+		print("[Dev] " .. NightService.Describe(player))
 	elseif cmd == "endnight" then
 		say(player, NightService.End(player) and "밤 정산(04:00)" or "정산할 밤이 없음")
 	elseif cmd == "restart" then

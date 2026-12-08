@@ -59,6 +59,12 @@ return table.freeze({
 		{Id = "cls11.door.outside", Box = {Center = Vector3.new(-94.4286, 12.1429, 64.1429), Size = Vector3.new(10.7143, 14.2857, 7.8571)}},
 		{Id = "science.tape", Box = {Center = Vector3.new(-87.3929, 12.1429, 43.5714), Size = Vector3.new(7.1429, 14.2857, 7.1429)}},
 		{Id = "cls13.door.outside", Box = {Center = Vector3.new(-65.8571, 12.1429, 43.7857), Size = Vector3.new(7.1429, 14.2857, 7.1429)}},
+		{Id = "duty.library.1", Box = {Center = Vector3.new(34.1429, 8.9286, 47), Size = Vector3.new(14.2857, 14.2857, 14.2857)}},
+		{Id = "duty.library.2", Box = {Center = Vector3.new(46.6429, 8.9286, 64.8571), Size = Vector3.new(14.2857, 14.2857, 14.2857)}},
+		{Id = "duty.library.3", Box = {Center = Vector3.new(55.5714, 8.9286, 79.1429), Size = Vector3.new(14.2857, 14.2857, 14.2857)}},
+		{Id = "duty.library.4", Box = {Center = Vector3.new(59.1429, 8.9286, 63.0714), Size = Vector3.new(14.2857, 14.2857, 14.2857)}},
+		{Id = "duty.c13.door", Box = {Center = Vector3.new(-65.8571, 8.9286, 37.7143), Size = Vector3.new(9.2857, 14.2857, 9.2857)}},
+		{Id = "duty.exit.end", Box = {Center = Vector3.new(-108.7143, 8.9286, 59.5), Size = Vector3.new(11.4286, 14.2857, 17.8571)}},
 	},
 	Building = {Center = Vector3.new(5.5714, 12.1429, 47), Size = Vector3.new(250, 14.2857, 107.1429)},
 	SampleSeconds = 0.1,
@@ -73,4 +79,19 @@ return table.freeze({
 	},
 	ShiftEndPhone = Vector3.new(-34.7571, 7.5357, 66.5536),
 	PlayerStart = {Position = Vector3.new(-43.4643, 8.3214, 63.6429), Look = Vector3.new(0, 0, -1)},
+	Duty = {
+		LogBook = {Center = Vector3.new(-36.6464, 7.6817, 66.5214), Size = Vector3.new(1.3571, 0.3571, 1.1429)},
+		LibraryBook = {Center = Vector3.new(60.9055, 8.0472, 92.4026), Size = Vector3.new(1.2608, 0.1215, 1.1248)},
+		KeyBoxDrawer = {Center = Vector3.new(-34.878, 8.6036, 56.7497), Size = Vector3.new(0.7197, 0.5026, 0.7273)},
+		KeyBox = Vector3.new(-34.1, 5.3179, 55.8643),
+		CardSize = Vector3.new(0.3821, 0.0107, 0.2429),
+		ScienceCards = {   -- 일차 → 과학실 교탁 위 카드 자리
+			[1] = CFrame.new(-96.957, 7.7713, 48.1622, 0, -0.6225, 0, 0.7826),
+			[2] = CFrame.new(-80.3143, 7.9867, 48.6536, 0, -0.883, 0, 0.4695),
+			[3] = CFrame.new(-95.1445, 7.7954, 45.2245, 0, -0.9969, 0, 0.0785),
+			[4] = CFrame.new(-82.0945, 7.9867, 45.8411, 0, -0.9455, 0, -0.3256),
+			[5] = CFrame.new(-97.7485, 7.8271, 44.2718, 0, -0.7373, 0, -0.6756),
+		},
+		ClassroomTable = {Box = {Center = Vector3.new(-67.2179, 6.6071, 25.6321), Size = Vector3.new(2.5, 2.5, 5.3571)}, Teacher = Vector3.new(1, 0, 0)},   -- 1-3 서랍 교탁 자리·서랍이 열리는 쪽
+	},
 })

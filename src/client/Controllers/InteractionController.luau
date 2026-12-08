@@ -4,6 +4,8 @@
 	- 맞은 조각의 조상 중 "Interactable" 태그가 붙은 것이 대상, 거리 ≤ 대상 Range.
 	- 대상이 있으면 조준선 밝히기 + 안내 한 줄(Prompt 속성) + Highlight 외곽선.
 	- [E] → 서버에 InteractRequest(대상). 결과 반영은 서버가 한다.
+	  DutyAction 속성이 있는 대상(DutyController가 내 화면에만 만든 상자)은 Remotes.DutyAction으로 그 이름을 보낸다.
+	  OutlineTarget(ObjectValue) 자식이 있으면 외곽선은 그 대상에 그린다.
 	- 붙잡힘·일시정지·태블릿 확대 중에는 대상 없음.
 ]]
 
@@ -16,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rules = require(ReplicatedStorage.Shared.Config.InteractionRules)
 local ClientState = require(ReplicatedStorage.Shared.ClientState)
 local remote = ReplicatedStorage.Shared.Remotes.InteractRequest
+local dutyRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("DutyAction")
 
 local InteractionController = {}
 
@@ -76,7 +79,8 @@ local function setTarget(target)
 	end
 	currentTarget = target
 	outlineT = 0
-	highlight.Adornee = target
+	local outline = target and target:FindFirstChild("OutlineTarget")
+	highlight.Adornee = outline and outline.Value or target
 	highlight.Enabled = target ~= nil
 	targetChanged:Fire(target)
 end
@@ -114,7 +118,12 @@ local function onInteract(_, inputState)
 	if not currentTarget or ClientState.InteractionBlocked() then
 		return Enum.ContextActionResult.Pass
 	end
-	remote:FireServer(currentTarget)
+	local duty = currentTarget:GetAttribute("DutyAction")
+	if duty then
+		dutyRemote:FireServer(duty)
+	else
+		remote:FireServer(currentTarget)
+	end
 	interacted:Fire(currentTarget)
 	return Enum.ContextActionResult.Sink
 end
