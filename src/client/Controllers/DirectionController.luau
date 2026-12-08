@@ -15,6 +15,7 @@ local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CoreData = require(Shared.Core.CoreData)
+local ProgramCatalog = require(Shared.Core.ProgramCatalog)
 local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local DirectionSounds = require(Shared.DirectionSounds)
@@ -25,6 +26,7 @@ local ScreenFx = require(script.Parent.ScreenFx)
 local EncounterImpact = require(script.Parent.EncounterImpact)
 local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
+local BoyHeadBang = require(script.Parent.BoyHeadBang)
 local CameraController = require(script.Parent.CameraController)
 
 local Sight = CoreData.Encounter.Sight
@@ -47,6 +49,12 @@ local swaying = {} -- PointLight -> 기준 밝기(C4 초록 등이 숨 쉬듯 �
 local walkers = {} -- model -> 걷기(DirectionWalker): { from, to, speed, t, length, vanish, arrived, destroyOnArrive, scare }
 local clock = 0
 local darken
+local boyWaits = {} -- id -> { seat = 바닥 점, acc = 초 } 소년 자리가 화면에서 가려지기를 기다림(PresentBoyWhenHidden)
+local boyExits = {} -- id -> true 교실을 나가려 함 — 놀람을 걸 때까지(BoyExitScare, 다른 놀람 중이면 다음 프레임)
+local BOY_SEAT_PROBE_HEIGHTS = { 0.5, 1.0, 1.4 } -- DirectionStage.BoySeatProbeHeights(m)
+local BOY_SEAT_NEAR_IGNORE = 0.8 -- 자리 앞 이만큼(m)의 책상·의자는 가림으로 치지 않는다
+local BOY_WAIT_SEND = 0.2 -- 가려졌다고 서버에 알리는 간격(초) — 서버가 교실 안인지로 거른다
+local BOY_FACE = "mob.boy.stand"
 
 local function stage(id)
 	local st = staged[id]
@@ -61,6 +69,8 @@ end
 local function clear(id, finish)
 	probes[id] = nil
 	darkRooms[id] = nil
+	boyWaits[id] = nil
+	boyExits[id] = nil
 	local st = staged[id]
 	if not st then
 		return
@@ -88,6 +98,9 @@ local function clearAll()
 	table.clear(probes)
 	table.clear(gazeWaits)
 	table.clear(darkRooms)
+	table.clear(boyWaits)
+	table.clear(boyExits)
+	BoyHeadBang.Clear()
 	for m in walkers do
 		m:Destroy()
 	end
@@ -208,6 +221,39 @@ local function gazed(camera, body)
 	local closest = body.CFrame:PointToWorldSpace(Vector3.new(math.clamp(lp.X, -h.X, h.X), math.clamp(lp.Y, -h.Y, h.Y), math.clamp(lp.Z, -h.Z, h.Z)))
 	local aim = closest:Lerp(body.Position, 0.25)
 	return UnityFrame.AngleDegrees(forward, aim - eye) <= Stage.GazeAngle and unobstructed(eye, aim, false)
+end
+
+-- 소년 자리(바닥 점)가 화면에 보이지 않는가 — 높이 세 점이 모두 화면 밖(가장자리 10% 여유)이거나 벽에 가려짐(DirectionStage.BoySeatHidden).
+local function boySeatHidden(camera, seat)
+	local from = camera.CFrame.Position
+	for _, h in BOY_SEAT_PROBE_HEIGHTS do
+		local p = seat + Vector3.new(0, S(h), 0)
+		local v, _ = camera:WorldToViewportPoint(p)
+		local x, y = v.X / camera.ViewportSize.X, v.Y / camera.ViewportSize.Y
+		if v.Z <= 0 or x < -0.1 or x > 1.1 or y < -0.1 or y > 1.1 then
+			continue -- 화면 밖
+		end
+		local d = p - from
+		local len = math.max(0, d.Magnitude - S(BOY_SEAT_NEAR_IGNORE))
+		if len > 0 then
+			rayParams.FilterDescendantsInstances = { folder, player.Character }
+			if workspace:Raycast(from, d.Unit * len, rayParams) then
+				continue -- 벽·문에 가려짐
+			end
+		end
+		return false -- 보인다
+	end
+	return true
+end
+
+-- 머리 박는 소년을 바라보는가 — 시선 WatchDegrees° 안, WatchMeters m 안, 가리는 것 없음(BoyHeadBang.Watched).
+local function boyWatched(camera, head)
+	local eye = camera.CFrame.Position
+	local to = head - eye
+	if UnityFrame.ToMeters(to.Magnitude) > BoyHeadBang.WatchMeters or UnityFrame.AngleDegrees(camera.CFrame.LookVector, to) > BoyHeadBang.WatchDegrees then
+		return false
+	end
+	return unobstructed(eye, head - to.Unit * S(0.3), false)
 end
 
 -- ── 조명 ─────────────────────────────────────────────
@@ -413,6 +459,13 @@ local function updateWalkers(camera, dt)
 	end
 end
 
+-- 소년 위반 놀람: 덮친 뒤 쓰러진 동안 암전, 그사이 소년은 증발(DirectionStage.OnBoyWatchedToEnd · ViolationScare.BoyFlee).
+local function boyScare(model)
+	return ViolationScare.Play(model, BOY_FACE, ProgramCatalog.BoyBang, function()
+		vanishModel(model)
+	end, true)
+end
+
 local function flicker()
 	if not FlashlightController.IsOn() then
 		return
@@ -462,6 +515,26 @@ local function onFrame(dt)
 	FootstepScene.Update(camera, dt)
 	updateWalkers(camera, dt)
 	MannequinRush.Update(camera, dt)
+	for id, w in boyWaits do
+		w.acc += dt
+		if w.acc >= BOY_WAIT_SEND and boySeatHidden(camera, w.seat) then
+			w.acc = 0
+			remote:FireServer("boyHidden", id)
+		end
+	end
+	BoyHeadBang.Update(camera, dt, function(head)
+		return boyWatched(camera, head)
+	end, boyScare)
+	for id in boyExits do
+		local st = staged[id]
+		local model = st and st.models[1]
+		if not model then
+			boyExits[id] = nil
+		elseif not ViolationScare.Busy and boyScare(model) then
+			boyExits[id] = nil
+			print("[소년] 교실을 나가려 함 — 덮침")
+		end
+	end
 	local wobble = ScreenFx.Update(dt)
 	CameraController.Offsets.ScreenFx = wobble ~= CFrame.identity and { Rotation = wobble } or nil
 end
@@ -536,6 +609,19 @@ local handlers = {
 			end
 		end, true)
 	end,
+	boyWait = function(data)
+		boyWaits[data.id] = { seat = data.seat, acc = 0 }
+	end,
+	bang = function(data)
+		boyWaits[data.id] = nil
+		local st = staged[data.id]
+		for _, model in st and st.models or {} do
+			BoyHeadBang.Play(model, data.untilGone)
+		end
+	end,
+	boyExit = function(data)
+		boyExits[data.id] = true
+	end,
 	clear = function(data)
 		clear(data.id, data.finish)
 	end,
@@ -555,6 +641,7 @@ function DirectionController.Start()
 	EncounterImpact.Init(play2D)
 	ViolationScare.Init(buildStandIn, playAt)
 	MannequinRush.Init(folder, playAt)
+	BoyHeadBang.Init(playAt)
 	darken = Instance.new("ColorCorrectionEffect")
 	darken.Name = "DirectionDarken"
 	darken.Brightness = DARKEN_BRIGHTNESS

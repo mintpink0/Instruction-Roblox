@@ -90,6 +90,27 @@ local function run()
 	near("eyes 0.45", Scare.EyesOpen(0.45), 0.85)
 	near("eyes 1", Scare.EyesOpen(1), 0)
 
+	-- 7. 소년 머리 박기(BoyHeadBang 옛 경로: 한 박기 0.81초, 내림 0.09 · 머묾 0.08 · 올림 0.42)
+	local Bang = require(Controllers.BoyHeadBang)
+	near("bang cycle", Bang.Cycle, 0.81)
+	local a, i, hit = Bang.Angle(0, true, false)
+	near("bang 0초", a, 8); eq("bang 0초 번호", i, 0); eq("bang 0초 아직 안 닿음", hit, false)
+	near("bang 내림 절반", (Bang.Angle(0.045, true, false)), 18)
+	a, i, hit = Bang.Angle(0.1, true, false)
+	near("bang 닿음", a, 48); eq("bang 닿음 소리", hit, true)
+	near("bang 올림 절반", (Bang.Angle(0.38, true, false)), 18)
+	near("bang 쉼", (Bang.Angle(0.7, true, false)), 8)
+	a, i = Bang.Angle(2.53, false, false)
+	near("bang C2 세 번 뒤 엎드림", a, 40.8); eq("bang 엎드림 번호 없음", i, nil)
+	a, i = Bang.Angle(2.53, true, false)
+	near("bang untilGone 네 번째", a, 48); eq("bang untilGone 번호", i, 3)
+	a, i = Bang.Angle(2.53, true, true)
+	near("bang 놀람 뒤 엎드림", a, 40.8); eq("bang 놀람 뒤 번호 없음", i, nil)
+	near("jolt 2m", Bang.JoltFor(2, 1), 0.715)
+	near("jolt 10m", Bang.JoltFor(10, 1), 0.17875)
+	near("jolt 13m 없음", Bang.JoltFor(13, 1), 0)
+	near("jolt 최대 속도", Bang.JoltFor(2, 3.2), 1.3)
+
 	return { pass = pass, fail = fail, lines = lines }
 end
 

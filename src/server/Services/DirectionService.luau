@@ -2,13 +2,14 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·walk·rush·clear·clearAll
-	  / 클라→서버 "seen"(대역을 알아봄) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·walk·rush·boyWait·bang·boyExit·clear·clearAll
+	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
-아직 없음(날짜별 연출 단계): 머리 박기·소년 앉히기, CCTV 사람,
+	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
+아직 없음(날짜별 연출 단계): CCTV 사람,
 	  창밖 얼굴(stage.window.man 덮어쓰기), 사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기(시체 제외), 시체 바퀴벌레·사다리 방 빛.
 ]]
 
@@ -31,6 +32,7 @@ local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local StagePoints = require(ServerScriptService.Core.StagePoints)
 local TensionDirector = require(ServerScriptService.Core.TensionDirector)
+local FinalRuleBook = require(ServerScriptService.Core.FinalRuleBook)
 local SensorService = require(script.Parent.SensorService)
 local DoorService = require(script.Parent.DoorService)
 local BatteryService = require(script.Parent.BatteryService)
@@ -55,6 +57,8 @@ local BLACKOUT_FLASHLIGHT_OFF_SECONDS = 2.5 -- 소등 순간 손전등이 켜지
 local TOILET_LOCK_DEPTH = 1.4 -- 화장실 출입문에서 이만큼(m, 수평) 들어오면 잠근다(DirectionStage.ToiletLockDepth)
 local GIRL_SCARE_RADIUS = 1.6 -- 걷는 소녀에게 이만큼(m, 수평) 다가가면 위반 놀람(DirectionStage.GirlScareRadius)
 local GIRL_FLEE_HURRY = 4 -- 놀람 뒤 소녀가 칸 안으로 이만큼 빠르게(ViolationScare.GirlFlee)
+local BOY_EXIT_GRACE_SECONDS = 1.0 -- 머리 박기를 붙인 직후 이만큼(초)은 교실을 나가도 덮치지 않는다(BoyExitScare.GraceSeconds)
+local BOY_STARE_RULE = "110006" -- C2: 앉은 소년을 바라보면 어김 → 머리 박기(DirectionStage.OnRuleSettled)
 
 local DirectionService = {}
 
@@ -440,6 +444,44 @@ local function sampleToilet(player, st, feet)
 	print("[연출] 화장실 문 잠금 — " .. t.door.Name .. "(소녀를 볼 때까지)")
 end
 
+-- ── 소년(120002) ─────────────────────────────────────
+local function inClassroom(feet)
+	return Vocabulary.Canonical(SensorService.SpaceAt(feet)) == Space.Classroom
+end
+
+-- 클라이언트: 소년 자리가 화면에서 가려졌다. 교실 안이면 앉히고 곧장 대면(DirectionStage.PresentBoyWhenHidden).
+local function onBoyHidden(player, st, id)
+	local entry = st.presented[id]
+	local e = entry and entry.boyWait
+	local p = pose(player)
+	if not e or not p or not st.run:IsNightActive() or st.run:IsCaptured() or not inClassroom(p.feet) then
+		return
+	end
+	entry.boyWait = nil
+	entry.at = placeMain(player, entry, EncounterScripts.Find(id), e, p)
+	print("[연출] 소년 자리가 시야 밖 — 앉히고 곧장 머리 박기")
+	st.run:EncounterSeen(id) -- 보기를 기다리지 않는다 — 대면(머리 박기 시작)
+end
+
+-- 센서 샘플(0.1초)마다: 머리 박는 소년이 있는 동안 교실에 한 번 있었다가 나서면 한 번 덮친다(BoyExitScare). 붙인 뒤 1초는 보지 않는다.
+local function sampleBoyExit(player, st, feet)
+	local entry = st.staged[ProgramCatalog.BoyBang]
+	local x = entry and entry.boyExit
+	if not x or x.fired or not st.run:IsNightActive() or st.run:IsCaptured() then
+		return
+	end
+	x.since += 0.1
+	if inClassroom(feet) then
+		x.wasInside = true
+		return
+	end
+	if not x.wasInside or x.since < BOY_EXIT_GRACE_SECONDS then
+		return
+	end
+	x.fired = true
+	send(player, "boyExit", { id = ProgramCatalog.BoyBang })
+end
+
 -- 대역만 세우고 플레이어가 알아보기를 기다린다.
 local function present(player, st, e, p)
 	local id = e.SourceId
@@ -450,6 +492,14 @@ local function present(player, st, e, p)
 	clear(player, st, id)
 	local entry = newEntry()
 	st.presented[id] = entry
+	if id == ProgramCatalog.BoyBang then
+		-- 103차: 교실 안에서 자리(맨 뒷줄 의자)가 화면에 없을 때를 기다렸다 앉히고, 보기를 기다리지 않고 곧장 대면(머리 박기 시작).
+		-- 가려졌는지는 클라이언트가 재고("boyHidden"), 교실 안인지는 여기서 거른다(onBoyHidden).
+		entry.boyWait = e
+		local a = anchorById[script.StageAnchor]
+		send(player, "boyWait", { id = id, seat = a and a.Position or pointOr(e.Point, p, 3) })
+		return
+	end
 	entry.at = placeMain(player, entry, script, e, p)
 	entry.gate = gateSpace[id]
 	local probe = { id = id }
@@ -522,6 +572,11 @@ local function confront(player, st, e, p)
 		if script.ExtraStandIn ~= "" then
 			spawnStandIn(player, entry, id, script.ExtraStandIn, script.ExtraStageAnchor,
 				script.ExtraStandIn ~= EncounterScripts.CorpseStandIn, pointOr(Vector3.zero, p, 3), script.ExtraAnchorId)
+		end
+		if id == ProgramCatalog.BoyBang then
+			-- 104차: 교실을 나가려 하면 덮친다(sampleBoyExit) · 103차: 응시하지 않았어도 곧장 머리를 박고, 사라질 때까지 계속.
+			entry.boyExit = { since = 0, wasInside = inClassroom(p.feet), fired = false }
+			send(player, "bang", { id = id, untilGone = true })
 		end
 		if script.Zone == FinalCues.PhantomDoorZone then
 			local toward = flat(p.root - entry.at)
@@ -837,6 +892,13 @@ local function attach(player, run)
 			warn("[DirectionService] " .. tostring(err)) -- 연출 오류가 밤 진행을 멈추지 않게
 		end
 	end)
+	run.Bus.FinalRuleSettled:Connect(function(r)
+		-- 52차: 앉은 소년을 바라봐 C2를 어기면 책상에 머리를 세 번 박고 엎드린다.
+		if r.RuleId == BOY_STARE_RULE and r.Outcome == FinalRuleBook.Outcome.Violated and st.staged[ProgramCatalog.BoyBang] then
+			send(player, "bang", { id = ProgramCatalog.BoyBang, untilGone = false })
+			print("[연출] 소년 머리 박기(C2 위반)")
+		end
+	end)
 	run.Bus.InspectionPlanned:Connect(function() -- 새 밤
 		st.red = nil
 		clearAll(player, st)
@@ -883,6 +945,7 @@ function DirectionService.Start()
 		if st then
 			sampleRed(player, st, feet)
 			sampleToilet(player, st, feet)
+			sampleBoyExit(player, st, feet)
 		end
 	end)
 
@@ -900,6 +963,10 @@ function DirectionService.Start()
 			else
 				st.run:EndEncounterWindow(id)
 			end
+			return
+		end
+		if st and cmd == "boyHidden" and id == ProgramCatalog.BoyBang then
+			onBoyHidden(player, st, id)
 			return
 		end
 		local entry = st and cmd == "seen" and type(id) == "string" and st.presented[id]

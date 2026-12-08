@@ -9,7 +9,7 @@
 - [x] S1a 연출② 소등 중 손전등 끔·R 차단 + 화장실 문 잠금
 - [x] S1b 연출② 발소리(소리 키만) + C4 등 재질 물들임·흔들림
 - [x] S2a 연출③ 걷기·달려오기·덮치기 + 화면 효과
-- [ ] S2b 연출③ 소년 앉히기(자리 가려질 때)·머리 박기
+- [x] S2b 연출③ 소년 앉히기(자리 가려질 때)·머리 박기
 - [ ] S3a 연출④ 원거리 힐끗·시야 밖에서 사라지기·복도 끝 모형 상시 서 있기
 - [ ] S3b 연출④ 노란 얼굴 문 열기(`RevealDoor`)·접근
 - [ ] S3c 연출④ 창밖 얼굴(`stage.window.man` 덮어쓰기)·사람 나무 자리 고르기
@@ -43,6 +43,10 @@
 - S2a에서 만든 Luau: 클라 `MannequinRush`·`ScreenFx`·`EncounterImpact`·`ViolationScare`(+`CameraController.Offsets`·`MovementController`·`ClientState.Cutscene`) · `DirectionController`(`walk`·`rush`·`strike`) · `DirectionService`(`rush` 전송) · 테스트 `DirectionFxTests`(30건).
 - 점프스케어는 `EncounterImpact.Confront/Hit`로, 넘어짐은 `ViolationScare.Knockdown`으로 재사용할 것. 머리 박기 세기는 `EncounterImpact.TierOf(BoyBang)` = Weak.
 - 1회차가 60턴 한도로 끊겼다. 2회차는 코드 수정 없이 검사·저장만 해서 끝냄 — 다음 단계도 읽기를 줄여 턴을 아낄 것.
+- S2b → S3a: 유니티 `Flow/Direction/UnseenDespawn.cs`(62차: 소년 등은 시야에서 벗어나야 사라짐 — 120002 대면에서 `UnseenDespawn.Mark` 호출이 아직 없음) · 원거리 힐끗은 `DirectionStage.cs` FakeScare 쪽 · 복도 끝 모형 `HallEndFigure`.
+- S2b에서 만든 Luau: 새 클라 `BoyHeadBang`(Angle·JoltFor 순수 계산, Update) · `DirectionController`(`boyWait`·`bang`·`boyExit`, `boySeatHidden`·`boyWatched`·`boyScare`) · `DirectionService`(`onBoyHidden`·`sampleBoyExit`·`FinalRuleSettled` 110006) · 테스트 `DirectionFxTests` 49건.
+- Play 확인 요령: `night 1` → `enc 120002` → 서버에서 교실 1-3 상자 가운데(자리 바로 옆)로 옮기고 자리를 등지면 앉힘. 교실 상자 밖 ±X/±Z 8 stud로 옮기면 덮침. 클라 로그는 Client `LogService:GetLogHistory()`로 읽을 것(get_console_output엔 서버만).
+- execute_luau에서 클라 모듈을 require하면 별도 인스턴스라 `ViolationScare.Busy` 같은 상태는 못 읽는다.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -58,6 +62,9 @@
 - S2a: 모형 급습(지켜보기→비추거나 시야 밖이면 달려옴→손전등 켜짐이면 뚫고 점프스케어+넘어짐, 꺼짐이면 스침)·걷기·위반 놀람·화면 효과·세기별 점프스케어 이식(1회차 코드, 2회차는 상수 대조·검사만). Play 연출 동작은 직접 못 봄 — 아침에 120008 확인 권장.
 - S2a: 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 30 전부 실패 0 · 클라 오류 0.
 - S2a: `save_place` → 플레이스 **v120**(DevLight Off 후).
+- S2b: 소년(120002) 자리가 화면에서 가려지면(교실 안) 앉히고 곧장 대면 → 사라질 때까지 머리 박기(상자 대역 숙임 8~46°, 박을 때 소리·화면 툭) · 3초 바라보면 놀람→증발 · 교실 나가면 덮침 · C2(110006) 위반이면 세 번 박고 엎드림. DevMode Play로 앉힘·머리 박기·나가기 덮침 확인, 오류 0.
+- S2b: 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0.
+- S2b: `save_place` → 플레이스 **v121**(DevLight Off 후).
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
@@ -68,6 +75,8 @@
 - S1b: Roblox 형광등엔 발광 맵·라이트가 없어(잼: LampFluo 159개 전부 Plastic, 라이트 23개는 `Lights` 폴더) ① 발소리 깜빡임 = 등 색을 어둡게 + 수평 1m 안 라이트 끄기 ② C4 물들임 = `SurfaceAppearance.Color`(없으면 파트 색)만 어두운 초록. 아침에 눈으로 확인 권장.
 - S1b: 따라오는 발소리 바닥 소리 키는 `step.HALL.walk` 고정(플레이어 발소리·구역 앰비언스 미이식). 연출 상수(거리·초·각도)는 S1a처럼 유니티 상수 이름을 주석으로 달아 Luau 안에 둠(CoreData에 없는 연출 상수).
 - S2a(2회차): 1회차 코드를 그대로 받아들이고 DevMode Play로 급습 동작은 확인하지 않음 — 턴 한도로 끊긴 전례가 있어 검사·저장을 먼저 끝냄. 근거: 상수 14개 유니티 일치, 순수 계산 테스트 30/0, 클라 오류 0.
+- S2b: 머리 박기는 유니티의 **옛 절차 꺾기 경로**(아트 동작 없음: 0.81초 주기·속도 1, 빨라짐·불규칙 박자·멈춤·고개 돌림 없음)를 이식 — Roblox 대역이 상자 하나라 아트 동작 경로를 쓸 수 없음. 상자 전체를 골반 높이(0.51m)를 축으로 숙임. 아트 대역이 생기면 동작 경로로 바꿀 것.
+- S2b: 머리 소리 최소 거리 8m·3D 60%는 소리 표가 비어 있어 넣지 않음(`playNow`가 거리 인자를 안 받음). 위반 놀람의 `ViolationScare.Holds` 확인과 소년 `UnseenDespawn`(시야 밖에서 사라지기)은 S3a 범위로 남김.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
