@@ -5,7 +5,7 @@
 > 범위 원칙: 연출 ②~④를 1:1로 이식(`DirectionService` 공유 → 반드시 순서대로, 병렬 금지). 소리는 `DirectionSounds` 키만(업로드 금지). CCTV 사람은 CCTV 시스템 시제품 결정이 먼저라 제외.
 
 ## 단계
-- [ ] S0 기준선 확인: Studio·Unity·Rojo 연결 확인 → 편집 rbx_check → Play 서버 전체 테스트 → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
+- [x] S0 기준선 확인: Studio·Unity·Rojo 연결 확인 → 편집 rbx_check → Play 서버 전체 테스트 → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
 - [ ] S1a 연출② 소등 중 손전등 끔·R 차단 + 화장실 문 잠금
 - [ ] S1b 연출② 발소리(소리 키만) + C4 등 재질 물들임·흔들림
 - [ ] S2a 연출③ 걷기·달려오기·덮치기 + 화면 효과
@@ -20,16 +20,26 @@
 - [ ] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
 
 ## 기준선
-(S0이 채운다: 날짜·시각, rbx_check 실패/경고, 테스트별 통과 수와 실패 줄)
+- 측정: 2026-12-09 05:50경, 플레이스 v104(저장 안 된 변경 없음), Rojo ON, Unity ready.
+- 편집 rbx_check(Clone): **실패 0 / 경고 1** (수칙 기준점 `rule.H1.object`·`C2.legs`·`C2.boy`·`S5.figure` MapData에 없음 — 기존과 같음).
+- Play 서버(새 Play, SensorTests 먼저): `SensorTests` 38/0 · `CoreTests` 160/0 · `InspectionTests` 233/0 · `ProgramTests` 318/0 · `FinalRuleTests` 169/0 · `DutyTests` 99/0 · `TensionTests` 2536/0 (통과/실패). 실패 줄 없음.
+- 실행 팁: 편집 rbx_check·Play 전체 테스트 모두 `task.spawn` + `_G` 값 읽기로 돌려야 「Target is not reachable」이 안 난다.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내: 관련 유니티 파일 경로, 고친 Luau 파일, 주의점. 다음 실행은 이것부터 읽는다)
+- S0 → S1a: 기준선은 위 「기준선」 그대로(v104와 동일). 새 실패 0을 이 숫자와 비교한다.
+- Studio id는 실행마다 바뀌므로 `list_roblox_studios`부터. Studio는 편집 모드로 두고 끝냈다.
+- `Lighting:GetAttribute("DevLight_On")`이 nil로 읽혔다(Off로 간주). 저장 전 DevLight 확인은 `DevLight.Off()` 호출로 처리할 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
+- S0: 연결 확인(Studio 1개 = 야간 근무, Unity ready, Rojo ON) 후 기준선 측정. 코드·인스턴스 변경 없음.
+- S0: rbx_check 실패 0/경고 1, Play 테스트 7종 전부 통과(기준선 v104와 같음).
+- S0: 저장 안 함(바뀐 것이 없음) — 플레이스 v104 유지.
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
+- S0: `save_place`·docs 로그 추가를 하지 않음 — 코드·인스턴스 변경이 없어 저장·이력 남길 대상이 없음. 기준선은 이 파일에만 기록.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
