@@ -15,4 +15,9 @@ function DirectionSounds.Find(name)
 	return stage and entries["*" .. stage] or nil
 end
 
+-- 정확한 이름만(공통 키로 물러나지 않음 — 유니티 FindExact).
+function DirectionSounds.FindExact(name)
+	return entries[name]
+end
+
 return table.freeze(DirectionSounds)

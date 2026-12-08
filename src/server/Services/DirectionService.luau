@@ -2,7 +2,8 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·flicker·clear·clearAll / 클라→서버 "seen"(대역을 알아봄).
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·clear·clearAll
+	  / 클라→서버 "seen"(대역을 알아봄) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
@@ -46,6 +47,7 @@ local ROOT_METERS = 0.85 -- 유니티 플레이어 루트(캡슐 가운데)의 �
 local AUTO_OPEN_DOOR = "corridor.door.auto"
 local RED_RULE, RED_ID = "110008", "c4.spot"
 local RED_SPACES = { Space.Corridor, Space.Classroom_1_1, Space.Classroom_1_3, Space.ScienceRoom, Space.Library, Space.Toilet }
+local FOOTSTEP_ROOMS = { Space.Classroom_1_1, Space.Classroom_1_3, Space.ScienceRoom, Space.Toilet, Space.Library, Space.SecurityRoom } -- FootstepLampRun: 이 방 안 등은 깜빡이지 않는다
 local CUE_NEAR, CUE_FAR = 3.5, 8 -- 수칙 단서 소리를 내는 거리(m)
 local BLACKOUT_FLASHLIGHT_OFF_SECONDS = 2.5 -- 소등 순간 손전등이 켜지지 않는 시간(DirectionStage.BlackoutFlashlightOffSeconds)
 local TOILET_LOCK_DEPTH = 1.4 -- 화장실 출입문에서 이만큼(m, 수평) 들어오면 잠근다(DirectionStage.ToiletLockDepth)
@@ -493,6 +495,22 @@ local function confront(player, st, e, p)
 		end
 	end
 
+	if id == ProgramCatalog.FollowSteps then
+		send(player, "followSteps", { id = id }) -- 플레이어 걸음에 맞춰 뒤에서 따라온다(대면 소리 한 점 없음)
+		return
+	elseif id == ProgramCatalog.Footsteps then
+		-- 소리가 플레이어 뒤에서 앞으로 달리며 지나가는 길의 복도 등이 깜빡인다(방 안 등은 빼므로 방 상자를 같이 보낸다).
+		local rooms = {}
+		for _, space in FOOTSTEP_ROOMS do
+			local box = spaceBox(space)
+			if box then
+				table.insert(rooms, { center = box.Center + UP * S(1), size = box.Size + Vector3.new(S(0.5), S(4), S(0.5)) })
+			end
+		end
+		send(player, "footstepRun", { id = id, name = id .. ".confront", from = soundAt, feet = p.feet, rooms = rooms })
+		return
+	end
+
 	-- 대상이 있는 조우의 대면 소리는 그 대상을 똑바로 본 뒤에 난다(클라이언트가 기다린다).
 	sound(player, id .. ".confront", soundAt, { gazeId = seesTarget and id or nil })
 end
@@ -648,12 +666,13 @@ end
 -- ── C4 초록 등(RedLightSpot) ──────────────────────────
 -- C4가 덱에 있는 밤, 근무 공간의 형광등 하나를 골라 켠다(재시작해도 같은 자리). 그 아래에 들어서면 판정 단서, 나서면 끝 단서.
 local lamps -- 후보 형광등 점(stud): 등 바로 밑
+local lampParts -- lamps와 같은 순서의 등 파트(재질 물들임)
 
 local function lampSpots()
 	if lamps then
 		return lamps
 	end
-	lamps = {}
+	lamps, lampParts = {}, {}
 	local R = E.RedLight
 	local guard = UnityFrame.PointToRoblox(Vector3.new(R.GuardRoomCenter[1], R.GuardRoomCenter[2], R.GuardRoomCenter[3]))
 	local half = Vector3.new(S(R.GuardRoomSize[1]), S(R.GuardRoomSize[2]), S(R.GuardRoomSize[3])) / 2
@@ -675,6 +694,7 @@ local function lampSpots()
 		for _, box in boxes do
 			if inBox(box, c) then
 				table.insert(lamps, Vector3.new(c.X, c.Y - d.Size.Y / 2 - S(0.05), c.Z))
+				table.insert(lampParts, d)
 				break
 			end
 		end
@@ -684,7 +704,8 @@ end
 
 local function showRedLamp(player, st)
 	if st.red then
-		send(player, "lamp", { id = RED_ID, position = st.red.at - UP * S(0.25), range = S(E.RedLight.LightRange), color = E.Stage.CueColor, brightness = 1 })
+		-- 등 자체를 초록으로 물들이고, 빛은 느리게 숨 쉬듯 흔들린다(RedLightSpot.TintLamp·Update).
+		send(player, "lamp", { id = RED_ID, position = st.red.at - UP * S(0.25), range = S(E.RedLight.LightRange), color = E.Stage.CueColor, brightness = 1, tintPart = st.red.lamp, sway = true })
 	end
 end
 
@@ -716,11 +737,12 @@ local function pickRed(player, st, program)
 		warn("[DirectionService] 초록 등으로 쓸 형광등이 없습니다.")
 		return
 	end
-	local at = spots[random:NextInteger(1, #spots)]
+	local pick = random:NextInteger(1, #spots)
+	local at = spots[pick]
 	local floorY = lowestHitY(at - UP * S(0.3), -UP * S(8)) or at.Y - S(3)
 	local z = E.RedLight.ZoneSize
 	local size = Vector3.new(S(z[1]), S(z[2]), S(z[3]))
-	st.red = { at = at, box = { Center = Vector3.new(at.X, floorY + size.Y / 2, at.Z), Size = size }, inside = false, sounded = false }
+	st.red = { at = at, lamp = lampParts[pick], box ={ Center = Vector3.new(at.X, floorY + size.Y / 2, at.Z), Size = size }, inside = false, sounded = false }
 	showRedLamp(player, st)
 	print(("[연출] 오늘 초록 등 @%d,%d,%d (후보 %d)"):format(at.X, at.Y, at.Z, #spots))
 end
@@ -830,6 +852,20 @@ function DirectionService.Start()
 
 	remote.OnServerEvent:Connect(function(player, cmd, id)
 		local st = states[player]
+		if st and (cmd == "followTurn" or cmd == "followEnd") then
+			-- 따라오는 발소리(FollowSteps): 뒤돌아봄 = H5 단서 한 번 · 사라짐 = 조우 창을 닫아 판정을 낸다.
+			if id ~= ProgramCatalog.FollowSteps or not st.staged[id] then
+				return
+			end
+			if cmd == "followTurn" then
+				local p = pose(player)
+				st.run:Send(JudgeSignal.Cue(FinalCues.FollowTurn, UnityFrame.PointToUnity(p and p.root or Vector3.zero)))
+				st.run:Send(JudgeSignal.CueEnd(FinalCues.FollowTurn))
+			else
+				st.run:EndEncounterWindow(id)
+			end
+			return
+		end
 		local entry = st and cmd == "seen" and type(id) == "string" and st.presented[id]
 		if not entry then
 			return

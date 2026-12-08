@@ -18,11 +18,13 @@ local StandInShapes = require(Shared.StandInShapes)
 local DirectionSounds = require(Shared.DirectionSounds)
 local FlashlightController = require(script.Parent.FlashlightController)
 local CorpseScene = require(script.Parent.CorpseScene)
+local FootstepScene = require(script.Parent.FootstepScene)
 
 local Sight = CoreData.Encounter.Sight
 local Stage = CoreData.Encounter.Stage
 local S = UnityFrame.ToStuds
 local DARKEN_BRIGHTNESS = -0.25 -- 임시: 등이 없는 방의 소등 표시
+local CUE_BASE = Color3.new(0.08, 0.22, 0.11) -- C4 등 재질 바탕색(RedLightSpot.CueBase, 어두운 초록)
 
 local player = Players.LocalPlayer
 local remote
@@ -34,6 +36,8 @@ local staged = {} -- id -> { models = {}, undo = {} }
 local probes = {} -- id -> { look = Vector3?, seen = 초 }
 local gazeWaits = {} -- { id, held, fire }
 local darkRooms = {} -- id -> { center, size }
+local swaying = {} -- PointLight -> 기준 밝기(C4 초록 등이 숨 쉬듯 흔들림)
+local clock = 0
 local darken
 
 local function stage(id)
@@ -217,6 +221,24 @@ local function addLamp(id, position, range, color, brightness)
 	light.Brightness = brightness
 	light.Parent = holder
 	table.insert(stage(id).models, holder)
+	return light
+end
+
+-- C4 등 자체(같은 폴더·같은 이름의 LOD 형제 포함)의 재질을 어두운 초록으로(RedLightSpot.TintLamp).
+-- 임시: Roblox 등에는 발광 맵이 없다 — 유니티의 「발광 맵 없는 등」처럼 바탕색만 바꾸고 바로 아래 초록 점광이 비춘다.
+local function tintLamp(id, lamp)
+	local key = string.gsub(lamp.Name, "_LOD%d+$", "")
+	local st = stage(id)
+	for _, part in lamp.Parent:GetChildren() do
+		if part:IsA("BasePart") and string.gsub(part.Name, "_LOD%d+$", "") == key and (part.Position - lamp.Position).Magnitude < S(1) then
+			local target = part:FindFirstChildOfClass("SurfaceAppearance") or part
+			local was = target.Color
+			target.Color = CUE_BASE
+			table.insert(st.undo, function()
+				target.Color = was
+			end)
+		end
+	end
 end
 
 local function blackout(data)
@@ -307,8 +329,13 @@ local function onFrame(dt)
 			end
 		end
 	end
+	clock += dt
+	for light, base in swaying do
+		light.Brightness = base * (0.82 + 0.18 * math.sin(clock * 1.7) + 0.06 * (math.noise(clock * 5, 0.3) + 0.5))
+	end
 	updateDarken(camera)
 	CorpseScene.Update(camera, dt)
+	FootstepScene.Update(camera, dt)
 end
 
 local handlers = {
@@ -337,7 +364,30 @@ local handlers = {
 	lamp = function(data)
 		-- 색이 없으면 T5 불 켜진 칸(노란 등), 있으면 C4 초록 등
 		local c = data.color
-		addLamp(data.id, data.position, data.range, c and Color3.new(c[1], c[2], c[3]) or Color3.new(1, 0.85, 0.6), data.brightness or 2)
+		local light = addLamp(data.id, data.position, data.range, c and Color3.new(c[1], c[2], c[3]) or Color3.new(1, 0.85, 0.6), data.brightness or 2)
+		if data.tintPart and data.tintPart.Parent then
+			tintLamp(data.id, data.tintPart)
+		end
+		if data.sway then
+			swaying[light] = light.Brightness
+			table.insert(stage(data.id).undo, function()
+				swaying[light] = nil
+			end)
+		end
+	end,
+	footstepRun = function(data)
+		local cancel = FootstepScene.Run(data)
+		if cancel then
+			table.insert(stage(data.id).undo, cancel)
+		else
+			playNow({ name = data.name, position = data.from }) -- 소리 원본이 없으면 한 점 소리로
+		end
+	end,
+	followSteps = function(data)
+		local cancel = FootstepScene.Follow(function(cmd)
+			remote:FireServer(cmd, data.id)
+		end)
+		table.insert(stage(data.id).undo, cancel)
 	end,
 	sound = playSound,
 	flicker = flicker,
@@ -352,6 +402,7 @@ function DirectionController.Start()
 	folder.Name = "DirectionLocal"
 	folder.Parent = workspace
 	CorpseScene.Init(folder, buildStandIn, playNow)
+	FootstepScene.Init(folder)
 	darken = Instance.new("ColorCorrectionEffect")
 	darken.Name = "DirectionDarken"
 	darken.Brightness = DARKEN_BRIGHTNESS
