@@ -1,4 +1,4 @@
--- P3-3a 수칙 판정 테스트. 유니티 FinalRuleBook + 이식된 판정기를 시드 4 × 1~3일차 × 연산 300개로 돌린 골든(CoreGolden.inspection.finalRules)과 비교한다.
+-- 수칙 판정 테스트(P3-3a 11장 + P3-3b 21장 = golden2). 유니티 FinalRuleBook + 이식된 판정기를 시드 4 × 1~3일차 × 연산 300개로 돌린 골든(CoreGolden.inspection.finalRules)과 비교한다.
 -- 연산마다 정규화 문자열(연산 # 정산 이벤트 # 축 값·잠금 # 판정기 방아쇠·위반 # 기록 수·판정 시계·공간·공간 일련번호)의 해시 6자리를 잇는다. Reason 문자열은 해시에서 뺀다.
 -- 손으로 쓴 시나리오(C6 일차별 시간 · K3 쉼 · 스냅샷)와 덤프 값 점검도 함께 돈다.
 -- 새 Core 테스트는 Play 서버에서 돌린다(편집 모드 require 캐시가 낡을 수 있다): require(game.ServerStorage.DevTools.FinalRuleTests).run() → {pass, fail, lines}
@@ -16,6 +16,7 @@ local CoreData = require(Shared.CoreData)
 local EventBus = require(Server.EventBus)
 local FearAxisSystem = require(Server.FearAxisSystem)
 local FinalRuleBook = require(Server.FinalRuleBook)
+local FinalJudges = require(Shared.FinalJudges)
 
 local K, Space, Src = Vocabulary.SignalKind, Vocabulary.SpaceId, Vocabulary.ActionSource
 local F = F32.r
@@ -218,6 +219,196 @@ local function suiteGolden()
 	end
 end
 
+-- ── P3-3b 골든(유니티 골든 11절): 공간 묶음 6 × 시드 8. 연산 순서가 덤프와 같아야 한다 ──
+local G2_DECK = {
+	{"110001", "110002", "110003", "110004", "110037"}, {"110006", "110007"}, {"110011", "110012", "110013", "110014", "110015"},
+	{"110016", "110017", "110019", "110021", "110014"}, {"110022", "110023", "110024", "110025", "110027", "110028"}, {"110029", "110031", "110033"},
+}
+local G2_SPACES = {
+	{Space.Corridor, Space.Classroom, Space.Library}, {Space.Classroom, Space.Classroom_1_1, Space.Corridor},
+	{Space.ScienceRoom, Space.Corridor, Space.Toilet}, {Space.Toilet, Space.Corridor, Space.ScienceRoom},
+	{Space.Library, Space.Library, Space.Corridor}, {Space.SecurityRoom, Space.SecurityRoom, Space.Corridor},
+}
+local G2_CUES = {
+	{"cue.footsteps", "cue.voice", "cue.follow", "cue.follow.turn", "cue.follow.turn"},
+	{"cue.boy.seated", "cue.bell.start", "cue.bell"},
+	{"cue.glass", "cue.blackout.science", "cue.blackout.toilet", "cue.hallend"},
+	{"cue.flush", "cue.stall.occupied@toilet.stall2", "cue.stall.occupied", "cue.girl.stall", "cue.blackout.toilet"},
+	{"cue.pages", "cue.yellowface"},
+	{"cue.cctvperson@cctv.ch3", "cue.phone.ring"},
+}
+local G2_TARGETS = {
+	{"x"}, {"rule.C2.boy", "x"}, {"rule.S3.model", "rule.S3.model", "x"},
+	{"rule.T4.girl", "rule.T7.mirror", "rule.T7.mirror", "x"}, {"rule.L3.face", "x"}, {"x"},
+}
+local G2_ZONES = {"toilet.stall1", "toilet.stall2"}
+local G2_TICKS = {{"0.05", 0.05}, {"0.1", 0.1}, {"0.1", 0.1}, {"0.5", 0.5}, {"1", 1}, {"2.5", 2.5}, {"7", 7}, {"0", 0}, {"-0.1", -0.1}}
+local G2_SAMPLES = {{"0.1", 0.1}, {"0.5", 0.5}, {"1", 1}}
+local G2_ANCHORS = {
+	["rule.H1.object"] = Vector3.new(3, 0, 0), ["rule.L1.shelf"] = Vector3.new(0, 0, 3),
+	["rule.L4.box"] = Vector3.new(-3, 0, 0), ["rule.S1.center"] = Vector3.new(1, 0, 2),
+}
+
+local function farPoint(ix, iz)
+	return Vector3.new(F((ix - 5) * F(0.7)), 0, F((iz - 3) * F(0.7)))
+end
+
+local function pick1(list) return list[R(#list) + 1] end
+
+local function runScenario2(group, seed, nOps)
+	st = seed * 7919 + 13 + group * 1009
+	local book, fe = newBook(3, G2_DECK[group])
+	book.Anchor = function(id) return G2_ANCHORS[id] end
+	local spaces, cues, targets = G2_SPACES[group], G2_CUES[group], G2_TARGETS[group]
+	local judging = true
+	local evs = {}
+	book.Settled:Connect(function(r) table.insert(evs, `S:{r.RuleId}:{r.Outcome}:{r.Axis}:{r.Delta}`) end)
+	book.ReverseReportArmed:Connect(function(item) table.insert(evs, "RR:" .. item) end)
+	book.EncounterRequested:Connect(function(enc) table.insert(evs, "ER:" .. enc) end)
+	local saved = nil
+	local chunk, head = {}, {}
+	for i = 0, nOps - 1 do
+		table.clear(evs)
+		local op, sg = "", nil
+		local pick = if i == nOps - 1 then 100 else R(100)
+		if pick < 28 then
+			local t = pick1(G2_TICKS)
+			op = "tick " .. t[1]
+			sg = JudgeSignal.Tick(F(t[2]))
+		elseif pick < 36 then
+			local sp = pick1(spaces)
+			op = "enter " .. sp
+			sg = JudgeSignal.OfSpace(K.SpaceEntered, sp)
+		elseif pick < 41 then
+			local sp = pick1(spaces)
+			op = "exit " .. sp
+			sg = JudgeSignal.OfSpace(K.SpaceExited, sp)
+		elseif pick < 46 then
+			local on = R(2) == 0
+			op = "flash " .. (if on then 1 else 0)
+			sg = JudgeSignal.Flashlight(on)
+		elseif pick < 57 then
+			local mode = R(2)
+			local p
+			if mode == 0 then
+				local ix = R(6)
+				local iz = R(3)
+				p = Vector3.new(F(ix * F(0.025)), 0, F(iz * F(0.02)))
+				op = `pose0 {ix} {iz}`
+			else
+				local ix = R(11)
+				local iz = R(9)
+				p = farPoint(ix, iz)
+				op = `pose1 {ix} {iz}`
+			end
+			local yaw = R(360)
+			op ..= " " .. yaw
+			sg = JudgeSignal.Pose(p, yaw)
+		elseif pick < 67 then
+			local c = pick1(cues)
+			local ix = R(11)
+			local iz = R(9)
+			op = `cue {c} {ix} {iz}`
+			sg = JudgeSignal.Cue(c, farPoint(ix, iz))
+		elseif pick < 73 then
+			local c = pick1(cues)
+			op = "cueend " .. c
+			sg = JudgeSignal.CueEnd(c)
+		elseif pick < 80 then
+			local t = pick1(targets)
+			local d = pick1(G2_SAMPLES)
+			op = `gaze {t} {d[1]}`
+			sg = JudgeSignal.Gaze(t, F(d[2]))
+		elseif pick < 87 then
+			local t = pick1(targets)
+			local d = pick1(G2_SAMPLES)
+			op = `beam {t} {d[1]}`
+			sg = JudgeSignal.Beam(t, F(d[2]))
+		elseif pick < 89 then
+			local isEnter = R(2) == 0
+			local z = pick1(G2_ZONES)
+			op = `zone {if isEnter then 1 else 0} {z}`
+			sg = JudgeSignal.Target(if isEnter then K.ZoneEntered else K.ZoneExited, z)
+		elseif pick < 90 then
+			local t = pick1(targets)
+			op = "caught " .. t
+			sg = JudgeSignal.Target(K.EncounterCaught, t)
+		elseif pick < 91 then
+			op = "cctvleft"
+			sg = JudgeSignal.CctvLeft()
+		elseif pick < 92 then
+			op = "phone"
+			sg = JudgeSignal.PhoneAnswer()
+		elseif pick < 93 then
+			local pt = R(80)
+			op = "pitch " .. pt
+			sg = JudgeSignal.Pitch(pt)
+		elseif pick < 94 then
+			local d = pick1(DOORS)
+			op = "dooropen " .. d
+			sg = JudgeSignal.Target(K.DoorAutoOpenObserved, d)
+		elseif pick < 95 then
+			local d = pick1(DOORS)
+			op = "doorclose " .. d
+			sg = JudgeSignal.DoorCommand(d, true, Src.Player)
+		elseif pick < 96 then
+			judging = R(4) ~= 0
+			op = "judging " .. (if judging then 1 else 0)
+		elseif pick < 97 then
+			if R(2) == 0 then
+				saved = book:CaptureState()
+				op = "capture"
+			else
+				if saved ~= nil then book:RestoreState(saved) end
+				op = "restore"
+			end
+		elseif pick < 100 then
+			fe:Restore(0, 0, 0, 0)
+			op = "relax"
+		else
+			op = "endnight"
+			book:EndNight()
+		end
+		if sg then
+			fe.SoftCap = if judging then nil else 95
+			fe:BeginFrame()
+			book:Dispatch(sg, judging)
+			fe:EndFrame()
+			fe.SoftCap = nil
+		end
+		local text = `{op}#{table.concat(evs, " ")}#v={fe:GetValue(0)},{fe:GetValue(1)},{fe:GetValue(2)},{fe:GetValue(3)};lk={if fe.IsLocked then 1 else 0}#{flags(book)}#{#book:Results()},{book.World.NowMs},{book.World.Space},{book.World.SpaceSerial}`
+		table.insert(chunk, H(text))
+		if i < 14 then table.insert(head, text) end
+	end
+	return table.concat(chunk), head
+end
+
+local function suiteGolden2()
+	local G2 = require(script.Parent.CoreGolden).inspection.finalRules2
+	eq("golden2/시나리오 수", #G2.h, 48)
+	for idx, m in G2.meta do
+		local got, head = runScenario2(m.group, m.seed, m.n)
+		local exp = G2.h[idx]
+		if got == exp then
+			check("golden2", true)
+		else
+			local first = 0
+			for i = 1, m.n do
+				if string.sub(got, (i - 1) * 6 + 1, i * 6) ~= string.sub(exp, (i - 1) * 6 + 1, i * 6) then first = i break end
+			end
+			check(`golden2/group{m.group} seed{m.seed}`, false, `첫 불일치 연산 #{first}`)
+		end
+		if idx == 1 then
+			for i, text in head do eq("golden2/head " .. i, text, G2.head[i]) end
+		end
+	end
+	-- 사용 중인 수칙은 모두 판정기가 있고, 폐기 수칙은 없다.
+	for _, r in CoreData.Program.Rules do
+		local made = FinalJudges.Create(Catalog.Rule(r.Id), 3) ~= nil
+		check("ported/" .. r.Id, made ~= Catalog.IsRetired(r.Id))
+	end
+end
+
 -- ── 덤프 값 ───────────────────────────────────────────
 local function suiteDump()
 	local P = CoreData.Program
@@ -344,7 +535,7 @@ local FinalRuleTests = {}
 
 function FinalRuleTests.run()
 	pass, fail, lines = 0, 0, {}
-	for _, s in {{"golden", suiteGolden}, {"dump", suiteDump}, {"hand", suiteHand}, {"purity", suitePurity}} do
+	for _, s in {{"golden", suiteGolden}, {"golden2", suiteGolden2}, {"dump", suiteDump}, {"hand", suiteHand}, {"purity", suitePurity}} do
 		local ok, err = pcall(s[2])
 		if not ok then check("오류/" .. s[1], false, tostring(err)) end
 	end

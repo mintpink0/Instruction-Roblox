@@ -27,6 +27,11 @@ local function angle(f, tx, ty, tz)
 	return F(F(math.acos(c)) * DEG)
 end
 
+-- 두 방향의 각도(도, 유니티 Vector3.Angle).
+function SR.Angle(a, b)
+	return angle(a, b.X, b.Y, b.Z)
+end
+
 function SR.InCone(origin, forward, point, halfAngle)
 	local tx, ty, tz = F(point.X - origin.X), F(point.Y - origin.Y), F(point.Z - origin.Z)
 	if sqrMag(tx, ty, tz) < EPS_SQ then return true end
