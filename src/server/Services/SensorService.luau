@@ -17,7 +17,9 @@
 
 	외부 API: Start, SetActive(player, on), IsActive(player), Reset(player), Emitted:Connect(function(player, signal)),
 			SetLog(on), GetDebug(player), NoteTeleport(player),
-			Sampled:Connect(function(player, step, gazeId, feet, feetU)) — 한 샘플의 응시 신호 직후, PointOf(judgeId) — 대상 기준점(stud)
+			Sampled:Connect(function(player, step, gazeId, feet, feetU)) — 한 샘플의 응시 신호 직후, PointOf(judgeId, player?) — 대상 기준점(stud)
+	연출용(플레이어별): AddRuntimeTarget(player, id, kind, position, size) · RemoveRuntimeTarget(part)
+		SetRuntimeZone(player, id, center, size) · ClearRuntimeZone(player, id)
 ]]
 
 local Players = game:GetService("Players")
@@ -101,10 +103,10 @@ SensorService.SpaceAt = spaceAt
 -- ── 판정 대상 레지스트리 ──
 -- kind: Box(단단한 콜라이더=응시 후보·가림) / Point(기준점만) / Door(Openable 모델). 
 -- 응시 후보는 Box·Door만 — 유니티도 «트리거가 아닌 콜라이더가 있는 대상»만 후보다.
--- 확장 지점: 클라이언트 전용 오브젝트를 대신할 논리 바운딩 박스는 이 레지스트리에 Box 파트(CanQuery 켜고 투명)로 등록하면
--- 레이가 그대로 맞히고, 소유자 판단(ownerOf)도 같은 태그·속성으로 동작한다(다인 설계 후 추가).
-local candidates = {} -- inst -> { inst, id, kind }
+-- 연출이 세우는 대상(클라이언트 전용 대역을 대신하는 투명 파트)은 속성 OwnerUserId를 갖고 그 플레이어의 응시·비춤·기준점에만 쓴다.
+local candidates = {} -- inst -> { inst, id, kind, userId }
 local byId = {} -- JudgeId -> 후보(점검 센서가 대상 기준점을 찾는다)
+local ownedById = {} -- userId -> { JudgeId -> 후보 }
 
 -- 문 모델의 움직이는 문짝(ClosedCFrame 파트). 등록 때 한 번 모아 두고 centerOf가 이 배열만 읽는다(0.1초 핫패스에서 GetDescendants 금지).
 local function collectDoorParts(model)
@@ -126,9 +128,27 @@ local function register(inst)
 	if kind ~= "Box" and kind ~= "Point" and kind ~= "Door" then
 		return
 	end
-	local c = { inst = inst, id = id, kind = kind, parts = kind == "Door" and collectDoorParts(inst) or nil }
+	local userId = inst:GetAttribute("OwnerUserId")
+	local c = { inst = inst, id = id, kind = kind, userId = userId, parts = kind == "Door" and collectDoorParts(inst) or nil }
 	candidates[inst] = c
-	byId[id] = c
+	if userId then
+		ownedById[userId] = ownedById[userId] or {}
+		ownedById[userId][id] = c
+	else
+		byId[id] = c
+	end
+end
+
+local function unregister(inst)
+	local c = candidates[inst]
+	if not c then
+		return
+	end
+	local map = c.userId and ownedById[c.userId] or byId
+	if map and map[c.id] == c then
+		map[c.id] = nil
+	end
+	candidates[inst] = nil
 end
 
 local function centerOf(c)
@@ -152,9 +172,40 @@ end
 SensorService.CenterOf = centerOf
 
 -- JudgeId의 기준점(stud). 씬에 없으면 nil. (유니티 AnchorPosition의 근사 — 상자 위치. 문서에 기록.)
-function SensorService.PointOf(id)
-	local c = byId[id]
+function SensorService.PointOf(id, player)
+	local mine = player and ownedById[player.UserId]
+	local c = mine and mine[id] or byId[id]
 	return c and centerOf(c) or nil
+end
+
+function SensorService.AddRuntimeTarget(player, id, kind, position, size)
+	local folder = workspace:FindFirstChild("DirectionRuntime")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "DirectionRuntime"
+		folder.Parent = workspace
+	end
+	local p = Instance.new("Part")
+	p.Name = id
+	p.Size = size
+	p.CFrame = CFrame.new(position)
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p:SetAttribute("JudgeId", id)
+	p:SetAttribute("JudgeKind", kind)
+	p:SetAttribute("OwnerUserId", player.UserId)
+	p.Parent = folder
+	register(p) -- 태그 신호를 기다리지 않는다: 같은 틱에 판정 단서가 기준점을 읽는다
+	CollectionService:AddTag(p, "JudgeTarget")
+	return p
+end
+
+function SensorService.RemoveRuntimeTarget(p)
+	unregister(p)
+	p:Destroy()
 end
 
 local function ownerOf(part)
@@ -170,7 +221,11 @@ local function ownerOf(part)
 end
 
 -- 단단한 콜라이더로 볼 파트: CanCollide 또는 판정 대상(상자는 CanCollide 꺼져 있음) 또는 움직이는 문짝(움직이는 동안 CanCollide를 끈다).
-local function isSolid(part)
+local function isSolid(part, userId)
+	local owner = part:GetAttribute("OwnerUserId")
+	if owner and owner ~= userId then
+		return false -- 남의 연출 대상은 없는 것으로 본다
+	end
 	return part.CanCollide or part:GetAttribute("ClosedCFrame") ~= nil or CollectionService:HasTag(part, "JudgeTarget")
 end
 
@@ -178,7 +233,7 @@ local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
 -- 척터 자신의 콜라이더와 단단하지 않은 파트를 건너뛴 첫 충돌(유니티 Raycast + QueryTriggerInteraction.Ignore 와 같은 뜯).
-local function firstSolid(character, origin, vec)
+local function firstSolid(character, origin, vec, userId)
 	local ignore = { character }
 	for _ = 1, MAX_RAY_SKIPS do
 		rayParams.FilterDescendantsInstances = ignore
@@ -186,7 +241,7 @@ local function firstSolid(character, origin, vec)
 		if not r then
 			return nil
 		end
-		if isSolid(r.Instance) then
+		if isSolid(r.Instance, userId) then
 			return r
 		end
 		table.insert(ignore, r.Instance)
@@ -207,6 +262,8 @@ local function newState()
 		lastFeetU = nil,
 		running = false,
 		clamped = false, -- 마지막 샘플에서 카메라 위치를 서버 눈으로 보정했는지(디버그)
+		runtimeZones = {}, -- id -> 연출이 연 신호 구역 상자
+		inRuntime = {}, -- id -> 안에 있음
 	}
 end
 
@@ -252,7 +309,7 @@ end
 
 -- GazeProbe.Probe: 원뿔 10° 안에서 가려지지 않은 대상 중 각도가 가장 작은 것. 없으면 기준점 레이의 첫 판정 충돌체(벽이면 빈 ID).
 -- 기준점 높이 v는 유니티 뷰포트 Y(아래 0 → 위 1). Roblox 픽셀 Y가 아니라 수직 FOV로 직접 계산한다.
-local function probeGaze(character, origin, look, up, fov, tablet)
+local function probeGaze(character, origin, look, up, fov, tablet, userId)
 	local v = SensingRules.GazeViewportY(tablet)
 	local dir = (look + up * (math.tan(math.rad(fov) / 2) * (2 * v - 1))).Unit
 	local maxStud = UnityFrame.ToStuds(GAZE_MAX_METERS)
@@ -260,7 +317,7 @@ local function probeGaze(character, origin, look, up, fov, tablet)
 
 	local best, bestAngle
 	for _, c in pairs(candidates) do
-		if c.kind == "Point" then
+		if c.kind == "Point" or (c.userId and c.userId ~= userId) then
 			continue
 		end
 		local center = centerOf(c)
@@ -276,7 +333,7 @@ local function probeGaze(character, origin, look, up, fov, tablet)
 		if angle > SensingRules.GazeConeDegrees or (bestAngle and angle >= bestAngle) then
 			continue
 		end
-		local hit = firstSolid(character, origin, to)
+		local hit = firstSolid(character, origin, to, userId)
 		local owner = hit and ownerOf(hit.Instance)
 		if hit == nil or owner == c then
 			best, bestAngle = c, angle
@@ -286,7 +343,7 @@ local function probeGaze(character, origin, look, up, fov, tablet)
 		return best.id
 	end
 
-	local hit = firstSolid(character, origin, dir * maxStud)
+	local hit = firstSolid(character, origin, dir * maxStud, userId)
 	local owner = hit and ownerOf(hit.Instance)
 	return owner and owner.id or ""
 end
@@ -302,7 +359,7 @@ local function litTarget(player, character, origin, look)
 	local slack = UnityFrame.ToStuds(BEAM_PROP_SLACK_METERS)
 	local best, bestD = "", math.huge
 	for _, c in pairs(candidates) do
-		if c.kind ~= "Point" or c.id:sub(1, 5) ~= "rule." then
+		if c.kind ~= "Point" or c.id:sub(1, 5) ~= "rule." or (c.userId and c.userId ~= player.UserId) then
 			continue
 		end
 		local point = c.inst.Position
@@ -314,7 +371,7 @@ local function litTarget(player, character, origin, look)
 		if d >= bestD then
 			continue
 		end
-		local hit = firstSolid(character, origin, point - origin)
+		local hit = firstSolid(character, origin, point - origin, player.UserId)
 		if hit == nil or (hit.Position - point).Magnitude <= slack then
 			best, bestD = c.id, d
 		end
@@ -348,7 +405,7 @@ local function sample(player, st, character, root, hum)
 
 	-- ② PlayerSensors(50): 응시. 대상이 없어도 빈 ID로 반드시 보낸다.
 	local origin, look, up, fov, tablet = cameraState(st, root, eye)
-	st.gazeId = probeGaze(character, origin, look, up, fov, tablet)
+	st.gazeId = probeGaze(character, origin, look, up, fov, tablet, player.UserId)
 	emit(player, JudgeSignal.Gaze(st.gazeId, STEP))
 	SensorService.Sampled:Fire(player, STEP, st.gazeId, feet, feetU)
 
@@ -363,13 +420,44 @@ local function sample(player, st, character, root, hum)
 		end
 	end
 	st.lastFeetU = feetU
+	-- 연출이 연 신호 구역(FinalRuleRelay): 수평은 상자 안, 높이는 위아래 1m까지. 닫힌 구역 안에 있었으면 ZoneExited.
+	local slackY = UnityFrame.ToStuds(1)
+	for id, b in pairs(st.runtimeZones) do
+		local inside = feet.X >= b.min.X and feet.X <= b.max.X and feet.Z >= b.min.Z and feet.Z <= b.max.Z
+			and feet.Y >= b.min.Y - slackY and feet.Y <= b.max.Y + slackY
+		if inside ~= (st.inRuntime[id] or false) then
+			st.inRuntime[id] = inside or nil
+			emit(player, JudgeSignal.Target(inside and K.ZoneEntered or K.ZoneExited, id))
+		end
+	end
+	for id in pairs(st.inRuntime) do
+		if not st.runtimeZones[id] then
+			st.inRuntime[id] = nil
+			emit(player, JudgeSignal.Target(K.ZoneExited, id))
+		end
+	end
 	emit(player, JudgeSignal.Beam(litTarget(player, character, origin, look), STEP))
+end
+
+function SensorService.SetRuntimeZone(player, id, center, size)
+	local st = states[player]
+	if st then
+		st.runtimeZones[id] = makeBox({ Center = center, Size = size })
+	end
+end
+
+function SensorService.ClearRuntimeZone(player, id)
+	local st = states[player]
+	if st then
+		st.runtimeZones[id] = nil
+	end
 end
 
 local function resetState(st)
 	st.acc = 0
 	st.space = Space.None
 	st.inZone = {}
+	st.inRuntime = {}
 	st.gazeId = ""
 	st.lastFeetU = nil
 	st.running = false
@@ -510,13 +598,7 @@ function SensorService.Start()
 		register(inst)
 	end
 	CollectionService:GetInstanceAddedSignal("JudgeTarget"):Connect(register)
-	CollectionService:GetInstanceRemovedSignal("JudgeTarget"):Connect(function(inst)
-		local c = candidates[inst]
-		if c and byId[c.id] == c then
-			byId[c.id] = nil
-		end
-		candidates[inst] = nil
-	end)
+	CollectionService:GetInstanceRemovedSignal("JudgeTarget"):Connect(unregister)
 
 	local function onPlayer(player)
 		states[player] = states[player] or newState()

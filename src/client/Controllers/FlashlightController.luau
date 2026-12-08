@@ -31,12 +31,13 @@ local isOn = false
 local lastLocalToggle = 0
 local brightnessMul, rangeMul, tint = 1, 1, nil
 local dryFlash = false
+local cut = false -- 연출의 순간 끊김(켜짐 상태·배터리 밝기는 그대로)
 
 local function apply()
 	if not light then
 		return
 	end
-	light.Enabled = (isOn or dryFlash) and brightnessMul > 0
+	light.Enabled = (isOn or dryFlash) and brightnessMul > 0 and not cut
 	light.Brightness = Rules.Brightness * brightnessMul
 	light.Range = math.min(60, Rules.Range * rangeMul)
 	light.Color = tint or Rules.Color
@@ -77,6 +78,11 @@ end
 -- 배터리 0%에서 켜기: 잠깐 희미한 빛(밝기는 SetOutput으로 줌)
 function FlashlightController.SetDryFlash(on)
 	dryFlash = on
+	apply()
+end
+
+function FlashlightController.SetCut(on)
+	cut = on
 	apply()
 end
 

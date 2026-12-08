@@ -90,6 +90,12 @@ local function onReport(player, anomaly)
 	})
 end
 
+-- 지금 보고 포커스인 항목(없으면 ""). 연출이 가짜 놀람을 미룰 때 본다.
+function InspectionSensor.FocusOf(player)
+	local e = entries[player]
+	return e and e.focus.Focus or ""
+end
+
 function InspectionSensor.Start()
 	SensorService.Sampled:Connect(onSampled)
 	reportRemote.OnServerEvent:Connect(onReport)

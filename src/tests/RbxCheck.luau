@@ -207,13 +207,17 @@ return function()
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionFocus")
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionReport")
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionOrders") -- 없으면 NightService가 WaitForChild에서 멈춘다
+	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "Direction") -- 없으면 DirectionService·Controller가 멈춘다
+	for _, n in { "DirectionRuntime", "DirectionLocal" } do -- 연출이 런타임에만 만드는 폴더: 플레이스에 남으면 안 된다
+		if not game:GetService("RunService"):IsRunning() and workspace:FindFirstChild(n) then table.insert(missing, "남은 연출 폴더 workspace." .. n) end
+	end
 	need(ServerScriptService, "ServerScriptService", "Main")
 	local services = need(ServerScriptService, "ServerScriptService", "Services")
-	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Night", "InspectionSensor", "Duty", "Dev" } do need(services, "Services", n, "Service") end
+	for _, n in { "Character", "Interaction", "Door", "Flashlight", "Battery", "Sensor", "Night", "InspectionSensor", "Duty", "Direction", "Dev" } do need(services, "Services", n, "Service") end
 	local sps = StarterPlayer:FindFirstChild("StarterPlayerScripts")
 	need(sps, "StarterPlayerScripts", "ClientMain")
 	local controllers = need(sps, "StarterPlayerScripts", "Controllers")
-	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor", "Inspection", "Duty", "Dev" } do need(controllers, "Controllers", n, "Controller") end
+	for _, n in { "Camera", "Movement", "Interaction", "Flashlight", "Battery", "Sensor", "Inspection", "Duty", "Direction", "Dev" } do need(controllers, "Controllers", n, "Controller") end
 	need(StarterGui, "StarterGui", "HUD")
 	need(ServerStorage, "ServerStorage", "RobloxTest_Templates_fix2")
 	if report(missing, "구조 누락", true) then pass("시스템 구조 정상") end

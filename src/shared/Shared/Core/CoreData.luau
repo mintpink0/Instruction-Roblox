@@ -2058,5 +2058,9 @@ return table.freeze({
 		OrderQuietByDay = {10, 8, 6, 6, 6},
 		FakeQuietRadius = 2.5,
 		CorpseLadderRoomRadius = 2.8,
+		Sight = {RecognizeSeconds = 0.35, ScreenMargin = 0.12, MaxDistance = 30, GlassDepth = 2.2},
+		Stage = {GazeAngle = 12, GazeHold = 0.2, DoorLookAngle = 25, RushHallSpot = {53.3, 1.5, 46.4}, CueColor = {0.42, 0.95, 0.55}},
+		FakeFlickerMinCharge = 0.5,
+		RedLight = {ZoneSize = {4, 3.2, 4}, LightRange = 3.4, GuardRoomCenter = {34.05, 3.4, 46.15}, GuardRoomSize = {7.5, 4, 3.9}},
 	},
 })

@@ -298,6 +298,13 @@ local function suiteLedger()
 		if x ~= y or x < 0 or x >= 1000 then same = false end
 	end
 	check("netcompat/같은 시드는 같은 수열·범위", same)
+	-- 큰 시드(32비트 넘침)까지 유니티 System.Random과 같은 수열.
+	for i, seed in G.netRandom.seeds do
+		local r = NetCompat.NetRandom.new(seed)
+		local t = table.create(G.netRandom.n)
+		for k = 1, G.netRandom.n do t[k] = r:Next(1000000) .. "," end
+		eq(`netcompat/System.Random 시드 {seed}`, H(table.concat(t)), G.netRandom.h[i])
+	end
 end
 
 -- ── 5. NightRun 뼈대 ────────────────────────────────────

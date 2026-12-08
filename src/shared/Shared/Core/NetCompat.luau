@@ -5,6 +5,13 @@
 local MBIG = 2147483647
 local MSEED = 161803398
 
+-- C# int 뺄셈: 32비트를 넘으면 반대편으로 돌아간다. Luau 숫자는 돌지 않아 직접 맞춘다(없으면 큰 시드에서 범위 밖 값이 나온다).
+local function sub32(x, y)
+	local v = x - y
+	if v > MBIG then v -= 4294967296 elseif v < -2147483648 then v += 4294967296 end
+	return v
+end
+
 local NetRandom = {}
 NetRandom.__index = NetRandom
 
@@ -24,7 +31,7 @@ function NetRandom.new(seed)
 	end
 	for _ = 1, 4 do
 		for i = 1, 55 do
-			a[i + 1] -= a[1 + (i + 30) % 55 + 1]
+			a[i + 1] = sub32(a[i + 1], a[1 + (i + 30) % 55 + 1])
 			if a[i + 1] < 0 then a[i + 1] += MBIG end
 		end
 	end
@@ -36,7 +43,7 @@ local function internalSample(self)
 	local inext, inextp = self._inext + 1, self._inextp + 1
 	if inext >= 56 then inext = 1 end
 	if inextp >= 56 then inextp = 1 end
-	local r = a[inext + 1] - a[inextp + 1]
+	local r = sub32(a[inext + 1], a[inextp + 1])
 	if r == MBIG then r -= 1 end
 	if r < 0 then r += MBIG end
 	a[inext + 1] = r

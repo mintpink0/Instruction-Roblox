@@ -36,6 +36,7 @@ local SensorService = require(script.Parent.SensorService)
 local K = Vocabulary.SignalKind
 
 local NightService = {}
+NightService.RunCreated = require(Core.Signal).new() -- (player, run) 플레이어의 NightRun을 처음 만들었을 때(DirectionService)
 
 local runs = {} -- player -> { run, real = 실시간 초, day, log = 받은 지시 문자 {dutyId, text} }
 local ordersRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("InspectionOrders")
@@ -104,7 +105,7 @@ function NightService.Begin(player, day, seed)
 	if not e then
 		e = { run = NightRun.new(player, seed or (os.time() % 100000)), real = 0, day = 1, log = {} }
 		e.run.AnchorProvider = function(id)
-			local p = SensorService.PointOf(id)
+			local p = SensorService.PointOf(id, player)
 			return p and UnityFrame.PointToUnity(p) or nil
 		end
 		e.run.InspectionDripEnabled = true
@@ -134,8 +135,9 @@ function NightService.Begin(player, day, seed)
 			print(("[연출] %s %s %s"):format(player.Name, NightClock.Clock(math.max(0, run:NightMinute())), TensionDirector.DescribeEvent(ev)))
 		end)
 		runs[player] = e
+		NightService.RunCreated:Fire(player, run)
 	end
-	e.day = math.max(1, math.floor(day))
+	e.day =math.max(1, math.floor(day))
 	e.real = 0
 	e.log = {}
 	placeAtStart(player)
