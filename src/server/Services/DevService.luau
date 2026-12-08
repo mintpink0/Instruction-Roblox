@@ -17,7 +17,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local MapData = require(Shared.MapData)
 local PlayerRules = require(Shared.Config.PlayerRules)
-local Src = require(Shared.Core.Vocabulary).ActionSource
+local Vocabulary = require(Shared.Core.Vocabulary)
+local Src = Vocabulary.ActionSource
 local JudgeSignal = require(Shared.Core.JudgeSignal)
 local DoorService = require(script.Parent.DoorService)
 local SensorService = require(script.Parent.SensorService)
@@ -227,6 +228,38 @@ local function setAllDoors(player, open)
 	say(player, (open and "문 열기 " or "문 닫기 ") .. changed .. "개(Direction)")
 end
 
+-- 조우(긴장 디렉터) 명령: "force"(차례인 조우 강제) · "skip"(다음 단계) · "auto"(자동 연출 켬/끔) · 조우 ID(120…) · 수칙 ID(110…, 단서) · 가짜 놀람 ID(fake.…).
+local function encounterCommand(player, arg)
+	local run = NightService.RunOf(player)
+	if not run or not run:IsNightActive() or not run.Tension then
+		say(player, "진행 중인 밤 없음")
+		return
+	end
+	local ok
+	if arg == "skip" then
+		ok = run:DebugSkipDirectionPhase()
+	elseif arg == "auto" then
+		run.DirectorAutoRun = not run.DirectorAutoRun
+		say(player, run.DirectorAutoRun and "자동 연출 켜짐" or "자동 연출 꺼짐(새 조우·단서를 걸지 않음)")
+		return
+	elseif arg == "force" then
+		local target = run.Tension:Head()
+		for _, r in run.Tension:Runs() do
+			if not target and r.State == Vocabulary.EncounterRunState.Waiting then target = r end
+		end
+		arg = target and target.Def.Id or "(대기 중인 조우 없음)"
+		ok = target ~= nil and run:DebugForceEncounter(arg)
+	elseif arg:sub(1, 5) == "fake." then
+		ok = run:DebugForceFake(arg)
+	elseif arg:sub(1, 3) == "110" then
+		ok = run:DebugFireRuleCue(arg)
+	else
+		ok = run:DebugForceEncounter(arg)
+	end
+	say(player, (ok and "조우 명령: " or "조우 명령 실패: ") .. arg)
+	print("[Dev] " .. NightService.Describe(player))
+end
+
 local function onCommand(player, cmd, arg)
 	if type(cmd) ~= "string" then
 		return
@@ -282,6 +315,8 @@ local function onCommand(player, cmd, arg)
 			run:Send(cmd == "cue" and JudgeSignal.Cue(arg, nil) or JudgeSignal.CueEnd(arg))
 			say(player, ("%s %s"):format(cmd == "cue" and "연출 시작" or "연출 끝", arg))
 		end
+	elseif cmd == "enc" and type(arg) == "string" then
+		encounterCommand(player, arg)
 	elseif cmd == "log" then
 		logOn = not logOn
 		SensorService.SetLog(logOn)

@@ -21,7 +21,8 @@ function EventBus.new()
 		DayEnded = Signal.new(),            -- (summary) 04:00 정산을 마친 하루
 		NightRestarted = Signal.new(),      -- (result) 붙잡힌 밤을 다시 시작했다
 		FinalRuleSettled = Signal.new(),    -- (result) 수칙 정산 한 건(위반·위협 성공·밤 종료 준수·기록)
-		EncounterRequested = Signal.new(),  -- (encounterId) 판정이 다음 밤 조우를 요청했다(S3·L3 — 조우 실행은 뒤 단계)
+		EncounterRequested = Signal.new(),  -- (encounterId) 판정이 다음 밤 조우를 요청했다(S3·L3 — 예약은 뒤 단계)
+		DirectionEmitted = Signal.new(),    -- (e {Kind, Phase, SourceId, CueId, Space, Intensity, Point, Duration, Text}) 긴장 디렉터의 연출 알림
 	}, EventBus)
 end
 

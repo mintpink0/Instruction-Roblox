@@ -49,6 +49,11 @@ function NetRandom:Next(maxValue)
 	return math.floor(internalSample(self) * (1.0 / MBIG) * maxValue)
 end
 
+-- Random.NextDouble(): 0 이상 1 미만.
+function NetRandom:NextDouble()
+	return internalSample(self) * (1.0 / MBIG)
+end
+
 -- List<T>.Sort(Comparison<T>)의 작은 배열 경로. list는 1부터, cmp(x, y)는 음수·0·양수.
 local function sortSmall(list, cmp)
 	local n = #list

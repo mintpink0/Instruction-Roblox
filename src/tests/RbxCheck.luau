@@ -473,6 +473,34 @@ return function()
 		end
 	end
 
+	-- P3-3b 조우 시점 로직: 구조 + TensionTests
+	do
+		table.clear(missing)
+		need(coreShared, "Shared.Core", "EncounterScripts")
+		for _, n in { "TensionDirector", "TensionPacer", "SurpriseBudget", "StagePoints", "NightRunDirection" } do need(coreServer, "ServerScriptService.Core", n) end
+		need(devTools, "ServerStorage.DevTools", "TensionTests")
+		if report(missing, "P3-3b 조우 시점 구조 누락", true) then
+			local c = devTools.TensionTests:Clone()
+			c.Parent = devTools
+			local okReq, T = pcall(require, c)
+			local okRun, r = false, nil
+			if okReq then okRun, r = pcall(T.run) end
+			c:Destroy()
+			local okCD, cd = pcall(require, coreShared.CoreData)
+			if (not okReq or not okRun) and okCD and cd.Encounter == nil then
+				warn_("TensionTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.TensionTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
+			elseif not okReq then
+				fail("TensionTests 로드 실패: " .. tostring(T))
+			elseif not okRun then
+				fail("TensionTests 실행 오류: " .. tostring(r))
+			elseif r.fail > 0 then
+				fail("TensionTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
+			else
+				pass("TensionTests " .. r.pass .. "건 통과 (긴장 디렉터 유니티 골든, NightRun 연결)")
+			end
+		end
+	end
+
 	table.insert(out, 1, string.format("rbx_check: 실패 %d / 경고 %d", nFail, nWarn))
 	local text = table.concat(out, "\n")
 	print(text)

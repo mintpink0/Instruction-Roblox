@@ -5,7 +5,8 @@
 	  04:00(ShiftEnd)에 닿으면 RequestEndNight. 재시작이 되면 결과의 StartMinute로 시계를 되돌린다.
 	- 신호: 센서가 낸 모든 판정 신호를 그 플레이어의 NightRun:Send로 넘긴다(공간 진입은 NoteSpace도). 매 프레임 NightRun:Tick(dt)(P3-3a 수칙 판정).
 - 기준점: run.AnchorProvider = 센서의 PointOf(stud) → 유니티 m(UnityFrame). 없는 기준점은 nil.
-	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 실행·붙잡힘 연출·결과창·일시정지 반영.
+	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 연출·붙잡힘 연출·결과창·일시정지 반영.
+	- 조우 시점(P5-2): 씬 고정 연출 자리를 StagePoints(유니티 m)에 적고, 디렉터의 연출 알림은 서버 출력에만 적는다(연출은 아직 없다).
 	- 점검 순차 지시: 여기서 켠다(InspectionDripEnabled). 시작 붙듦 동안(NightRun:ClockHeld)은 밤 시계를 누산하지 않는다.
 	  지시 문장 목록은 Remotes.InspectionOrders로 보낸다(임시 HUD — 태블릿 P4에서 교체).
 	- 근무 지시: 여기서 켠다(DutiesEnabled). 지시 문자·수칙 목록·하루 요약은 Remotes.NightHud("log"·"rules"·"summary")로 보낸다.
@@ -26,6 +27,8 @@ local InspectionCatalog = require(Core.InspectionCatalog)
 local DutyCatalog = require(Core.DutyCatalog)
 local DaySummary = require(Core.DaySummary)
 local NightRun = require(ServerScriptService.Core.NightRun)
+local TensionDirector = require(ServerScriptService.Core.TensionDirector)
+local StagePoints = require(ServerScriptService.Core.StagePoints)
 local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local SensorService = require(script.Parent.SensorService)
@@ -127,6 +130,9 @@ function NightService.Begin(player, day, seed)
 			pushRules(player, run)
 		end)
 		run.Bus.DayEnded:Connect(function(summary) pushSummary(player, summary) end)
+		run.Bus.DirectionEmitted:Connect(function(ev)
+			print(("[연출] %s %s %s"):format(player.Name, NightClock.Clock(math.max(0, run:NightMinute())), TensionDirector.DescribeEvent(ev)))
+		end)
 		runs[player] = e
 	end
 	e.day = math.max(1, math.floor(day))
@@ -223,11 +229,25 @@ function NightService.Describe(player)
 		end
 		table.insert(rows, ("  수칙 판정 발동[%s] 위반[%s] 기록 %d"):format(table.concat(trig, " "), table.concat(viol, " "), #run.Final:Results()))
 	end
+	local t = run.Tension
+	if t then
+		local encounters = {}
+		for _, r in t:Runs() do
+			table.insert(encounters, ("%s %s%s"):format(r.Def.Id, Vocabulary.EncounterRunStateName[r.State], r.State == Vocabulary.EncounterRunState.Waiting and r.Waiting ~= "" and "(" .. r.Waiting .. ")" or ""))
+		end
+		local head = t:Head()
+		table.insert(rows, ("  디렉터 %.0f초 차례=%s%s · %s · 가짜 %d · 자동=%s"):format(t.Now, head and head.Def.Id or "-", t:Busy() and " 진행 중" or "", t.Pacer:Describe(), t:FakesUsed(), tostring(run.DirectorAutoRun)))
+		table.insert(rows, "  조우: " .. table.concat(encounters, " / "))
+	end
 	table.insert(rows, ("  축 청각=%d 조도=%d 배치=%d 신뢰=%d · 경고 %d"):format(run.Axes:GetValue(0), run.Axes:GetValue(1), run.Axes:GetValue(2), run.Axes:GetValue(3), run.Ledger.Count))
 	return table.concat(rows, "\n")
 end
 
 function NightService.Start()
+	for _, a in MapData.StageAnchors do
+		StagePoints.Set(a.Id, UnityFrame.PointToUnity(a.Position))
+	end
+
 	Players.PlayerRemoving:Connect(function(p)
 		runs[p] = nil
 	end)

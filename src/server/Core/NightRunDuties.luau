@@ -1,7 +1,7 @@
 -- NightRun에 붙이는 부분(유니티 NightRun.Duties.cs · NightRun.Orders.cs의 번갈아 내기 · NightRun.Final.cs의 표시 덱).
 -- 근무 지시(문자·완료 보상·점검 지시와 번갈아) · 조기 퇴근 조건 · 태블릿 수칙 목록(가짜 줄 포함).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 지시 문자는 Bus.DutySent({Id, DutyId, Space, Text, Minute})로 나간다.
--- 아직 없음(그 시스템이 생기는 단계에서): 조우 앞 지시(W15·W2 예약) · 긴장 조절기 자극 · 경비실 버티기 · 역설 문자 뒤 쉼.
+-- 아직 없음(그 시스템이 생기는 단계에서): 조우 앞 지시(W15·W2 예약) · 경비실 버티기 · 역설 문자 뒤 쉼.
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local DutyCatalog = require(Shared.DutyCatalog)
@@ -167,6 +167,7 @@ return function(NightRun)
 		if ev.Outcome == Outcome.Issued then
 			text = DutyCatalog.MessageText(def, self.Day, minute)
 			if def.Kind ~= "LogSign" then self:_noteInstruction(true) end
+			self:_pacerImpulse(Vocabulary.PacerImpulse.Order)
 		elseif ev.Outcome == Outcome.Done then
 			if not ev.Tainted then self:_lowerByDuty(def) end
 			text = DutyCatalog.DoneText(def, minute)
@@ -190,11 +191,12 @@ return function(NightRun)
 			self._sinceStallNag = 0
 			self._stallNagSerial += 1
 			self:_sendDutyMessage("inspection.nag." .. self._stallNagSerial, nil, Space.None, (string.gsub(D.StallNagText, "{0}", tostring(backlog))))
+			self:_pacerImpulse(Vocabulary.PacerImpulse.Order)
 		end
 		self:_announceDuty(self.Duties:Tick({
 			Minute = self:NightMinute(),
 			Dt = realSeconds,
-			DirectorBusy = false,
+			DirectorBusy = self:DirectorBusy(),
 			InspectionBacklog = if stalled then 0 else backlog,
 			SinceInspection = if stalled or self.Orders == nil then math.huge else self.Orders:SinceActivity(),
 			Finale = false,
@@ -225,10 +227,10 @@ return function(NightRun)
 		return self.Duties ~= nil and self.Duties:Pending(self:NightMinute())
 	end
 
-	-- 전화로 일찍 끝낼 수 있는지: 점검표를 전부 보고했고 남은 근무 지시가 없다.
+	-- 전화로 일찍 끝낼 수 있는지: 점검표를 전부 보고했고 남은 근무 지시·조우가 없다.
 	function NightRun:CanEndShiftEarly()
 		return self._nightOpen and not self:IsCaptured() and self.Board:Total() > 0
-			and self.Board:RemainingCountExcept(self.BannedSpace) == 0 and not self:DutiesPending()
+			and self.Board:RemainingCountExcept(self.BannedSpace) == 0 and not self:DutiesPending() and not self:EncountersPending()
 	end
 
 	function NightRun:InstructionsPending()
@@ -257,7 +259,9 @@ return function(NightRun)
 
 	function NightRun:PickUpDutyItem(target)
 		local d = open(self)
-		return d ~= nil and self:_announceDuty(d:NotePicked(target))
+		if d == nil or not self:_announceDuty(d:NotePicked(target)) then return false end
+		if self.Tension then self.Tension:NoteReported(target) end
+		return true
 	end
 
 	function NightRun:TakeDutyCard(card)
