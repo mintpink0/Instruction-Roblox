@@ -1,277 +1,45 @@
-# CLAUDE.md — 야간근무 Roblox 포팅
-
-이 파일은 이 프로젝트(「INSTRUCTION 로블록스 맵 포팅」)에서 Roblox 포팅 작업을 하는 Claude 세션을 위한 안내서입니다.
-**유니티 프로젝트의 `horror house/CLAUDE.md`와 같은 규약을 따릅니다.** 유니티 쪽 항목 중 C#·asmdef·Unity 에디터에만 해당하는 것은 Roblox(Luau·Studio)의 같은 자리로 옮겼고, 달라진 곳은 §10에 적었습니다.
-**답변·문서·코드 주석은 모두 한국어로 작성합니다.**
-
-> **문서의 정본 위치는 Roblox 프로젝트의 `docs\` 폴더입니다**(`G:\Instruction-Roblox\Instruction-Roblox\docs\`, 2026-12-03 이전). claude.ai 프로젝트에 있던 사본은 지웠습니다. 이 문서 안의 `docs\…` 경로는 모두 그 폴더 기준입니다.
-> **이 파일에는 현행 규약만 둡니다. 변경 경위·실측 결과·QA 내역은 이번 달 변경 기록 로그에 적습니다(§9.2).**
-> 이 파일과 `docs\토큰_절약_작업규칙.md`는 루트 `CLAUDE.md`가 자동으로 불러옵니다. 새 세션은 시작할 때 `docs\로블록스_맵포팅_변경기록.md`(핵심)를 읽습니다.
-
----
-
-## 1. 프로젝트
-
-**야간근무 (Night Duty).** 폐교를 배경으로 한 1인칭 **규칙 준수 공포게임**입니다. 이 프로젝트는 유니티로 만든 이 게임의 맵과 시스템을 Roblox 플레이스 「야간 근무」로 **옮깁니다.**
-플레이어는 야간 경비로서 태블릿에 실리는 근무수칙과 점검·근무 지시를 따르며 학교를 순찰합니다. 수칙을 어기면 감각축이 오르고 하나라도 100이 되면 붙잡힙니다. 수칙을 지키면 신뢰가 오르고, 신뢰는 게임오버를 일으키지 않습니다.
-
-- **게임 규칙·문구·수치의 정본은 유니티 쪽입니다**(다인 서버에만 해당하는 규칙은 기획자 문서가 정본). Roblox 쪽에서 새로 정하지 않습니다.
-- 작업 도구: Roblox Studio(MCP, `Roblox_Studio`), Unity 에디터(내보내기·덤프용, MCP `unity`), 파일은 Claude Code로 직접 읽고 고칩니다.
-- **Roblox 프로젝트 루트는 `G:\Instruction-Roblox\Instruction-Roblox`**(Rojo, 스크립트는 `src\`, 문서는 `docs\`). Unity 프로젝트 루트는 `G:\NCAI_BrokenCompass\horror house`, 내보내기 도구·출력은 그 아래 `Builds/RobloxTest/{tools,export}`입니다. 경로는 PC·세션마다 다를 수 있으니 하드코딩하지 않습니다.
-- 플레이스 ID·Studio ID·에셋 ID·좌표 오프셋·저장 상태는 **`docs\로블록스_맵포팅_변경기록.md`(핵심)에만** 있습니다. 이 파일에 옮겨 적지 않습니다.
-- 현재 Roblox에 있는 것과 앞으로 옮길 단계는 `docs\유니티_시스템_포팅_계획.md`입니다.
-
-### 1.1 문서 우선순위 — 충돌하면 위가 이깁니다
-
-| 순위 | 문서 | 위치 | 역할 |
-|---|---|---|---|
-| **0** | **야간근무 최종 기획서 (2026-09-30 확정본)** | Claude Docs `ebc9e369-d2e8-491c-ba8a-7b071e56a19e` | **게임 규칙·문구의 최상위 정본.** 이후 사용자 결정은 유니티 CHANGELOG에 있고 기획서보다 나중 것이 이깁니다 |
-| 0 | **다인 서버 기획** (기획자 작성 중) | 위치 미정 — 문서가 생기면 여기에 적음 | 다인에만 해당하는 규칙의 정본. 아직 없으므로 다인 규칙을 추정해 구현하지 않음 |
-| 1 | 유니티 `HANDOFF_야간근무_인수인계.md` · `CHANGELOG_야간근무.md` · `horror house/CLAUDE.md`(영역별 함정은 `horror house/.claude/rules/`, 2026-12-07 분리) | 유니티 저장소 `Docs/Claude outputs/` 등 | 게임 규칙·결정·함정의 현행본 |
-| 2 | **이 파일** | `docs\CLAUDE.md` | Roblox 작업 규약 |
-| 3 | `로블록스_맵포팅_변경기록.md` (핵심) | `docs\` | Roblox 현황: 환경·에셋 ID·좌표·구조·저장 상태 |
-| 4 | `유니티_시스템_포팅_계획.md` | `docs\` | 시스템 포팅 단계·위험·결정 대기 |
-| 5 | `토큰_절약_작업규칙.md` | `docs\` | Claude 작업 방식 20개(이 파일과 충돌하면 이 파일). 사람이 지킬 습관은 `토큰절약_사용자_습관.md` |
-| 6 | `불변조건_검사_rbx_check.md` | `docs\` | 검사 스크립트 사용법·항목 |
-| — | `변경기록_로그_YYYY-MM.md` (12월은 `_P3` 분리본 포함) | `docs\` | 이력(왜 그렇게 됐나). 필요할 때만 읽음 |
-| — | `로블록스_맵포팅_진행과정_정리.md` | `docs\` | 전체 흐름 요약. **낡을 수 있음** — 값은 핵심 문서를 믿을 것 |
-
-- **수칙 전문·델타·판정 상세·경계 숫자를 이 파일에도, Roblox 문서에도 옮겨 적지 마십시오.** 사본이 어긋나면 어느 쪽이 맞는지 알 수 없습니다. 「정본은 ○○」(기획서 절 또는 유니티 코드 위치)만 적고, Roblox에는 **생성기로 덤프한 데이터**만 둡니다.
-- 이미 내려진 결정은 다시 논의하지 않습니다. 바꿔야 한다면 **사용자에게 먼저 확인**받으십시오.
-
----
-
-## 2. 포팅 원칙 (게임 규칙은 유니티가 정본)
-
-### 2.1 이식 방식
-
-- **1:1 이식, 재설계 금지.** 새 범용 규칙 엔진이나 대규모 구조 개편을 하지 않습니다. 유니티의 구조(고르는 것 / 판단하는 것 / 숫자를 올리는 것 / 그리는 것)를 그대로 따릅니다.
-- **데이터는 손으로 옮기지 않습니다.** 카탈로그·DT 값은 유니티 에디터 스크립트로 JSON 덤프 → 생성기 → Luau 데이터 모듈입니다. 숫자를 Luau 코드에 다시 적지 않습니다. 생성된 모듈은 손으로 고치지 않습니다(다음 생성이 덮어씀).
-- **검증은 차분 테스트(골든 트레이스)로.** 같은 신호 시퀀스를 유니티 Core와 Luau Core에 넣어 결과가 같은지 봅니다.
-- 이식 기준 커밋은 사용자가 정합니다. 그 뒤 유니티 변경은 CHANGELOG 맨 위 항목을 따라 diff 단위로 따라갑니다.
-- **폐기된 것은 이식하지 않습니다.** 옛 24장 카드·카드 빌더·`DayDirector`·`RuleBook`/`RuleWatcher`/`JudgeWorld`·옛 `EncounterDirector`·옛 `ParadoxDirector`·`AnomalyCueDirector`·`ProximityProbe`·`BandTableSO`·`DayBriefText`·런타임 하네스·F3 콘솔. 유니티 CLAUDE.md §4.6 표의 호환 흔적도 새 코드에서 쓰지 않습니다.
-
-### 2.2 판정 입력의 공통 원칙
-
-- **응시**: 카메라 중앙의 **첫 가시 충돌체**. 벽·닫힌 문을 관통해 세지 않습니다. 대상이 바뀌거나 가려지면 연속 시간은 0. 프레임레이트와 무관한 고정 간격 누적(§5).
-- **근접**: 발밑 기준점과 바닥 기준점의 **수평 거리**.
-- **공간 경계**: 문 상태가 아니라 발밑 기준점의 진입·이탈. 경계 위에서는 직전 공간 유지.
-- **문**: 명령 수락과 닫힘 완료를 별도 신호로, 조작 출처(`Player`/`Direction`)를 구분합니다.
-- 수치(시간·거리)는 코드에 박지 말고 `SensingRules`·데이터에 둡니다. **미터는 한 곳(`Config`의 환산 상수)에서만 stud로 바꿉니다.** 1 stud = 0.28 m. 플레이어는 이미 0.65배이니 이중 보정하지 않습니다.
-- **새 조작을 요구하는 콘텐츠는 구현하지 말고 기획에 되돌리십시오.** 정본 조작은 마우스 룩 + WASD, E 상호작용, 좌클릭 손전등, 우클릭 태블릿, Tab 메시지/수칙 전환, R 배터리, Esc 일시정지입니다. (현재 Roblox의 F 손전등은 이와 다름 — §10.)
-
-### 2.3 설계 금기 — 선의로 어기기 쉽습니다
-
-- **플레이 중 축·델타·위반 팝업이나 게이지를 표시하지 마십시오.** 플레이어는 자기가 어겼다는 사실을 모른 채 환경이 변하는 것만 봐야 합니다. 결과창에도 수치는 없고 「어김 / 지시를 따름」 같은 **말**만 드러납니다. (개발자 모드 패널은 제작자용이라 예외이며 출시 빌드에서 끕니다.)
-- **태블릿에는 수칙 본문만 노출합니다.** 판정 상세는 제작자용입니다.
-- **수칙 본문이 요구한 행동만 채점합니다.** 괴담의 이유나 설명은 판정 조건이 아닙니다.
-- 보지 않으려는 플레이에 **강제 시선이나 체류 즉사를 추가하지 마십시오.** (기존 `FaceLook` 시선 강제는 시스템 연출용으로만 쓰고 수칙 판정과 엮지 않습니다.)
-- **화장실에 거울·플레이어 반사를 쓰지 마십시오.**
-- **수칙을 성립시키려고 연출을 강제하지 마십시오.** 단서가 실제로 제시되지 않았으면 판정을 시작하지 않습니다(미판정, 델타 0).
-- 수칙·지시·문자의 문구·목적지를 Claude가 지어내거나 바꾸지 마십시오. 문구는 사용자가 정합니다.
-- 태블릿 폰트·디자인을 신뢰에 따라 왜곡하지 마십시오(폐기된 안).
-- **연출 구간은 내려가지 않습니다**(래칫, 히스테리시스 없음). 연출은 원시 구간이 아니라 `BandResolver`가 내는 연출 구간을 봅니다.
-
----
-
-## 3. Studio·Unity 에디터와 작업하기
-
-### 3.1 연결
-
-- **Studio:** `list_roblox_studios`로 `studio_id`를 얻고, 여러 인스턴스면 사용자에게 어느 것인지 확인한 뒤 수정합니다. `get_studio_state`로 Edit/Play 모드를 확인합니다.
-- **Unity:** 작업 전에 `editor_status`가 `ready`인지 확인합니다. 닫혀 있으면 사용자에게 Unity Hub로 열어 달라고 요청합니다. 모달 대화상자가 뜨면 명령이 멈추므로 확인창을 띄우는 메뉴를 실행하지 않습니다. 연결이 안 되는데 에디터가 켜져 있으면 컴파일 에러(Safe Mode)를 먼저 의심합니다.
-- `Library/Pipeline/.unity-pipeline-port`에는 인증 토큰이 있습니다. **내용을 출력하거나 공유하지 마십시오.**
-- Unity `eval`·`run_script`는 임의 코드 실행입니다. **읽기·내보내기·덤프(사용자가 요청한 작업의 일부)** 외에는 사용자 확인 후 씁니다.
-- Studio `execute_luau`는 메인 스레드에서 돕니다. 무거운 작업은 약 1,000개 단위로 나눠 `task.wait()`를 넣습니다. **한글 문자열을 `:sub()`로 자르지 않습니다**(응답이 멈춘 것처럼 보임). `screen_capture`가 한 번 빈 화면이면 더 찍지 않습니다.
-
-### 3.2 수정 규칙
-
-- **유니티 씬은 읽기 전용으로 씁니다**(내보내기·조회). `.unity`/`.prefab`/`.asset` YAML을 직접 편집하지 않고, 씬·프리팹 수정이 필요하면 **LFS 잠금 확인을 사용자에게 먼저 요청**합니다.
-- 되돌리기 어려운 명령은 **사용자 확인 후** 실행합니다: `save_place`, 대량 삭제, 서비스 구조 교체, `open_cloud_invoke`로 하는 업로드·게시, Unity의 `switch_build_target`·`clear_baked_lighting`·`delete_asset`·`package_add/remove`·`set_*_settings`.
-- Studio 안에서 새 구조·스크립트를 만들거나 고치는 것은 맡긴 작업의 범위 안에서 합니다. 범위를 넘는 변경은 먼저 묻습니다.
-- 에셋 업로드는 **하나씩**, 20~30초 뒤 상태를 한두 번만 확인합니다. 같은 방식의 실패를 반복하지 않습니다.
-
-### 3.3 검증
-
-1. Unity 스크립트를 고쳤으면 `recompile` → `recompile_status` → `console_status`로 **컴파일 에러 0**을 확인합니다.
-2. 유니티 로직을 다룬 뒤에는 EditMode 테스트를 **직전 결과와 비교**합니다(전체 실행은 `async_tests: true`). **테스트 전에 씬을 저장**합니다(저장 안 된 씬은 모달로 에디터를 멈춥니다). 실패가 이번 변경과 무관하면 그렇다고 보고합니다.
-3. Roblox 쪽은 `rbx_check`(맵·구조 불변조건)와 Core 골든 테스트를 돌립니다. **단계 끝 순서: 작업 → rbx_check → 저장 → 기록.** 새 버그를 고치면 그 원인을 검사 항목으로 하나 추가합니다.
-4. 동작 확인은 Play 모드 + 개발자 모드 패널로 합니다. 점검용 DevLight를 켰다면 저장 전에 반드시 `Off()`입니다.
-
----
-
-## 4. 코드 구조
-
-### 4.1 층 — 의존은 단방향
-
-```
-ReplicatedStorage.Shared          Config · Remotes · ClientState · (Core 데이터 모듈, 생성기 산출)
-ServerScriptService
-├── Core        판정 · 수치 · 편성 (축·구간·델타, 수칙, 점검·근무 지시, 편성, 역설, NightRun)  ← 계획 P1~P3에서 만듦
-├── Main        구동기(NightRunDriver 역할), 자동 설치
-└── Services    Character · Interaction · Door · Flashlight · Battery · (센서 수신, 연출 실행)
-StarterPlayerScripts
-├── ClientMain
-└── Controllers Camera · Movement · Interaction · Flashlight · Battery · (센서 측정, 태블릿)
-StarterGui.HUD
-```
-
-- **`Core`는 연출·UI·Roblox 서비스를 참조하지 않습니다.** 축이 바뀌면 Core는 이벤트만 올리고, 무엇을 그릴지는 Services·클라이언트가 정합니다. 모듈 `require`에 참조를 추가해 우회하지 마십시오.
-- 새 파일의 자리는 「고르는 것(편성·조우 시점) / 판단하는 것(수칙·점검 판정) / 숫자를 올리는 것(Stats) / 그리는 것(연출·UI)」으로 정합니다.
-- 현재 구조의 실제 이름은 변경기록(핵심)과 `rbx_check`가 기준입니다. `Core`는 아직 없으면 만들기 전까지 목표 구조입니다.
-
-### 4.2 판정 흐름 (유니티와 같음)
-
-```
-센서·문·연출 ──신호──▶ NightRun.Send / Tick
-                          ├▶ 수칙 판정 ── 위반/위협/준수 ─▶ 축 적용
-                          ├▶ 조우 시점(TensionDirector) ─▶ 이벤트 ─▶ 연출 실행
-                          └▶ 점검 보드(보고·정산)
-축 ─▶ 구간 계산(래칫 · 일차 하한) ─▶ BandChanged / BandProgress
-종료 요청 ─▶ 정산 ─▶ 하루 요약 ─▶ DayEnded ─▶ 결과창
-포획 ─▶ Captured(축) 1회 ─▶ 붙잡힘 연출 ─▶ 재시작 (결근이면 DayEnded)
-```
-
-- 역설 문자는 `NightRun`의 역설 모듈이 보내고 태블릿 UI가 받습니다.
-- **종료 요청 수락 조건은 만들지 않습니다.** 04:00 무조건 종료(조기 퇴근은 전화).
-- 판정 시간은 `Tick(dt)`의 실제 초이며 배속을 곱하지 않습니다. 실시간↔게임 분 환산은 **그날 배속**으로 합니다.
-- 재시작으로 되돌릴 상태는 스냅샷에 넣습니다(밤 시작 / 체크포인트).
-- `NightRun`은 **플레이어당 인스턴스**입니다. **다인(멀티플레이) 서버를 염두에 두고 개발합니다**(2026-12-01 결정). 다인용 규칙은 기획자가 기획 중이므로, 확정 전에는 공유 월드 규칙을 추정해서 구현하지 않고 1:1 이식 + 플레이어별 인스턴스로 둡니다. 센서 신호·연출 이벤트·문 신호에는 대상 플레이어를 싣습니다.
-
-### 4.3 신호 규칙
-
-- 응시·근접 샘플은 **0.1초 고정 간격 누산기**입니다. 응시는 대상이 없어도 빈 ID로 보냅니다. 판정 시간은 `Tick`으로만. `NightBegan`·`NightEndAccepted`는 NightRun이 만들므로 보내지 않습니다.
-- **같은 순간 순서:** `Tick` → `PassageCompleted` → `ZoneExited` → `InspectionCompleted` → `SpaceExited`.
-- **대상 ID**는 소문자·숫자·점이며 데이터와 글자까지 같아야 합니다(예: `toilet.stall.inner`, `inspect.K-3`).
-
-### 4.4 문 상호작용
-
-- 열리는 문은 `Openables` 모델의 `Kind`(Storage / Openable / Sealed)가 정합니다. **잠긴 문은 움직이지 않으므로 판정 신호도 나가지 않습니다.**
-- **판정 출처가 핵심입니다.** 플레이어가 연 문과 연출이 연 문을 구분해서 `DoorService`가 신호에 출처를 싣습니다. 한 번의 조작이 두 번 처리되거나 출처를 잃지 않게 합니다.
-- `DoorService`는 모델 안에서 `ClosedCFrame` 속성이 있는 BasePart만 움직입니다. 고정 파트(문틀)에는 그 속성을 주지 않습니다.
-
-### 4.5 데이터
-
-- 정본은 유니티입니다(DT xlsx 또는 아직 옮기지 않은 값은 코드). **Roblox 쪽 사본을 고쳐서 맞추지 않습니다.** 어긋나면 사용자에게 확인합니다.
-- DT 값과 최종 기획서가 다르면 사용자에게 확인합니다.
-
----
-
-## 5. 구현 규칙과 함정
-
-1. **이벤트 구독은 반드시 해제합니다.** 밤 종료·재시작·캐릭터 리스폰 때 `Connection:Disconnect()`. 서버 모듈 상태는 재시작 때 초기화합니다(유니티 `EventBus.ClearAll()`에 해당).
-2. **`from == to`인 `BandChanged`가 올 수 있습니다**(전체 재방송). **연출은 멱등해야 합니다.**
-3. 조명 intensity에 배수를 곱할 때는 **원본 값을 따로 보관**합니다(속성 `Orig*`). 현재 값에 곱하면 지수적으로 어두워집니다.
-4. **시야 밖 판정에 단순 가시성 이벤트를 쓰지 마십시오.** 시야각(`WorldToViewportPoint`) + 가림 레이캐스트 + N프레임 연속 비가시를 조합합니다.
-5. 식별 타이머와 금지 응시 타이머는 분리합니다.
-6. **0.1초 고정 간격은 반드시 누산기로 구현합니다**(`acc += dt; while acc >= 0.1 do acc -= 0.1 … end`). `os.clock()`/`tick()` 게이트는 드리프트합니다.
-7. **판정 대상은 레이가 맞히는 파트**여야 합니다. 작은 투명 Part(`CanQuery` 켬, `CanCollide` 끔)에 ID 속성과 태그를 붙입니다. 파트가 없는 빈 모델은 레이가 못 맞힙니다.
-8. 손전등 상태는 바뀔 때마다 **그리고 밤 시작 직후 현재 상태 1회** 보냅니다. 유예 타이머는 코어가 셉니다.
-9. **런타임에 만든 오브젝트는 한 컨테이너에 모아 두고** 밤 종료·재시작 때 비웁니다. 잔재는 Edit 모드 `rbx_check`가 잡도록 검사 항목을 둡니다.
-10. 재시작 뒤 같은 공간에서 다시 시작하면 공간 신호가 「바뀔 때만」 가므로 `NightRestarted`에서 기억을 비웁니다. 공간 신호를 새로 만들 때도 같은 함정을 확인하십시오.
-11. **오디오:** 횟수 단서는 단발 클립으로 발주합니다(루프는 횟수를 셀 수 없음). 분위기 효과음은 수칙 단서 신호를 보내지 않습니다. **소리는 키로 찾습니다**(키→에셋 ID 표 한 곳, 코드에 ID를 직접 쓰지 않음). 외부에서 나는 소리(문·단서)는 실제 위치의 3D로, 2D는 태블릿·몸·스팅어·앰비언스 바닥만.
-12. 맵 고유 함정(`reduce` 감량, 좌표 오프셋, Doorway 충돌, 문 로컬 차이, 알파 규칙 등)은 변경기록(핵심)과 진행과정 정리 §6을 따릅니다. 되풀이하지 않습니다.
-
----
-
-## 6. 폴더와 도구
-
-- `Builds/RobloxTest/tools/` — 내보내기·생성 스크립트(목차 `README_tools.md`), `Builds/RobloxTest/export/` — 출력(Unity 프로젝트 쪽). 새 변형은 복사본을 만들지 말고 기존 스크립트에 모드 키워드를 더합니다(토큰 규칙 4).
-- Roblox 프로젝트(`G:\Instruction-Roblox\Instruction-Roblox`)는 `src\`(Luau, Rojo)와 `docs\`(이 문서들)로 나뉩니다. **스크립트는 로컬 `src\`에서만 고치고**, Studio MCP는 Play·테스트·인스턴스·`save_place`에 씁니다.
-- 개인 실험은 일회성입니다. 반복해 쓰는 도구는 처음부터 `tools/`에 둡니다.
-- Studio의 `ServerStorage` 구조와 템플릿 폴더 이름은 변경기록(핵심)이 기준입니다. 백업·템플릿을 임의로 지우지 않습니다.
-
----
-
-## 7. 저장 / Git
-
-- **git은 사용자가 직접 합니다. Claude는 git 명령(status·log·커밋·병합·stash·lfs lock 등)을 실행하지 않습니다.** git 상태가 필요하면 사용자에게 묻습니다. 커밋 메시지는 사용자가 「내가 커밋할게」라고 할 때만, 지난 커밋 메시지 이후의 변경 전체를 하나로 묶어 제공합니다. 유니티 쪽 파일(내보내기 스크립트 등)을 바꿨다면 보고에 적습니다. `docs\`도 같은 저장소이므로 문서 변경도 같은 커밋에 묶입니다.
-- **Roblox 저장:** 단계가 끝날 때마다 저장 여부를 묻고, 사용자 확인 후 `save_place`를 부릅니다. 마지막 저장 버전과 저장 안 된 변경은 변경기록(핵심)의 「저장 상태」에 항상 적어 둡니다. 저장 전 DevLight `Off()`.
-
----
-
-## 8. 사람
-
-> **이 세션에서 말을 거는 사람은 「이성현(Lee)」이고, 「민」은 같은 사람의 호칭입니다.**
-> 문서·보고에서 **「민이 ○○한다」처럼 3인칭으로 쓰지 마십시오.**
-> 김진선님 요청으로 작업하는 경우도 있습니다 — 요청자를 로그에 적습니다.
-
-- 이성현(Lee): 시스템 — 판정·수치·편성·시스템 통합·플레이어 센서. 김진선(Kim): 클라이언트 — 태블릿 UI·HUD·결과창·공간 연출·오디오. Roblox에서는 이 역할의 기능을 새로 만들지만 **유니티 쪽 진선님 파일은 건드리지 않습니다**(읽기만).
-- 공간 레이아웃이나 대상 서수(「세 번째 칸」 등)를 바꾸면 수칙의 의미가 바뀝니다. 시스템 담당에게 알리십시오.
-
----
-
-## 9. 작업 방식
-
-### 9.1 세션 시작 절차
-
-1. 변경기록(핵심)을 읽습니다(이 파일과 토큰 규칙은 자동으로 불러옴). 필요하면 포팅 계획·이번 달 로그·유니티 인수인계서 해당 절.
-2. 연결 확인: `list_roblox_studios`(+ `get_studio_state`), 유니티 작업이 있으면 `editor_status`(ready) → `console_status`(에러 0).
-3. `rbx_check` 현재 결과를 읽고 직전 결과(변경기록의 마지막 실행)와 비교합니다.
-4. git 상태는 **사용자에게 묻습니다.**
-5. 다음 작업은 사용자 확인 후 착수합니다.
-
-### 9.2 원칙
-
-- 작업을 맡기면 **끝까지 해 주기를 기대**합니다. 단, 파괴적이거나 되돌릴 수 없는 작업은 먼저 확인합니다.
-- **재지 않은 것을 적지 마십시오.** 수치·상태·개수를 적기 전에 Studio·Unity에서 읽어 확인합니다. 「있다/없다/끝났다」는 특히 위험하니 실측 날짜를 함께 적습니다.
-- **문서 갱신 규칙:**
-  1. **변경 경위·실측 결과·QA 내역·사용자 요청 원문은 이번 달 로그(`docs\변경기록_로그_YYYY-MM.md`)에 추가합니다**(Roblox 로그는 맨 아래에 추가 — §10). 항목은 원인 한 줄 / 조치 한 줄 / 에셋 ID·저장 버전.
-  2. **이 파일은 규약·함정·정본 위치가 바뀔 때만 해당 절을 고칩니다.** 지금도 유효한 값은 변경기록(핵심)의 해당 줄만 고칩니다.
-  3. 코드 상수(경계·델타·시간)는 옮겨 적지 말고 정본 위치만 적습니다.
-  4. **문서는 `docs\`의 파일을 직접, 바뀐 줄만 고칩니다.** claude.ai 프로젝트에는 올리지 않습니다.
-- 작업이 끝나면 변경기록(핵심)의 저장 상태·남은 일을 갱신합니다.
-- 서브 에이전트는 사용자가 원할 때만 씁니다(토큰 규칙 11). 병렬로 쓸 때는 **공유 타입 시그니처를 모든 프롬프트에 똑같이 넣고** 「자기 것만 정의하라」고 지시하며, Studio·기기 반영은 **메인 세션 한 곳에서만** 합니다.
-- **기기 파일 전송(Claude 데스크탑 앱 원격 세션에서만 — Claude Code는 파일을 직접 고칩니다):** 기기 셸이 없으면 스테이징/커밋으로 옮깁니다. 기기로 올릴 때는 매번 새 폴더에 준비하고, `expectedMtimeMs`를 쓰고, 올린 뒤 크기를 확인합니다. 방금 쓴 파일을 바로 커밋하면 옛 스냅샷이 올라갈 수 있으니 몇 초 기다렸다가 올리고, 다시 스테이징해 `cmp`로 확인합니다.
-- 질문은 착수 **전에** 한 번에 모아 묻습니다(최대 4개). 착수한 뒤에는 끝까지 가고, 작업 중 새로 모호한 점이 생기면 멈추고 짚어 묻습니다.
-
-### 9.3 코드 변경 원칙 (카파시 가이드라인 기반)
-
-유니티 CLAUDE.md §11.3과 같은 원칙입니다(유니티 쪽은 요약본). 빠른 것보다 신중한 쪽을 택하되, **사소한 작업은 상식으로 판단합니다.**
-
-**① 코딩 전에 생각하기 — 가정하지 말고, 헷갈림을 숨기지 말고, 트레이드오프를 드러냅니다.**
-- 착수 전에 가정을 적어 보이고, 확실하지 않으면 묻습니다.
-- 해석이 여러 가지면 하나를 몰래 고르지 말고 선택지를 보입니다. 기획·문구·확정 결정은 §1.1·§2.3을 따릅니다.
-- 더 단순한 방법이 있으면 말하고, 필요하면 반대 의견을 냅니다.
-
-**② 단순하게 — 문제를 푸는 최소한의 코드만. 추측으로 미리 만들지 않습니다.**
-- 요청 밖의 기능, 요청하지 않은 설정값·확장점을 넣지 않습니다.
-- 한 곳에서만 쓰는 코드에 추상화를 만들지 않습니다.
-- 일어날 수 없는 상황의 예외 처리는 넣지 않습니다. 단, 데이터의 없는 ID 예외처럼 의도된 검사는 그대로 둡니다.
-- 훨씬 짧게 쓸 수 있으면 다시 씁니다.
-
-**③ 필요한 곳만 고치기 — 꼭 필요한 것만 건드리고, 내가 만든 흔적만 치웁니다.**
-- 주변 코드·주석·포맷을 「개선」하지 않습니다. 깨지지 않은 코드는 리팩터링하지 않습니다. 기존 스타일을 따릅니다.
-- 관련 없는 죽은 코드는 보고에서 언급만 하고 지우지 않습니다.
-- 내 변경 때문에 안 쓰이게 된 require·변수·함수는 지웁니다.
-- 검사: **바뀐 모든 줄이 요청에 직접 이어져야 합니다.**
-
-**④ 검증 가능한 목표로 진행 — 성공 기준을 정하고, 확인될 때까지 반복합니다.**
-- 판정·수치 버그: 재현하는 테스트(골든 트레이스·`CoreTests`)를 먼저 쓰고, 그 테스트를 통과시킵니다.
-- 새 판정·검증 로직: 잘못된 입력에 대한 테스트를 먼저 쓰고 통과시킵니다.
-- 리팩터링: 작업 전후 `rbx_check`·테스트 결과가 같은지 확인합니다.
-- 여러 단계 작업은 단계마다 확인 방법(rbx_check, 골든 테스트, 개발자 모드 확인 등)을 붙인 짧은 계획을 먼저 보입니다.
-- 완료 보고에는 무엇으로 확인했는지 적습니다.
-
-잘 지켜지고 있다는 신호: 변경이 요청에 직접 이어지고, 과설계 때문에 다시 쓰는 일이 줄고, 확인 질문이 실수 뒤가 아니라 구현 전에 나옵니다.
-
----
-
-## 10. 유니티 규약과 다르게 적용하는 곳
-
-| 항목 | 유니티 | Roblox | 이유 |
-|---|---|---|---|
-| 로그 추가 위치 | CHANGELOG 맨 위(최신이 위) | 이번 달 로그 **맨 아래** | 토큰 규칙 17이 이 방식으로 정해져 있음. 바꾸려면 사용자 결정 |
-| `eval`/Studio 수정 | `eval`은 읽기 외 확인 | Studio는 맡긴 범위 안에서 수정, 되돌리기 어려운 것만 확인 | Roblox 작업의 대부분이 Studio 수정이라 |
-| C# 9·asmdef·Resources | 해당 | Luau 모듈 층(§4.1)·단발 클립·키 표로 대체 | 엔진이 다름 |
-| LFS 잠금 | 씬·프리팹 수정 전 | 유니티 씬을 수정할 때만(기본은 읽기 전용) | Roblox는 LFS 없음 |
-| 손전등 조작 | 좌클릭 | 현재 Roblox는 F | **Unity 조작으로 확정(2026-12-01, 포팅 계획 §4-2).** F → 좌클릭 교체는 P2 센서 때. 그 전까지 새 조작을 더하지 않음 |
-| 진선님 파일 | 요청 범위만 수정 | 읽기만 | Roblox 쪽은 새로 만듦 |
-| 서버 인원 | 1인 전용 게임 | 다인 서버 염두 | 사용자 결정(2026-12-01). 다인 규칙의 정본은 기획자 산출물이며 아직 없음 — 포팅 계획 §3.1 |
-
----
-
-## 11. 다음 작업과 미해결
-
-- 진행 상황·다음 작업·결정 대기는 `docs\유니티_시스템_포팅_계획.md`와 변경기록(핵심)을 봅니다. 이 파일에는 목록을 두지 않습니다(낡기 쉬움).
-- 작업이 끝나면 해당 문서의 현황·남은 일도 고칩니다.
+# CLAUDE.md — 야간근무 (Night Duty) Roblox Porting Rules
+
+**Respond, document, and comment in Korean.**
+**User:** 이성현(Lee) / "민" (same person). Never refer to user in 3rd person ("민이 ~한다"). Note requester in log if requested by 김진선(Kim). Never edit 김진선's Unity files (read-only).
+
+## 1. Project & Source of Truth (Conflict Priority: Top Wins)
+1. **야간근무 최종 기획서 (2026-09-30)** (Claude Docs `ebc9e369-d2e8-491c-ba8a-7b071e56a19e`) — top authority for rules/copy. Later user decisions in Unity `CHANGELOG_야간근무.md` override it.
+2. **다인 서버 기획** (TBD) — multiplayer-only rules. Until it exists, **never invent or guess shared-world multiplayer rules**; port 1:1 with per-player `NightRun` instances.
+3. Unity `HANDOFF_야간근무_인수인계.md` / `CHANGELOG_야간근무.md` / `horror house/CLAUDE.md`.
+4. This file (`docs/CLAUDE.md`) & `.claude/rules/*.md`.
+5. `docs/로블록스_맵포팅_변경기록.md` (current state, v85+, next tasks — **read at session start**).
+6. `docs/유니티_시스템_포팅_계획.md` (porting phases) & `docs/레퍼런스_맵_시스템_명세.md` (asset IDs, coords, map rules, API specs — **read on demand only**).
+- **Never copy rule texts, deltas, or threshold numbers into docs or hand-edit them in Luau.** Reference the Unity source of truth; data flows strictly via Unity dump -> generator -> Luau module.
+- **Do not re-litigate decided items.** Ask user before changing any prior decision.
+- When Unity work reports `Roblox 포팅 영향: 있음`, follow Unity CHANGELOG top entry diff-by-diff.
+
+## 2. Session Start & End Workflow
+- **Start:** Read `docs/로블록스_맵포팅_변경기록.md` -> check MCP (`list_roblox_studios` + `get_studio_state`; if Unity needed, `editor_status` ready + `console_status` 0 errors) -> compare `rbx_check` with last saved baseline -> ask user for git status -> confirm scope before starting.
+- **End sequence:** Work -> `rbx_check` -> confirm save with user -> `DevLight.Off()` -> `save_place` -> update docs (changed lines only, once at phase end).
+- **Doc updates:**
+  - Every phase: append <=3 lines (cause / fix / asset ID or version) to bottom of `docs/변경기록_로그_YYYY-MM.md` + update save status/next task in `docs/로블록스_맵포팅_변경기록.md`.
+  - Update `docs/CLAUDE.md` only on rule changes; `유니티_시스템_포팅_계획.md` only on phase transitions; stale docs (`진행과정_정리`, `불변조건_검사_rbx_check`) only when actively used.
+- **Never state unmeasured facts.** Verify counts/states from Studio/Unity and include measurement date.
+
+## 3. Token & Execution Discipline
+- **Front-load questions:** Before large tasks, batch scope/exclusions/costly decisions into 1 message (max 4 questions). Once started, execute to completion; stop only on newly discovered ambiguity or destructive actions.
+- **Destructive ops require confirmation:** `save_place`, bulk deletes, service structure replacement, Open Cloud upload/publish, Unity `switch_build_target`/`clear_baked_lighting`/`delete_asset`/`package_add|remove`/`set_*_settings`.
+- **Edit `.luau` only in local `src/`.** Use Studio MCP only for Play, tests, scene/UI/Remote instances, and `save_place`.
+- **Keep tool outputs tiny:** Filter/summarize inside scripts (counts, top N, anomalies only; integer coords). Never dump full lists or re-read unchanged files. Use Grep (`-C 2`) or line ranges for large files; use `diff` for comparisons.
+- **Reusable scripts:** Put in `Builds/RobloxTest/tools/` (see `README_tools.md`). Add mode flags to existing scripts instead of copying.
+- **Batch calls & minimal diffs:** Combine similar queries/edits. Run targeted unit tests during dev; run full suite + `rbx_check` once before phase end.
+- **Screenshots:** Only to confirm a visual bug and verify its fix. Prefer coords/raycasts. If blank once, stop capturing and inform user.
+- **Concise reporting:** Output only changed files, key diffs, test/failure summaries, and verification method. Never repeat background already in docs.
+- **Session hygiene:** 1 topic per session -> suggest `/clear` after updating state doc. Don't suggest mid-session model swaps (breaks cache). Subagents only on user request (share exact type signatures; apply Studio writes from main session only).
+- **`/advisor` (Opus) — STRICT COST CONTROL:**
+  - **Default = 0 calls.** Hard cap: **max 1 call per session.**
+  - **Allowed ONLY at session start** (short context, before heavy file reads/tool outputs) for genuinely ambiguous architecture or cross-system design trade-offs.
+  - **NEVER call** for 1:1 Unity porting, routine edits, clear-repro bugs, doc updates, or verification—use `rbx_check` and golden tests instead.
+  - **NEVER call mid-task or before final reports** (each call re-reads the entire session uncached on Opus).
+  - If stuck after 2–3 queries, ask the user directly instead of calling `/advisor`.
+
+## 4. Detailed Rules (Load via `.claude/rules/` when relevant)
+- `src/**` -> `.claude/rules/luau-coding.md` (architecture, signals, pitfalls, coding style)
+- `src/**/Core/**` -> `.claude/rules/game-design.md` (1:1 porting rules, design taboos)
+- Studio/Unity MCP ops -> `.claude/rules/mcp-ops.md`
