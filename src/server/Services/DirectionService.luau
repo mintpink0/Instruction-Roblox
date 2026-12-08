@@ -2,12 +2,13 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·clear·clearAll
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·walk·rush·clear·clearAll
 	  / 클라→서버 "seen"(대역을 알아봄) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
-아직 없음(날짜별 연출 단계): 걷기·달려오기·머리 박기·덮치기·화면 효과, CCTV 사람,
+	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
+아직 없음(날짜별 연출 단계): 머리 박기·소년 앉히기, CCTV 사람,
 	  창밖 얼굴(stage.window.man 덮어쓰기), 사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기(시체 제외), 시체 바퀴벌레·사다리 방 빛.
 ]]
 
@@ -15,6 +16,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CollectionService = game:GetService("CollectionService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Core = Shared.Core
@@ -51,6 +53,8 @@ local FOOTSTEP_ROOMS = { Space.Classroom_1_1, Space.Classroom_1_3, Space.Science
 local CUE_NEAR, CUE_FAR = 3.5, 8 -- 수칙 단서 소리를 내는 거리(m)
 local BLACKOUT_FLASHLIGHT_OFF_SECONDS = 2.5 -- 소등 순간 손전등이 켜지지 않는 시간(DirectionStage.BlackoutFlashlightOffSeconds)
 local TOILET_LOCK_DEPTH = 1.4 -- 화장실 출입문에서 이만큼(m, 수평) 들어오면 잠근다(DirectionStage.ToiletLockDepth)
+local GIRL_SCARE_RADIUS = 1.6 -- 걷는 소녀에게 이만큼(m, 수평) 다가가면 위반 놀람(DirectionStage.GirlScareRadius)
+local GIRL_FLEE_HURRY = 4 -- 놀람 뒤 소녀가 칸 안으로 이만큼 빠르게(ViolationScare.GirlFlee)
 
 local DirectionService = {}
 
@@ -261,11 +265,12 @@ local function release(player, entry)
 	end
 end
 
-local function clear(player, st, id)
+-- finish = 결과로 끝남(중단 아님) — 걷는 대역은 클라이언트에서 끝점까지 마저 걷고 사라진다.
+local function clear(player, st, id, finish)
 	release(player, st.presented[id])
 	release(player, st.staged[id])
 	st.presented[id], st.staged[id] = nil, nil
-	send(player, "clear", { id = id })
+	send(player, "clear", { id = id, finish = finish })
 end
 
 local function clearAll(player, st)
@@ -330,8 +335,36 @@ local gateSpace = {
 local function placeMain(player, entry, script, e, p)
 	local id = e.SourceId
 	local point = pointOr(e.Point, p, script.Distance > 0 and script.Distance or 3)
-	return spawnStandIn(player, entry, id, script.StandIn, script.StageAnchor,
+	local n = #entry.targets
+	local at = spawnStandIn(player, entry, id, script.StandIn, script.StageAnchor,
 		script.Placement == Placement.CeilingAhead, point, script.AnchorId)
+	entry.main = entry.targets[n + 1] -- 대역의 판정 대상(걷기 때 같이 옮긴다)
+	return at
+end
+
+-- 고정 자리가 걷기(WalkTo)를 가지면 대면 때 걷기 시작(DirectionStage.StartWalk). 세워 둘 때는 걸을 쪽을 보고 서 있다(spawnStandIn).
+-- 클라이언트가 대역을 옮기고, 서버는 판정 대상을 같은 속도로 옮긴다.
+local function startWalk(player, entry, id, script)
+	local a = anchorById[script.StageAnchor]
+	if not (a and a.WalkTo and entry.at) then
+		return
+	end
+	local to = a.WalkTo.Position
+	local data = { id = id, from = entry.at, to = to, speed = a.WalkSpeed }
+	if id == ProgramCatalog.ToiletGirl then
+		data.scare = { radius = GIRL_SCARE_RADIUS, face = "mob.girl.stand", hurry = GIRL_FLEE_HURRY } -- ScareOnApproach(걷는 동안만)
+	end
+	send(player, "walk", data)
+	local target = entry.main
+	local meters = UnityFrame.ToMeters(flat(to - entry.at).Magnitude)
+	if target and meters > 0.01 then
+		local tween = TweenService:Create(target, TweenInfo.new(meters / math.max(0.05, a.WalkSpeed), Enum.EasingStyle.Linear),
+			{ Position = target.Position + (to - entry.at) })
+		tween:Play()
+		table.insert(entry.undo, function()
+			tween:Cancel()
+		end)
+	end
 end
 
 -- ── 화장실 문 잠금(DirectionStage.HoldToiletDoor) ──────
@@ -481,8 +514,10 @@ local function confront(player, st, e, p)
 	elseif script.StandIn ~= "" then
 		entry.at = entry.at or placeMain(player, entry, script, e, p)
 		seesTarget = true
+		startWalk(player, entry, id, script)
 		if id == ProgramCatalog.ModelRush then
 			soundAt = entry.at
+			send(player, "rush", { id = id, at = entry.at }) -- 지켜보다 달려온다(MannequinRush, 클라이언트)
 		end
 		if script.ExtraStandIn ~= "" then
 			spawnStandIn(player, entry, id, script.ExtraStandIn, script.ExtraStageAnchor,
@@ -512,7 +547,8 @@ local function confront(player, st, e, p)
 	end
 
 	-- 대상이 있는 조우의 대면 소리는 그 대상을 똑바로 본 뒤에 난다(클라이언트가 기다린다).
-	sound(player, id .. ".confront", soundAt, { gazeId = seesTarget and id or nil })
+	-- strike: 그 순간 화면 효과·점프스케어도 같이(DirectionStage.ApplyScreenFx · EncounterImpact.Confront).
+	sound(player, id .. ".confront", soundAt, { gazeId = seesTarget and id or nil, strike = id })
 end
 
 local noReleaseSound = {
@@ -771,7 +807,7 @@ end
 
 local function onDirection(player, st, e)
 	if e.Kind == Kind.RuleCueEnd or (e.Kind == Kind.Encounter and (e.Phase == Phase.Result or e.Phase == Phase.Aborted)) then
-		clear(player, st, e.SourceId)
+		clear(player, st, e.SourceId, e.Kind == Kind.Encounter and e.Phase == Phase.Result)
 		return
 	end
 	local p = pose(player)

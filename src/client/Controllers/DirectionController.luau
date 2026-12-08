@@ -2,6 +2,8 @@
 	DirectionController — 연출의 보이고 들리는 쪽(내 화면에만). 정본: DirectionStage.cs · SightProbe.cs · LightGroup.cs.
 	서버(DirectionService)가 보낸 것을 연출 ID별로 만들고, "clear"에서 되돌린다. 여기서 만든 것은 workspace.DirectionLocal에만 둔다.
 	대역을 알아보면(화면 안쪽 · 가림 없음 · 이어서) 서버에 "seen"을 보낸다.
+	대면 소리에 strike가 붙어 오면 그 순간(대상을 똑바로 본 뒤) 화면 효과(ScreenFx)·점프스케어(EncounterImpact)를 낸다.
+	걷기(DirectionWalker) · 걷는 소녀에게 다가가면 위반 놀람(ScareOnApproach → ViolationScare) · 모형 급습(MannequinRush).
 	임시: 대역 = 상자(StandInShapes) · 소리 표가 비어 있으면 출력 창에 키를 찍는다 · 등이 없는 방의 소등은 안에 있는 동안 화면을 어둡게.
 ]]
 
@@ -19,6 +21,11 @@ local DirectionSounds = require(Shared.DirectionSounds)
 local FlashlightController = require(script.Parent.FlashlightController)
 local CorpseScene = require(script.Parent.CorpseScene)
 local FootstepScene = require(script.Parent.FootstepScene)
+local ScreenFx = require(script.Parent.ScreenFx)
+local EncounterImpact = require(script.Parent.EncounterImpact)
+local ViolationScare = require(script.Parent.ViolationScare)
+local MannequinRush = require(script.Parent.MannequinRush)
+local CameraController = require(script.Parent.CameraController)
 
 local Sight = CoreData.Encounter.Sight
 local Stage = CoreData.Encounter.Stage
@@ -37,6 +44,7 @@ local probes = {} -- id -> { look = Vector3?, seen = 초 }
 local gazeWaits = {} -- { id, held, fire }
 local darkRooms = {} -- id -> { center, size }
 local swaying = {} -- PointLight -> 기준 밝기(C4 초록 등이 숨 쉬듯 흔들림)
+local walkers = {} -- model -> 걷기(DirectionWalker): { from, to, speed, t, length, vanish, arrived, destroyOnArrive, scare }
 local clock = 0
 local darken
 
@@ -49,7 +57,8 @@ local function stage(id)
 	return st
 end
 
-local function clear(id)
+-- finish = 조우가 결과로 끝남(중단이 아님): 걷는 중인 대역은 끝점까지 마저 걷고 스스로 사라진다.
+local function clear(id, finish)
 	probes[id] = nil
 	darkRooms[id] = nil
 	local st = staged[id]
@@ -58,7 +67,10 @@ local function clear(id)
 	end
 	staged[id] = nil
 	for _, m in st.models do
-		if CorpseScene.Owns(m) then
+		local w = walkers[m]
+		if finish and w and not w.arrived and w.length > 0.01 then
+			w.destroyOnArrive = true
+		elseif CorpseScene.Owns(m) then
 			CorpseScene.Release(m) -- 보이는 동안은 남는다
 		else
 			m:Destroy()
@@ -76,7 +88,14 @@ local function clearAll()
 	table.clear(probes)
 	table.clear(gazeWaits)
 	table.clear(darkRooms)
+	for m in walkers do
+		m:Destroy()
+	end
+	table.clear(walkers)
 	CorpseScene.Clear()
+	MannequinRush.Clear()
+	ScreenFx.ClearAll()
+	EncounterImpact.ResetNight()
 end
 
 -- ── 대역 ─────────────────────────────────────────────
@@ -281,11 +300,116 @@ local function playNow(data)
 	Debris:AddItem(holder, 20)
 end
 
+-- 점프스케어(2D). 소리 표에 없으면 false(EncounterImpact가 세기별 스팅어로 물러난다).
+local function play2D(key, volumeScale)
+	local entry = DirectionSounds.FindExact(key)
+	if not entry then
+		print(("[소리] %s 2D (에셋 없음)"):format(key))
+		return false
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = entry.Id
+	s.Volume = (entry.Volume or 1) * volumeScale
+	s.Parent = folder
+	s:Play()
+	Debris:AddItem(s, 20)
+	return true
+end
+
+-- 대면 순간(DirectionStage strike): 화면 톤 + 갈래별 점프스케어. 화면 톤은 조우가 끝나면 내린다.
+local function strike(id)
+	local key = ScreenFx.ForEncounter(id)
+	if key and staged[id] then
+		table.insert(staged[id].undo, function()
+			ScreenFx.Release(key)
+		end)
+	end
+	EncounterImpact.Confront(id)
+end
+
+local function soundNow(data)
+	if data.strike then
+		strike(data.strike)
+	end
+	playNow(data)
+end
+
 local function playSound(data)
 	if data.gazeId and bodyOf(data.gazeId) then
 		table.insert(gazeWaits, { id = data.gazeId, held = 0, data = data })
 	else
-		playNow(data)
+		soundNow(data)
+	end
+end
+
+-- ── 걷기(DirectionWalker) · 다가가면 놀람(ScareOnApproach) ─────
+local function hurry(model, multiplier)
+	local w = walkers[model]
+	if w then
+		w.speed *= multiplier
+	end
+end
+
+local function startWalk(data)
+	local model = bodyOf(data.id) and staged[data.id].models[1]
+	if not model then
+		return
+	end
+	local length = UnityFrame.ToMeters((Vector3.new(data.to.X, 0, data.to.Z) - Vector3.new(data.from.X, 0, data.from.Z)).Magnitude)
+	local dir = Vector3.new(data.to.X - data.from.X, 0, data.to.Z - data.from.Z)
+	local lift = model:GetPivot().Position.Y - data.from.Y
+	walkers[model] = {
+		from = data.from, to = data.to, speed = math.max(0.05, data.speed), t = 0, length = length, vanish = true,
+		lift = lift, look = dir.Magnitude > 1e-3 and dir.Unit or model:GetPivot().LookVector, scare = data.scare, id = data.id,
+	}
+end
+
+local function vanishModel(model)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Transparency = 1
+		elseif d:IsA("BillboardGui") then
+			d.Enabled = false
+		end
+	end
+end
+
+local function updateWalkers(camera, dt)
+	for model, w in walkers do
+		if not model.Parent then
+			walkers[model] = nil
+			continue
+		end
+		if not w.arrived and w.length > 0.01 then
+			w.t += dt * w.speed
+			local k = math.clamp(w.t / w.length, 0, 1)
+			model:PivotTo(CFrame.lookAlong(w.from:Lerp(w.to, k) + Vector3.new(0, w.lift, 0), w.look))
+			if k >= 1 then
+				w.arrived = true
+				if w.vanish then
+					vanishModel(model)
+				end
+				if w.destroyOnArrive then
+					walkers[model] = nil
+					model:Destroy()
+					continue
+				end
+			end
+		end
+		-- 80차 위반 놀람: 칸으로 걸어 들어가는 동안 Radius m(수평) 안으로 다가가면 한 번.
+		local s = w.scare
+		if s and not s.fired and not w.arrived and not ViolationScare.Busy then
+			local eye = camera.CFrame.Position
+			local feet = w.from:Lerp(w.to, math.clamp(w.t / w.length, 0, 1))
+			if UnityFrame.ToMeters(Vector3.new(eye.X - feet.X, 0, eye.Z - feet.Z).Magnitude) <= s.radius then
+				s.fired = true
+				if not ViolationScare.Play(model, s.face, w.id, function()
+					hurry(model, s.hurry) -- 소녀: 들어가려던 칸 안으로 빠르게
+				end) then
+					s.fired = false
+				end
+			end
+		end
 	end
 end
 
@@ -325,7 +449,7 @@ local function onFrame(dt)
 			w.held = gazed(camera, body) and w.held + dt or 0
 			if w.held >= Stage.GazeHold then
 				table.remove(gazeWaits, i)
-				playNow(w.data)
+				soundNow(w.data)
 			end
 		end
 	end
@@ -336,6 +460,10 @@ local function onFrame(dt)
 	updateDarken(camera)
 	CorpseScene.Update(camera, dt)
 	FootstepScene.Update(camera, dt)
+	updateWalkers(camera, dt)
+	MannequinRush.Update(camera, dt)
+	local wobble = ScreenFx.Update(dt)
+	CameraController.Offsets.ScreenFx = wobble ~= CFrame.identity and { Rotation = wobble } or nil
 end
 
 local handlers = {
@@ -351,7 +479,7 @@ local handlers = {
 		local model, floor = CorpseScene.Drop(data.id)
 		if model then
 			table.insert(stage(data.id).models, model)
-			playSound({ name = data.name, position = floor, gazeId = data.id })
+			playSound({ name = data.name, position = floor, gazeId = data.id, strike = data.id })
 		end
 	end,
 	probe = function(data)
@@ -391,8 +519,25 @@ local handlers = {
 	end,
 	sound = playSound,
 	flicker = flicker,
+	walk = startWalk,
+	rush = function(data)
+		-- 대면 = 지켜보다 달려오기 시작. 몸을 뚫는 순간 점프스케어 + 뒤로 나자빠졌다 일어남 · 스치면 쌩 소리.
+		local st = staged[data.id]
+		local model = st and st.models[1]
+		if not model then
+			return
+		end
+		MannequinRush.Begin(data.id, model, data.at, function(through)
+			if through then
+				EncounterImpact.Hit(data.id)
+				ViolationScare.Knockdown(data.id, true)
+			elseif model.Parent then
+				playNow({ name = data.id .. ".release", position = model:GetPivot().Position })
+			end
+		end, true)
+	end,
 	clear = function(data)
-		clear(data.id)
+		clear(data.id, data.finish)
 	end,
 	clearAll = clearAll,
 }
@@ -403,6 +548,13 @@ function DirectionController.Start()
 	folder.Parent = workspace
 	CorpseScene.Init(folder, buildStandIn, playNow)
 	FootstepScene.Init(folder)
+	local function playAt(name, position)
+		playNow({ name = name, position = position })
+	end
+	ScreenFx.Init(Lighting)
+	EncounterImpact.Init(play2D)
+	ViolationScare.Init(buildStandIn, playAt)
+	MannequinRush.Init(folder, playAt)
 	darken = Instance.new("ColorCorrectionEffect")
 	darken.Name = "DirectionDarken"
 	darken.Brightness = DARKEN_BRIGHTNESS

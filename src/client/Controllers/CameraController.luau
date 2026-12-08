@@ -4,6 +4,8 @@
 	Roblox 기본 카메라는 상하 80°에서 막히므로 Scriptable로 직접 움직인다.
 
 	CameraController.Enabled = false 면 카메라를 건드리지 않는다(연출이 카메라를 가져갈 때).
+	CameraController.Offsets[이름] = { Shift = Vector3(월드 stud), Rotation = CFrame(시선 기준) } — 연출의 흔들림·넘어짐(ViolationScare·ScreenFx).
+	ClientState Cutscene이면 마우스 시점을 받지 않는다.
 
 	서버가 순간이동·연출 뒤 시선을 정할 때: 캐릭터 속성 "FaceLook" = Vector3(yaw°, pitch°, 아무 값)
 	— 값이 바뀔 때마다 그 방향으로 돌린다(같은 방향을 다시 주려면 Z를 바꾼다).
@@ -20,6 +22,7 @@ local ClientState = require(ReplicatedStorage.Shared.ClientState)
 
 local CameraController = {}
 CameraController.Enabled = true
+CameraController.Offsets = {}
 
 local player = Players.LocalPlayer
 local character, humanoid, root
@@ -85,7 +88,7 @@ local function update()
 
 	if not ClientState.Get("Paused") then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-		if not ClientState.Get("Caught") then
+		if not ClientState.Get("Caught") and not ClientState.Get("Cutscene") then
 			local d = UserInputService:GetMouseDelta()
 			local s = PlayerRules.LookDegreesPerPixel
 			yaw -= d.X * s
@@ -94,7 +97,12 @@ local function update()
 	end
 
 	local yawCF = CFrame.Angles(0, math.rad(yaw), 0)
-	camera.CFrame = CFrame.new(CameraController.GetEyePosition()) * yawCF * CFrame.Angles(math.rad(pitch), 0, 0)
+	local shift, rot = Vector3.zero, CFrame.identity
+	for _, o in CameraController.Offsets do
+		shift += o.Shift or Vector3.zero
+		rot *= o.Rotation or CFrame.identity
+	end
+	camera.CFrame = CFrame.new(CameraController.GetEyePosition() + shift) * yawCF * CFrame.Angles(math.rad(pitch), 0, 0) * rot
 	root.CFrame = CFrame.new(root.Position) * yawCF
 end
 

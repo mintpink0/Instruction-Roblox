@@ -8,7 +8,7 @@
 - [x] S0 기준선 확인: Studio·Unity·Rojo 연결 확인 → 편집 rbx_check → Play 서버 전체 테스트 → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
 - [x] S1a 연출② 소등 중 손전등 끔·R 차단 + 화장실 문 잠금
 - [x] S1b 연출② 발소리(소리 키만) + C4 등 재질 물들임·흔들림
-- [ ] S2a 연출③ 걷기·달려오기·덮치기 + 화면 효과
+- [x] S2a 연출③ 걷기·달려오기·덮치기 + 화면 효과
 - [ ] S2b 연출③ 소년 앉히기(자리 가려질 때)·머리 박기
 - [ ] S3a 연출④ 원거리 힐끗·시야 밖에서 사라지기·복도 끝 모형 상시 서 있기
 - [ ] S3b 연출④ 노란 얼굴 문 열기(`RevealDoor`)·접근
@@ -39,6 +39,10 @@
 - S1b에서 고친 Luau: 새 `client/Controllers/FootstepScene.luau`(발소리 두 종, 매 프레임 `Update`) · `DirectionController.luau`(`footstepRun`·`followSteps`·C4 `tintPart`/`sway`) · `DirectionService.luau`(대면 분기·클라→서버 `followTurn`/`followEnd`) · `DirectionSounds.FindExact`.
 - Play 확인 요령: 클라에서 `Remotes.DevCommand:FireServer("night",n)`/`("minute",40)`/`("enc",id)`. `enc skip`은 창을 바로 닫으니 대면 확인엔 쓰지 말 것. `hum:Move`는 조작 모듈이 덮어써서 안 움직임 → Heartbeat로 루트 CFrame을 밀 것. 카메라는 `BindToRenderStep(Last+1)`로 돌림.
 - 소리 표가 비어 있어 Play 연출 확인은 서버 로그(`[연출]`·`[소리]`)와 클라 인스턴스 상태로 한다. 소리 있는 경로는 클라에서 모듈 복제본+임시 소리 표로 돌렸다(저장 안 함).
+- S2a → S2b: 유니티 `DirectionStage.cs`의 소년(120002 BoyBang) 앉히기·머리 박기 블록 + 관련 Walker/Scare 쪽을 Grep으로 찾을 것.
+- S2a에서 만든 Luau: 클라 `MannequinRush`·`ScreenFx`·`EncounterImpact`·`ViolationScare`(+`CameraController.Offsets`·`MovementController`·`ClientState.Cutscene`) · `DirectionController`(`walk`·`rush`·`strike`) · `DirectionService`(`rush` 전송) · 테스트 `DirectionFxTests`(30건).
+- 점프스케어는 `EncounterImpact.Confront/Hit`로, 넘어짐은 `ViolationScare.Knockdown`으로 재사용할 것. 머리 박기 세기는 `EncounterImpact.TierOf(BoyBang)` = Weak.
+- 1회차가 60턴 한도로 끊겼다. 2회차는 코드 수정 없이 검사·저장만 해서 끝냄 — 다음 단계도 읽기를 줄여 턴을 아낄 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -51,6 +55,9 @@
 - S1b: 120004 달려오는 발소리(뒤 15m→앞 6m, 길가 복도 등 두 번 깜빡, 소리 없으면 한 점 소리) · 120016 따라오는 발소리(뒤돌아봄 → `cue.follow.turn`, 사라짐 → 창 닫기) · C4 등 재질 어두운 초록·밝기 숨쉬기. Play: 120016 세 번 뒤돌아봄 → 110037 위반·청각 +15, 등 20개 깜빡 후 복원 0 남음, C4 다음 밤 복원.
 - S1b: 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536 전부 실패 0(기준선과 같음).
 - S1b: `save_place` → 플레이스 **v118**(DevLight Off 후).
+- S2a: 모형 급습(지켜보기→비추거나 시야 밖이면 달려옴→손전등 켜짐이면 뚫고 점프스케어+넘어짐, 꺼짐이면 스침)·걷기·위반 놀람·화면 효과·세기별 점프스케어 이식(1회차 코드, 2회차는 상수 대조·검사만). Play 연출 동작은 직접 못 봄 — 아침에 120008 확인 권장.
+- S2a: 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 30 전부 실패 0 · 클라 오류 0.
+- S2a: `save_place` → 플레이스 **v120**(DevLight Off 후).
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
@@ -60,6 +67,7 @@
 - S1b: 「발소리」에 120016 따라오는 발소리(H5 판정 단서를 내는 연출)도 넣음 — 판정기(110037)는 이미 있는데 단서를 내는 곳이 없었고 2일차 고정 편성에 들어 있음.
 - S1b: Roblox 형광등엔 발광 맵·라이트가 없어(잼: LampFluo 159개 전부 Plastic, 라이트 23개는 `Lights` 폴더) ① 발소리 깜빡임 = 등 색을 어둡게 + 수평 1m 안 라이트 끄기 ② C4 물들임 = `SurfaceAppearance.Color`(없으면 파트 색)만 어두운 초록. 아침에 눈으로 확인 권장.
 - S1b: 따라오는 발소리 바닥 소리 키는 `step.HALL.walk` 고정(플레이어 발소리·구역 앰비언스 미이식). 연출 상수(거리·초·각도)는 S1a처럼 유니티 상수 이름을 주석으로 달아 Luau 안에 둠(CoreData에 없는 연출 상수).
+- S2a(2회차): 1회차 코드를 그대로 받아들이고 DevMode Play로 급습 동작은 확인하지 않음 — 턴 한도로 끊긴 전례가 있어 검사·저장을 먼저 끝냄. 근거: 상수 14개 유니티 일치, 순수 계산 테스트 30/0, 클라 오류 0.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)

@@ -24,7 +24,7 @@ local function bind(char)
 end
 
 function MovementController.CurrentSpeed()
-	if ClientState.Get("Caught") or ClientState.Get("Paused") then
+	if ClientState.Get("Caught") or ClientState.Get("Paused") or ClientState.Get("Cutscene") then
 		return 0
 	end
 	local running = UserInputService:IsKeyDown(PlayerRules.RunKey) and not UserInputService:GetFocusedTextBox()

@@ -5,7 +5,7 @@
 	Paused           Roblox 메뉴(Esc) 열림 — 시점·상호작용 막음
 	TabletZoomed     태블릿 확대 중 — 상호작용 막음
 	TabletZoomAmount 0~1, 확대 진행도 — 이동 속도를 TabletZoomSpeed로 보간
-	Cutscene         주요 연출 중 — 태블릿 확대 불가·내림 (연출 쪽에서 켠다)
+	Cutscene         주요 연출 중 — 태블릿 확대 불가·내림 · 이동·시점 막음 (연출 쪽에서 켠다: ViolationScare)
 ]]
 
 local changed = Instance.new("BindableEvent")

@@ -1,0 +1,96 @@
+-- 연출 ③ 화면 효과·점프스케어·넘어짐 테스트(클라이언트 모듈의 순수 계산만). 정본: DirectionScreenFx.cs · EncounterImpact.cs · ViolationScare.EyesOpen.
+-- 기대값은 유니티 식을 손으로 푼 값(smooth = x²(3−2x)).
+-- 실행: require(game.ServerStorage.DevTools.DirectionFxTests).run()  → {pass, fail, lines}
+local RS = game:GetService("ReplicatedStorage")
+local Controllers = game:GetService("StarterPlayer").StarterPlayerScripts.Controllers
+local P = require(RS.Shared.Core.ProgramCatalog)
+
+local pass, fail, lines = 0, 0, {}
+local function check(label, ok, detail)
+	if ok then pass += 1 else
+		fail += 1
+		table.insert(lines, "FAIL " .. label .. (if detail then ": " .. detail else ""))
+	end
+end
+local function near(label, got, exp)
+	check(label, math.abs(got - exp) < 1e-4, `got={got} exp={exp}`)
+end
+local function eq(label, got, exp)
+	check(label, got == exp, `got={tostring(got)} exp={tostring(exp)}`)
+end
+
+local function run()
+	pass, fail, lines = 0, 0, {}
+	local ScreenFx = require(Controllers.ScreenFx)
+	local Impact = require(Controllers.EncounterImpact)
+	local Scare = require(Controllers.ViolationScare)
+	local K = ScreenFx.Kind
+
+	-- 1. Push(0.8, 1.5초 오름, 유지, 1.5초 내림)
+	ScreenFx.ClearAll()
+	ScreenFx.Push("a", K.Suffocate, 0.8, 1.5, -1, 1.5)
+	ScreenFx.Step(0.75)
+	near("push 반 오름", ScreenFx.WeightOf(K.Suffocate), 0.4) -- 0.8 × smooth(0.5)
+	ScreenFx.Step(1.25)
+	near("push 유지", ScreenFx.WeightOf(K.Suffocate), 0.8)
+	ScreenFx.Release("a") -- t=2.0에서 내림 시작
+	ScreenFx.Step(0.375)
+	near("release 1/4 내림", ScreenFx.WeightOf(K.Suffocate), 0.8 * (1 - 0.15625))
+	ScreenFx.Step(1.2)
+	eq("release 끝 → 0", ScreenFx.WeightOf(K.Suffocate), 0)
+
+	-- 2. 종류마다 가장 큰 세기
+	ScreenFx.ClearAll()
+	ScreenFx.Push("x", K.Wrongness, 0.6, 0, -1, 1)
+	ScreenFx.Push("y", K.Wrongness, 0.3, 0, -1, 1)
+	ScreenFx.Step(0.1)
+	near("max 세기", ScreenFx.WeightOf(K.Wrongness), 0.6)
+
+	-- 3. Flash 두 번: 0.2초 간격, 0.05 오름 + 0.05 내림
+	ScreenFx.ClearAll()
+	ScreenFx.Flash("f", K.Blackout, 2, 1)
+	ScreenFx.Step(0.05)
+	near("flash 1 꼭대기", ScreenFx.WeightOf(K.Blackout), 1)
+	ScreenFx.Step(0.1)
+	eq("flash 사이 0", ScreenFx.WeightOf(K.Blackout), 0)
+	ScreenFx.Step(0.1) -- 둘째 t=0.05
+	near("flash 2 꼭대기", ScreenFx.WeightOf(K.Blackout), 1)
+
+	-- 4. 조우별 화면 톤
+	ScreenFx.ClearAll()
+	eq("fx 120008", ScreenFx.ForEncounter(P.ModelRush), "enc.120008")
+	eq("fx 120009", ScreenFx.ForEncounter(P.ScienceBlackout), "enc.120009")
+	eq("fx 120006", ScreenFx.ForEncounter(P.YellowFace), "enc.120006")
+	eq("fx 120003 없음", ScreenFx.ForEncounter(P.ToiletGirl), nil)
+	ScreenFx.Step(1)
+	near("fx 노란 얼굴 울렁임", ScreenFx.WeightOf(K.Wobble), 0.4)
+	ScreenFx.ClearAll()
+
+	-- 5. 점프스케어 갈래·세기
+	eq("tier 120008", Impact.TierOf(P.ModelRush), Impact.Tier.Strong)
+	eq("tier 120003", Impact.TierOf(P.ToiletGirl), Impact.Tier.Mid)
+	eq("tier 120002", Impact.TierOf(P.BoyBang), Impact.Tier.Weak)
+	eq("tier 120004", Impact.TierOf(P.Footsteps), Impact.Tier.None)
+	eq("kind 120012", Impact.KindOf(P.CeilingLegs), Impact.Kind.Hit)
+	eq("kind 120013", Impact.KindOf(P.PhantomDoor), Impact.Kind.Creep)
+	eq("kind 120010", Impact.KindOf(P.ToiletBlackout), Impact.Kind.Dark)
+	eq("kind 120005", Impact.KindOf(P.CallingVoice), Impact.Kind.Sound)
+	eq("own 120006", Impact.OwnStinger(P.YellowFace), "stinger.yellowface")
+	eq("own 120008 없음", Impact.OwnStinger(P.ModelRush), nil)
+	Impact.ResetNight()
+	eq("강 첫 번", Impact.TierKey(Impact.Tier.Strong), "stinger.strong")
+	eq("강 두 번째 → 중", Impact.TierKey(Impact.Tier.Strong), "stinger.mid")
+	Impact.ResetNight()
+	eq("새 밤 강", Impact.TierKey(Impact.Tier.Strong), "stinger.strong")
+	Impact.ResetNight()
+
+	-- 6. 눈 뜨기(검은 판 불투명도)
+	near("eyes 0", Scare.EyesOpen(0), 1)
+	near("eyes 0.3", Scare.EyesOpen(0.3), 0.35)
+	near("eyes 0.45", Scare.EyesOpen(0.45), 0.85)
+	near("eyes 1", Scare.EyesOpen(1), 0)
+
+	return { pass = pass, fail = fail, lines = lines }
+end
+
+return { run = run }
