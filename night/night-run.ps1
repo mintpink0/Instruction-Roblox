@@ -66,6 +66,8 @@ function Set-Blocked([string]$id, [string]$why) {
   WriteText $State ($lines -join $nl)
 }
 
+function Test-Rojo { [bool](Get-NetTCPConnection -LocalPort 34872 -State Listen -ErrorAction SilentlyContinue) }
+
 # ---- git (Claude 대신 스크립트가 실행) ----
 function Commit-All([string]$msg) {
   & git add -A -- src docs night .gitignore 2>&1 | Out-Null
@@ -80,7 +82,8 @@ function Stash-Src([string]$id) {
   $dirty = & git status --porcelain -- src
   if ($dirty) {
     & git stash push -u -m "night-$id 실패 작업" -- src 2>&1 | Out-Null
-    Log "src 변경을 stash로 보관: night-$id (Rojo가 Studio 스크립트도 되돌림)"
+    if (Test-Rojo) { Log "src 변경을 stash로 보관: night-$id (Rojo가 Studio 스크립트도 되돌림)" }
+    else { Log "src 변경을 stash로 보관: night-$id — Rojo OFF라 Studio에는 stash된 코드가 남아 있을 수 있음" }
   }
 }
 
@@ -88,7 +91,7 @@ function Stash-Src([string]$id) {
 function Build-Prompt([string]$id, [int]$att) {
   $base = ReadText (Join-Path $Night "STEP_PROMPT.md")
   $gs = (& git status --short -- src docs) -join "`n"; if (-not $gs) { $gs = "(깨끗함)" }
-  $rojo = if (Get-NetTCPConnection -LocalPort 34872 -State Listen -ErrorAction SilentlyContinue) { "ON" } else { "OFF" }
+  $rojo = if (Test-Rojo) { "ON" } else { "OFF" }
   return $base + "`n`n## 실행 정보 (스크립트가 채움)`n" +
     "- 이번 단계: $id  (시도 $($att + 1)/3)`n" +
     "- 시각: $(Get-Date -Format 'yyyy-MM-dd HH:mm') · 종료 예정: $($Deadline.ToString('MM-dd HH:mm'))`n" +
@@ -163,7 +166,7 @@ if ($OrigBranch -ne $Branch) {
 }
 $BaseCommit = (& git rev-parse --short HEAD)
 Commit-All "[야간] 작업 준비 (night 폴더)" | Out-Null
-if (-not (Get-NetTCPConnection -LocalPort 34872 -State Listen -ErrorAction SilentlyContinue)) { Log "경고: rojo serve가 꺼져 있음 — src 단계는 막히고 조사 작업만 진행됨" }
+if (-not (Test-Rojo)) { Log "경고: rojo serve가 꺼져 있음 — 켜질 때까지 단계를 돌리지 않고 대기함" }
 
 try {
   while ((Get-Date) -lt $Deadline -and $script:runs -lt $MaxRuns) {
@@ -176,6 +179,13 @@ try {
       Log "본 단계·추가 작업 완료 → 추가 작업 찾기"
       $r = Invoke-Claude (Build-Prompt "FIND_MORE" 0) $Model "FIND_MORE"
       Commit-All "[야간] 추가 작업 목록 보충" | Out-Null
+      continue
+    }
+
+    # Rojo가 꺼지면 Studio 스크립트가 src와 어긋날 수 있다 → 단계를 돌리지 않고 기다린다(시도 횟수 안 씀)
+    if (-not (Test-Rojo)) {
+      Log "Rojo serve 꺼짐(포트 34872) → $LimitWaitMin 분 대기 후 다시 확인"
+      Start-Sleep -Seconds ($LimitWaitMin * 60)
       continue
     }
 

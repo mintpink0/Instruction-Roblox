@@ -7,4 +7,4 @@
 - **Unity repo** (`G:\NCAI_BrokenCompass\horror house`): read/export/dump only; outputs strictly under `Builds/RobloxTest/`. (`Assets`, `ProjectSettings`, `Packages`, `DesignData` writes are permission-blocked.)
 - **MCP:** `Roblox_Studio`, `unity`. Verify with `/mcp` at session start; if missing, notify user and stop—never guess workarounds.
 - **Rojo:** root `rojo.exe` + `default.project.json`. Check Rojo connection before editing `.luau`; if disconnected (`[Rojo-Warn]`), ask user to run `rojo serve`.
-- **Git:** permission-blocked. Never run git commands; ask user for git status. Provide commit message only when user says "내가 커밋할게".
+- **Git:** Run git only inside `/step-end` (user invoking it = approval): `status`/`diff`/`log` + `add -- <paths changed this task>` + `commit` on the current branch. Never push, never delete (`rm`/`clean`/`reset`/`restore`/`branch -d`/`stash drop`), never amend, switch, or skip hooks. Outside `/step-end`, never run git; ask user for git status. If user says "내가 커밋할게", provide the commit message only.

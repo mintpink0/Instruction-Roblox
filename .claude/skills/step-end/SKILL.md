@@ -1,6 +1,6 @@
 ---
 name: step-end
-description: 단계 끝 절차 — rbx_check·테스트 → 저장 확인 → save_place → 저장 상태 기록
+description: 단계 끝 절차 — rbx_check·테스트 → 저장 확인 → save_place → 저장 상태 기록 → 현재 브랜치에 커밋(푸시 없음)
 disable-model-invocation: true
 ---
 
@@ -33,4 +33,11 @@ disable-model-invocation: true
 - 핵심 변경기록: 「저장 상태」(버전, 저장 안 된 변경)와 마지막 rbx_check 결과 줄.
 - 이번 달 로그(분리본이 있으면 최신 분리본)는 **세션 끝에 한 번만** 맨 아래에 원인 한 줄 / 조치 한 줄 / ID·버전을 붙인다. 세션이 끝나는지 모르면 묻는다.
 - 저장하지 않았으면 「저장 안 된 변경」에 적는다.
-- git은 실행하지 않는다.
+
+## 5. 커밋 (이 스킬을 사용자가 입력한 것이 커밋 승인이다)
+- 2단계 검사에서 실패로 멈췄으면 커밋하지 않는다.
+- `git status --short`로 바뀐 파일을 보고, **이번 작업에서 바꾼 파일만** 경로를 지정해 `git add -- <경로…>`. `git add -A`·`git add .`은 쓰지 않는다. 이번 작업과 상관없는 변경이 있으면 빼고 보고한다.
+- 메시지: 첫 줄 `feat|fix|chore|docs: 요약`(한국어 약 50자), 빈 줄, 왜·주의점 1~3줄(버전 `vNNN`·테스트 결과 포함), 맨 끝에 시스템이 알려 준 Co-Authored-By 줄. 여러 줄은 임시 파일 없이 `git commit -F -`(heredoc)로 넘긴다.
+- **현재 브랜치에 커밋만** 한다. 브랜치 전환·새로 만들기도 하지 않는다.
+- **금지:** `push`, 지우기(`git rm`·`clean`·`reset`·`restore`·`checkout -- `·`branch -d/-D`·`stash drop/clear`·`tag -d`), `--amend`, `--no-verify`, 훅 우회. 훅이 실패하면 원인을 보고하고 멈춘다.
+- 커밋 뒤 `git log --oneline -1`로 해시를 확인해 보고한다.
