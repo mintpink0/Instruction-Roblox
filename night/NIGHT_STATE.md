@@ -15,7 +15,7 @@
 - [!] S3c 연출④ 창밖 얼굴(`stage.window.man` 덮어쓰기)·사람 나무 자리 고르기 — Rojo 끊김(포트 34872 OFF, 1회차 10:35). S3a·S3b도 아직 막혀 있음
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
-- [ ] B1 이번 밤 새 연출 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지)
+- [!] B1 이번 밤 새 연출 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — Rojo 끊김(포트 34872 OFF, 1회차 10:35). 테스트 파일도 src라 Studio 반영·실행 불가
 - [ ] B2 Play 미확인 항목 검증: 02:16 늦은 항목 개방·`endnight`·`restart`·재시작 이동·`ZoneExited`·배터리 10% 미만 사거리 5 m를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법과 원인 추정만 적고 고치지 않음.
 - [ ] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
 
@@ -51,6 +51,7 @@
 - 재개 방법: 사용자가 `rojo serve` 켠 뒤 S3a를 다시 돌리면, 위 변경을 유니티 `UnseenDespawn.cs`·`HallEndFigure`·FakeScare 블록과 대조 → DirectionFxTests → 전체 검사 → 저장 순으로 이어갈 것.
 - S3b 1회차 → 다음: Rojo OFF라 착수하지 않음(코드·인스턴스 변경 없음). git status가 깨끗함 → S3a 1회차 src 변경은 스크립트 stash에 있을 것. 사용자가 `rojo serve`를 켜고 stash를 복원해 S3a를 먼저 끝낸 뒤 S3b(유니티 `RevealDoor`)를 진행할 것(DirectionService 공유라 순서 지킴).
 - S3c 1회차 → 다음: Rojo OFF라 착수하지 않음(코드·인스턴스 변경 없음). 순서는 S3a(stash 복원) → S3b → S3c. Rojo가 꺼진 동안은 추가 작업 중 B3(조사 메모, src 수정 없음)만 진행할 수 있음.
+- B1 1회차 → 다음: Rojo OFF라 착수하지 않음(코드·인스턴스 변경 없음). 테스트(`src/server/DevTools/*Tests`)도 Rojo로 들어가야 돌릴 수 있음. Rojo가 켜지면 S3a~S3c를 먼저 끝낸 뒤 B1(S1a `BatteryService` 소등·화장실 잠금 테스트 후보 — 결정 기록 S1a 참고).
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -85,6 +86,7 @@
 - S3a(2회차): 1회차 src 변경을 검토하거나 고치지 않고 바로 막음. Rojo가 꺼져 있으면 Studio에서 검사할 수 없고, 지시상 Rojo를 직접 켤 수 없음.
 - S3b(1회차): 유니티 조사·Studio 확인도 하지 않고 바로 막음 — S3a가 미완이라 DirectionService 기준 코드가 확정되지 않았고, Rojo OFF라 구현해도 검사·저장할 수 없음.
 - S3c(1회차): 같은 이유로 바로 막음 — S3a·S3b 미완(DirectionService 공유), Rojo OFF.
+- B1(1회차): Studio 확인 없이 바로 막음 — 테스트 추가도 src 수정이라 지시상 Rojo 끊김으로 막는 대상이고, 새 연출 코드(S3a 이후)도 아직 확정 전.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
