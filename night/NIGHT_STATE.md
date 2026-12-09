@@ -20,7 +20,7 @@
 - [x] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
 - [x] B4 조사 메모만: 배터리 10% 미만 사거리 5 m 연결 누락(B2 발견) — 유니티 `FinalRuleRelay.cs:220`·`NightRun.Battery.cs:71`과 Roblox `SensorService.litTarget`·`BatteryRules.LowBeamRange`를 대조해 고칠 범위·영향 파일·필요한 테스트를 `night/notes/B4.md`에 정리(코드 수정 금지)
 - [x] B5 Play 검증: S2a 모형 급습(120008 비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)과 S1a 소등 중 손전등 끔·R 거부·화장실 잠금을 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음
-- [ ] B6 Play 재검증: B2 「미확정」 02:16 늦은 항목 개방(루트는 Heartbeat로 밀고 카메라는 `BindToRenderStep(Last+1)`로 대상 고정)과 H2가 연 문이 `restart`·다음 날에 닫히는지 확인해 「결과」에 표로 기록. 고치지 않음
+- [x] B6 Play 재검증: B2 「미확정」 02:16 늦은 항목 개방(루트는 Heartbeat로 밀고 카메라는 `BindToRenderStep(Last+1)`로 대상 고정)과 H2가 연 문이 `restart`·다음 날에 닫히는지 확인해 「결과」에 표로 기록. 고치지 않음
 
 ## 기준선
 - 측정: 2026-12-09 05:50경, 플레이스 v104(저장 안 된 변경 없음), Rojo ON, Unity ready.
@@ -68,6 +68,9 @@
 - 대역 위치는 `DirectionLocal`에서 **PrimaryPart가 있는 Model**의 `PrimaryPart.Position`으로 읽을 것(상위 Model 피벗은 안 움직임). 서버→클라 연출 명령은 `Remotes.Direction.OnClientEvent`로 엿들으면 순서가 보인다.
 - 클라 로그는 `GetLogHistory()` **인덱스**로 새 줄만 읽을 것(문구로 거르면 앞서 나온 같은 줄이 빠짐). `target toilet.stall.outer.inside`는 이동하지 않음 — 대역 옆으로 HRP를 밀어 들어감.
 - B6은 같은 요령(Heartbeat로 루트 고정 + `BindToRenderStep(Last+1)`)을 쓰되, 시험 위치 바로 뒤에 벽이 없는지 먼저 볼 것.
+- B6 → 다음: 코드·인스턴스 변경 없음. 02:16 개방 확인됨. 보고 포커스 요령: JT 둘레 4방향 레이로 빈 쪽을 찾고, 머리에서 JT 높이별 레이로 가리지 않는 점(L-1은 +1.2 stud)을 겨눌 것. Dev 리모트는 `ReplicatedStorage.Shared.Remotes`(`Remotes` 바로 아래 아님).
+- 발견: H2가 연 문이 재시작·다음 날에도 열린 채 남음(Roblox엔 되돌리는 경로 없음). 유니티 `NightRunDriver.cs:198·315`는 `DoorRelay.RescanForNight`만 부르고 문을 닫는 코드는 못 찾음 → 유니티도 같은지(씬 재로드 여부 포함) 사용자가 확인한 뒤 고칠지 정할 것.
+- 고친다면 후보: `openDoorAhead`에서 연 문을 `entry.undo`에 넣기(재시작·다음 날 `clearAll`에서 닫힘) — 단, 유니티 정본과 맞는지 먼저.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -119,6 +122,16 @@
 | 120003 화장실 잠금 → 목격 시 풀림 | 확인 | 화장실 안(대역 옆 1 m)에서 `[연출] 화장실 문 잠금 — 51_DoorNarrowSolid (4)`, 소녀를 보자 Confront → `화장실 문 풀림` |
 - B5: rbx_check·Play 테스트 7종은 돌리지 않음(B2와 같은 이유: 바뀐 것 없음). 클라·서버 오류 로그 없음.
 - B5: 저장 안 함 — 플레이스 v121 유지. docs 로그에 2줄 추가.
+- B6: DevMode Play로 B2 「미확정」 02:16 개방과 H2 문 되돌림을 다시 확인했다(2026-12-09 측정, 플레이스 v121, 코드·인스턴스 변경 없음):
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 02:16 늦은 항목 개방 | 확인 | 5일차 L-1(135022, 도서관 의자) 앞 +X 4.5 stud(≈1.26 m)에 루트 고정, 카메라는 탁자에 안 가리는 JT 위쪽(+1.2 stud)을 겨눔. 서버 센서 로그 `GazeSample id="inspect.L-1"` 확인. 02:00: 포커스 없음, 보고 → `NotOpenYet` / 02:17: 3초 안에 `focus 135022` → 정상 보고 → `state=ReportedNormal` |
+| H2 문 → `restart` | 열린 채 남음 | 1일차 `enc 110002` → `[연출] RuleCue 110002`, `corridor.door.auto` 열림. `restart`(붙잡힘 없음, Kind None) 뒤에도 IsOpen=true |
+| H2 문 → 붙잡힘 재시작 | 코드로만(Play 미확인) | DevMode에 붙잡힘 수단이 없음. `NightRestarted` 구독은 `DirectionService.clearAll`(entry.undo)뿐인데 `openDoorAhead`는 undo를 넣지 않고 `DoorService`엔 초기화가 없음 → 열린 채 남을 것으로 추정 |
+| H2 문 → 다음 날 | **열린 채 남음** | `endnight` → `night 2` 뒤에도 `corridor.door.auto` IsOpen=true(열린 문 59개 중 1개). 다음 날 H2는 닫힌 문만 고르므로 지정 문을 다시 못 씀 |
+- B6: rbx_check·Play 테스트 7종은 돌리지 않음(B2·B5와 같은 이유). 클라·서버 오류 로그 0. Play 정지 후 편집 모드.
+- B6: 저장 안 함 — 플레이스 v121 유지. docs 로그에 2줄 추가.
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
@@ -141,6 +154,7 @@
 - B3: Studio 준비(`list_roblox_studios`)·검사·저장·docs 로그를 건너뜀. src·인스턴스를 건드리지 않는 조사라서, B2와 같은 이유. 메모에 「Release까지 최소 범위」를 권장으로 적었지만 결정은 사용자에게 남김.
 - B4: Studio 준비·검사·저장·§1·§2 갱신을 건너뜀 — B3과 같은 이유(src·인스턴스 변경 없음, 버전·다음 할 일이 그대로). 권장안은 A(덤프 확장 + regen)로 적었지만 결정은 사용자에게 남김.
 - B5: 저프레임 되돌아 달림·벽 막힘은 유니티와 같은 코드라 「버그」가 아니라 「참고」로 적음(1:1 이식 원칙). 실제 60fps에서 생기는지는 아침에 직접 확인 권장. 검사·저장·§1·§2는 B2와 같은 이유로 건너뜀.
+- B6: H2 문이 열린 채 남는 것을 「버그」가 아니라 「발견(사용자 판단)」으로 적음 — 유니티에서도 문을 닫는 코드를 찾지 못해 이식 차이인지 확정할 수 없음. 붙잡힘 재시작은 Play 수단이 없어 코드로만 판단. 검사·저장·§1·§2는 B2와 같은 이유로 건너뜀.
 - FIND_MORE: 추가 작업 ID를 B4·B5·B6으로 따로 붙임(스크립트가 ID로 단계를 구분하므로 겹치지 않게). Rojo OFF여도 돌 수 있도록 src를 고치지 않는 조사·Play 검증만 골랐다.
 
 ## 인스턴스 변경
