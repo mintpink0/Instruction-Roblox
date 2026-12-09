@@ -19,7 +19,7 @@
 - [x] B2 Play 미확인 항목 검증: 02:16 늦은 항목 개방·`endnight`·`restart`·재시작 이동·`ZoneExited`·배터리 10% 미만 사거리 5 m를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법과 원인 추정만 적고 고치지 않음.
 - [x] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
 - [x] B4 조사 메모만: 배터리 10% 미만 사거리 5 m 연결 누락(B2 발견) — 유니티 `FinalRuleRelay.cs:220`·`NightRun.Battery.cs:71`과 Roblox `SensorService.litTarget`·`BatteryRules.LowBeamRange`를 대조해 고칠 범위·영향 파일·필요한 테스트를 `night/notes/B4.md`에 정리(코드 수정 금지)
-- [ ] B5 Play 검증: S2a 모형 급습(120008 비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)과 S1a 소등 중 손전등 끔·R 거부·화장실 잠금을 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음
+- [x] B5 Play 검증: S2a 모형 급습(120008 비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)과 S1a 소등 중 손전등 끔·R 거부·화장실 잠금을 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음
 - [ ] B6 Play 재검증: B2 「미확정」 02:16 늦은 항목 개방(루트는 Heartbeat로 밀고 카메라는 `BindToRenderStep(Last+1)`로 대상 고정)과 H2가 연 문이 `restart`·다음 날에 닫히는지 확인해 「결과」에 표로 기록. 고치지 않음
 
 ## 기준선
@@ -64,6 +64,10 @@
 - B4 → 다음: 메모는 `night/notes/B4.md`. 함정 3개: `BatteryRules.LowBeamRange`가 **stud**(5/0.28)인데 `litTarget`은 m 공간에서 `InBeam`을 부름 / 수치가 손으로 적은 값(DT 390016 덤프 없음) / `BatteryService.Get`이 밤 전 0을 돌려줘서 그대로 쓰면 5 m가 됨(유니티는 배터리 없으면 8 m).
 - 권장 A: 덤프 `nightduty_rbx_coredump.cs:214` 옆에 `battery` 절(`Props(typeof(BatteryRules))`) → regen → `BatteryRules.BeamRange(charge)` 추가 → `SensorService.luau:367` 교체. B(5 m 하드코딩)는 규칙 위반이라 사용자 승인이 필요함.
 - Roblox엔 BatteryRules 테스트가 없음 → 유니티 `BatteryTests:63·:182` 대응 3건 추가. Rojo가 필요하므로 S3 뒤에 할 것.
+- B5 → 다음: 코드·인스턴스 변경 없음. 결과 표는 「결과」 B5. 손전등을 켠 채 오래 두면 배터리가 0이 되어 비춤 판정이 조용히 빠짐 → 서버에서 `DebugBattery = Vector2(1,2)`로 채우고 시작할 것.
+- 대역 위치는 `DirectionLocal`에서 **PrimaryPart가 있는 Model**의 `PrimaryPart.Position`으로 읽을 것(상위 Model 피벗은 안 움직임). 서버→클라 연출 명령은 `Remotes.Direction.OnClientEvent`로 엿들으면 순서가 보인다.
+- 클라 로그는 `GetLogHistory()` **인덱스**로 새 줄만 읽을 것(문구로 거르면 앞서 나온 같은 줄이 빠짐). `target toilet.stall.outer.inside`는 이동하지 않음 — 대역 옆으로 HRP를 밀어 들어감.
+- B6은 같은 요령(Heartbeat로 루트 고정 + `BindToRenderStep(Last+1)`)을 쓰되, 시험 위치 바로 뒤에 벽이 없는지 먼저 볼 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -100,6 +104,21 @@
 - B4: 유니티 `FinalRuleRelay.LitTarget`·`NightRun.BeamRange`·`BatteryRules.BeamRange`·`BatteryTests`와 Roblox `SensorService.litTarget`·`BatteryRules`·`BatteryService.Get`을 대조했다. 연결 누락에 더해 단위(stud)·손수정·nil→0 함정을 찾아 범위 A/B·영향 파일·테스트를 `night/notes/B4.md`에 정리.
 - B4: 조사만 해서 코드·인스턴스 변경이 없다. rbx_check·테스트를 돌리지 않았고 Studio도 쓰지 않았다(Rojo OFF).
 - B4: 저장 안 함 — 플레이스 v121 유지. docs 로그에 1줄 추가.
+- B5: DevMode Play로 S2a 모형 급습·S1a 소등/화장실 잠금을 확인했다(2026-12-09 측정, 플레이스 v121, 1일차, 코드·인스턴스 변경 없음):
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 120008 비춤(켜짐) → 달려옴 | 확인 | 5 m·15 m 모두 대면 직후 `[MannequinRush] 손전등에 비춰짐 — 달려옴`(LitRange 25 m), Snap 0.27초 뒤 달림 |
+| 120008 시야 밖/오래 버팀 → 달려옴 | 확인 | 카메라 고정이 풀린 순간 `시야에서 벗어남 — 달려옴`, 꺼짐으로 계속 보면 12초 뒤 `오래 버팀 — 달려옴` |
+| 켜짐 → 뚫고 점프스케어·넘어짐 | 확인(5 m) | `120008.release` 소리 → `[놀람] 넘어짐 — 120008`. `EncounterImpact.Hit`는 같은 콜백 앞줄이고 경고 없음 |
+| 꺼짐 → 스침 | 확인 | 3.2 m(<3.5)에서 옆으로 약 0.9 m 비킴, `120008.release`, 넘어짐 없음, 뒤에서 사라짐 |
+| 저프레임 이상 동작 | 참고(이식 차이 아님) | Studio 약 7.5fps에서 프레임당 1.9 m 이동 → ① 5 m: 1 stud 지나친 뒤 방향이 뒤집혀 왔던 쪽으로 달림 ② 15 m: 플레이어 뒤 문간 벽(-59.6)에 `blocked`가 걸려 1.5 m 앞에서 점프스케어 없이 사라짐. 유니티도 같은 식. 재현: 플레이어 뒤 0.5 m에 벽을 두고 프레임 제한 |
+| 120009 소등 순간 손전등 끔 | 확인 | 대면에서 `BlackoutDark`=true·캐릭터 `FlashlightOn`=false |
+| 소등 후 2.5초 켜기 막힘 | 확인 | 켜기 시도 거부, 2.5초 뒤 `BlackoutDark`=false → 켜기 됨 |
+| 소등 중 R 거부·갈던 중 취소 | 확인 | 충전 0.46에서 갈던 중 소등 → `BatterySwapping`=false·예비 1→2 복원. 소등 중 R 무시, 끝(약 9.6초)에 `SwapBlocked`=false → R 받음 |
+| 120003 화장실 잠금 → 목격 시 풀림 | 확인 | 화장실 안(대역 옆 1 m)에서 `[연출] 화장실 문 잠금 — 51_DoorNarrowSolid (4)`, 소녀를 보자 Confront → `화장실 문 풀림` |
+- B5: rbx_check·Play 테스트 7종은 돌리지 않음(B2와 같은 이유: 바뀐 것 없음). 클라·서버 오류 로그 없음.
+- B5: 저장 안 함 — 플레이스 v121 유지. docs 로그에 2줄 추가.
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
@@ -121,6 +140,7 @@
 - B2: 02:16 개방은 「미확정」으로 남기고 다른 항목으로 넘어감. 포커스 맞추기에 턴을 많이 써서 60턴 한도에 걸릴 위험이 있었음.
 - B3: Studio 준비(`list_roblox_studios`)·검사·저장·docs 로그를 건너뜀. src·인스턴스를 건드리지 않는 조사라서, B2와 같은 이유. 메모에 「Release까지 최소 범위」를 권장으로 적었지만 결정은 사용자에게 남김.
 - B4: Studio 준비·검사·저장·§1·§2 갱신을 건너뜀 — B3과 같은 이유(src·인스턴스 변경 없음, 버전·다음 할 일이 그대로). 권장안은 A(덤프 확장 + regen)로 적었지만 결정은 사용자에게 남김.
+- B5: 저프레임 되돌아 달림·벽 막힘은 유니티와 같은 코드라 「버그」가 아니라 「참고」로 적음(1:1 이식 원칙). 실제 60fps에서 생기는지는 아침에 직접 확인 권장. 검사·저장·§1·§2는 B2와 같은 이유로 건너뜀.
 - FIND_MORE: 추가 작업 ID를 B4·B5·B6으로 따로 붙임(스크립트가 ID로 단계를 구분하므로 겹치지 않게). Rojo OFF여도 돌 수 있도록 src를 고치지 않는 조사·Play 검증만 골랐다.
 
 ## 인스턴스 변경
