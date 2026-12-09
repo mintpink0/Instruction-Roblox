@@ -31,6 +31,7 @@
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
+- **S3a1 1회차 중단(2026-12-10 05:15, 사용자가 실행기 정지):** 고치다 만 src 4개 — `CorpseScene`·`DirectionController`·`ViolationScare`(client/Controllers)·`tests/DirectionFxTests`. 실행기 보고서 커밋에 같이 들어갔을 수 있어 git status가 깨끗해도 **이어서 끝낼 작업**으로 본다. Rojo로 Studio에도 들어가 있음. 유니티 원본과 대조해 이어 가거나, 틀렸으면 바로잡은 뒤 검사.
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
 - Studio id는 실행마다 바뀌므로 `list_roblox_studios`부터. 「테스트」 플레이스가 함께 떠 있을 수 있음 → 이름이 「야간 근무」인 것을 쓴다.
 - 새 연출 정리는 `DirectionService`의 `entry.undo`에 넣는다(중단·새 밤에서 같이 풀림).

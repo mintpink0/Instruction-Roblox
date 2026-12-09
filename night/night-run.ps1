@@ -15,7 +15,7 @@ param(
   [int]$MaxRuns = 999,
   [int]$RunTimeoutMin = 75,
   [int]$LimitWaitMin = 30,
-  [string]$Model = "sonnet",
+  [string]$Model = "opus",
   [string]$EscalateModel = "opus",
   [int]$MaxTurns = 60
 )
