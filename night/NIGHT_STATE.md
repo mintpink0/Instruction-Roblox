@@ -12,7 +12,7 @@
 - [x] S0 기준선 확인: Studio(야간 근무)·Unity·Rojo 연결 → Studio `DirectionService` 소스가 src와 같은지(CR 제외 바이트 수) → 편집 rbx_check → Play 서버 전체 테스트(+`DirectionFxTests`) → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
 - [x] P1 배터리 10% 미만 비춤 거리 연결(사용자 결정: 범위 A) — `night/notes/B4.md` §4 A 그대로: 덤프 `battery` 절 → regen-data → `BatteryRules.BeamRange(charge)`(m, 충전량 nil이면 기본) → `SensorService.litTarget` 연결 + 유니티 `BatteryTests:63·:84·:182` 대응 테스트. 연출 ④ `HallFigure`가 같은 함수를 쓰므로 S3보다 먼저.
 - [x] S0b 기준선 재확인(2026-12-10 밤 시작, v128 기대) — S0과 같은 절차. v128이 아니거나 숫자가 아래 「기준선」 P1 값과 다르면 기록만 하고 [x]. 코드 수정 없음.
-- [ ] S3a1 연출④ 시야 밖에서 사라지기 — 유니티 `Flow/Direction/UnseenDespawn.cs`(137줄, 62차) + `DirectionStage.cs` 호출 3곳(667·692 소년 `mob.boy`·751). 위반 놀람 `ViolationScare.Holds` 확인 포함.
+- [x] S3a1 연출④ 시야 밖에서 사라지기 — 유니티 `Flow/Direction/UnseenDespawn.cs`(137줄, 62차) + `DirectionStage.cs` 호출 3곳(667·692 소년 `mob.boy`·751). 위반 놀람 `ViolationScare.Holds` 확인 포함.
 - [ ] S3a2 연출④ 원거리 힐끗 — 유니티 `DirectionStage.cs` 1911행 부근 `TensionDirector.FakeGlimpse` 블록만.
 - [ ] S3a3 연출④ 복도 끝 모형 상시 서 있기 — 유니티 `Flow/Direction/HallFigure.cs`(297줄) + `DirectionStage.cs` 452·573·2127행(비춤 거리는 P1의 `BatteryRules.BeamRange` 사용).
 - [ ] S3b 연출④ 노란 얼굴 문 열기·접근 — 유니티 `DirectionStage.cs` 1225행(`fixedAt.RevealDoor`)·1529행 `RevealDoor` + `StageAnchor.cs`의 RevealDoor 필드. 기준점 자리는 MapData에 있는지 먼저 확인(없으면 `[!]` 데이터 없음).
@@ -31,7 +31,9 @@
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
-- **S3a1 1회차 중단(2026-12-10 05:15, 사용자가 실행기 정지):** 고치다 만 src 4개 — `CorpseScene`·`DirectionController`·`ViolationScare`(client/Controllers)·`tests/DirectionFxTests`. 실행기 보고서 커밋에 같이 들어갔을 수 있어 git status가 깨끗해도 **이어서 끝낼 작업**으로 본다. Rojo로 Studio에도 들어가 있음. 유니티 원본과 대조해 이어 가거나, 틀렸으면 바로잡은 뒤 검사.
+- **S3a1 완료(2026-12-10, v137) → 다음 S3a2:** 시야 밖 사라지기는 클라 `CorpseScene.Linger`/`Release`(lingering 목록, `D.UnseenAwaySeconds`·`UnseenMaxSeconds`) + `DirectionController.clear(id, finish)`가 담당. 표시는 모델 속성 `UnseenDespawn`(spawnStandIn: `mob.boy`·`mob.corpse`).
+- S3a2 `FakeGlimpse`는 `DirectionStage.cs` 1911행 부근만 읽을 것. 가짜 놀람 경로는 서버 `DebugForceFake`(Dev `enc fake.<id>`).
+- Play 확인: Dev 리모트 이름은 `Remotes.DevCommand`(`Dev` 아님). RunAllTests 직후엔 밤 상태가 흐트러져 `enc` 연출이 안 뜬 적 있음 → 스크린샷은 새 Play에서 `night` 뒤에.
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
 - Studio id는 실행마다 바뀌므로 `list_roblox_studios`부터. 「테스트」 플레이스가 함께 떠 있을 수 있음 → 이름이 「야간 근무」인 것을 쓴다.
 - 새 연출 정리는 `DirectionService`의 `entry.undo`에 넣는다(중단·새 밤에서 같이 풀림).
@@ -46,11 +48,17 @@
 
 - **S0b (2026-12-10 05시경):** 코드 수정 없음. Studio `DirectionService` = src(CR 제외 37,173바이트). 편집 rbx_check 실패 0/경고 1(같은 경고) · Play 서버 Sensor 44·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0 → v128 기준선과 동일. 편집 모드 PlaceVersion 표시는 134(저장본 v128 이후 로컬 표시값, 저장 안 함). Unity는 Pipeline 인스턴스 없음(에디터 꺼짐) — S0b 범위엔 불필요.
 
+- **S3a1 (2026-12-10 05시대):** 1회차 중단본(UnseenDespawn 지연 삭제·`ViolationScare.Holds`·테스트 2건)을 유니티와 대조해 이어받음. 빠진 두 곳 보탬 — 천장 구멍 시체(751) `UnseenDespawn` 표시, 중단(Aborted)이면 시체 즉시 지움(2143).
+  - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(DirectionFx 49→51, 나머지 기준선과 동일). 클라 오류 0.
+  - 저장: 플레이스 v137.
+
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
+- S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
 
 ## 스크린샷
 (구현 단계마다 최대 2장 — `night/shots/<단계ID>_<n>.jpg` 경로와 무엇이 보이는지 1줄)
+- S3a1 없음 — 보이지 않음: 「사라지기」는 정지 화면으로 안 보이고, RunAllTests 뒤 `enc 120002`가 대역을 세우지 않음(소년은 교실 안·자리 가려짐 조건). B5r에서 확인.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)

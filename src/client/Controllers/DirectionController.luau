@@ -16,6 +16,7 @@ local Debris = game:GetService("Debris")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CoreData = require(Shared.Core.CoreData)
 local ProgramCatalog = require(Shared.Core.ProgramCatalog)
+local EncounterScripts = require(Shared.Core.EncounterScripts)
 local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local DirectionSounds = require(Shared.DirectionSounds)
@@ -82,6 +83,9 @@ local function clear(id, finish)
 			w.destroyOnArrive = true
 		elseif CorpseScene.Owns(m) then
 			CorpseScene.Release(m) -- 보이는 동안은 남는다
+			if not finish then
+				m:Destroy() -- 중단(붙잡힘·재시작·04:00)은 바로 지운다(DirectionStage 2143)
+			end
 		elseif finish and m:GetAttribute("UnseenDespawn") then
 			CorpseScene.Linger(m, ViolationScare.Holds) -- 62차: 소년은 시야에서 벗어나야 사라진다
 		else
@@ -158,7 +162,8 @@ end
 
 local function spawnStandIn(data)
 	local model = buildStandIn(data.standIn, data.cframe)
-	if data.standIn == "mob.boy" then
+	-- 62차: 소년·천장 구멍 시체(소년 머리 박기 C2 교차)는 시야에서 벗어나야 사라진다(DirectionStage 692·751).
+	if data.standIn == "mob.boy" or data.standIn == EncounterScripts.CorpseStandIn then
 		model:SetAttribute("UnseenDespawn", true)
 	end
 	table.insert(stage(data.id).models, model)
