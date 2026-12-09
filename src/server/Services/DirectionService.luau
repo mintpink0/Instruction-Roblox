@@ -11,8 +11,9 @@
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
 	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾이는 것(FixedMobStare·model.neck)과 사망 컷신 중 숨기는 것은 아직 없음(상자 대역·컷신 없음).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
+	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림(DoorDuck)·사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 아직 없음(날짜별 연출 단계): CCTV 사람,
-	  창밖 얼굴(stage.window.man 덮어쓰기), 사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기(시체 제외), 시체 바퀴벌레·사다리 방 빛.
+	  사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기(시체 제외), 시체 바퀴벌레·사다리 방 빛.
 ]]
 
 local Players = game:GetService("Players")
@@ -290,6 +291,11 @@ local function clearAll(player, st)
 		release(player, st.hall.entry) -- 복도 끝 모형도 클라이언트 clearAll이 거둔다 — 다음 샘플에 다시 선다(sampleHall)
 		st.hall = nil
 	end
+	if st.window then
+		release(player, st.window.entry) -- 창밖 노란 얼굴도 거둔다 — 재시작이면 조우가 다시 세운다(WindowFace.OnRestarted)
+		st.window = nil
+	end
+	st.windowFled = false
 	send(player, "clearAll")
 end
 
@@ -472,11 +478,213 @@ local function sampleHall(player, st)
 	end
 end
 
+-- ── 창밖 노란 얼굴(WindowFace.cs, 84·85·103차) ─────────
+-- 창밖 노란 얼굴 밤(편성에 SuitMan)에 조우가 대역을 세울 때(Show) 블라인드 L-2 창 둘 중 플레이어에게 가까운 유리 칸 밖에 선다.
+-- 그 밤 내내 서 있고(조우의 clear가 지우지 않음 — 클라이언트 대역 id WINDOW_ID), 2초 이어서 보면(NightRun:WindowFaceFled) 창 앞을 가로질러 달아난다.
+-- 블라인드 창은 유니티 이름(JalousieE (6)·(7)) 대신 MapData 점검 상자 inspect.L-2 둘레의 JalousieE 메시로 찾는다. 못 찾으면 옛 북쪽 창 자리(stage.window.man).
+local WINDOW_ID = "window.face"
+local WINDOW_STAND_IN = "mob.windowman" -- WindowFace.StandInId
+local WINDOW_BLIND_NEAR = "inspect.L-2"
+local W = { -- WindowFace 상수(m)
+	OutsideDistance = 1.25, GlassInset = 0.78, SashOffset = 0.175, Scale = 1.3, FaceAhead = 0.25,
+	FeetBelowBlind = 3.47, HeadAboveBlindBottom = 0.04, MaxSlide = 0.25,
+}
+W.FaceDepth = W.OutsideDistance - W.GlassInset - W.FaceAhead
+local EXIT_SPEED, EXIT_MAX_SECONDS, EXIT_SIDE_MIN_CLEAR = 4.6, 2, 1.8 -- StandInExit.Speed·MaxSeconds·SideMinClear
+
+-- 블라인드 창 둘(L-2 점검 상자 둘레 6m의 JalousieE). 없으면 빈 표.
+local function blindWindows(player)
+	local near = SensorService.PointOf(WINDOW_BLIND_NEAR, player)
+	if not near then
+		return {}
+	end
+	local found = {}
+	for _, part in workspace:GetPartBoundsInRadius(near, S(6)) do
+		if string.find(part.Name, "JalousieE", 1, true) then
+			table.insert(found, part)
+		end
+	end
+	table.sort(found, function(a, b)
+		return (a.Position - near).Magnitude < (b.Position - near).Magnitude
+	end)
+	return found
+end
+
+local function bottomOf(part)
+	local cf, h = part.CFrame, part.Size / 2
+	return part.Position.Y - (math.abs(cf.RightVector.Y) * h.X + math.abs(cf.UpVector.Y) * h.Y + math.abs(cf.LookVector.Y) * h.Z)
+end
+
+-- 눈에서 그 점(창 면)까지 가리는 것이 없는지 — 창 면 바로 앞 0.25m는 보지 않는다(WindowFace.LineClear).
+local function lineClear(eye, at)
+	local d = at - eye
+	if d.Magnitude < S(0.1) then
+		return true
+	end
+	local r = cast(eye, d)
+	return r == nil or r.Distance >= d.Magnitude - S(0.25)
+end
+
+-- WindowFace.BlindWindowPose: nearest면 가려지지 않은 가까운 유리 칸 밖, 아니면 두 창 가운데 밖(소리 자리). 발 자리·안쪽 방향·블라인드 아랫단.
+local function blindWindowPose(player, nearest)
+	local windows = blindWindows(player)
+	if #windows == 0 then
+		return nil
+	end
+	local p = pose(player)
+	local inside = SensorService.CameraOf(player) or (p and p.root) or Vector3.zero
+	local fwd = flat(windows[1].CFrame.LookVector)
+	if fwd.Magnitude < 1e-2 then
+		return nil
+	end
+	fwd = fwd.Unit
+	local sum = Vector3.zero
+	for _, w in windows do
+		sum += w.Position
+	end
+	local center = sum / #windows
+	local outward = if fwd:Dot(flat(center - inside)) >= 0 then fwd else -fwd
+	local tangent = UP:Cross(outward)
+	local bottom = bottomOf(windows[1])
+	if not nearest then
+		local at = center + outward * S(W.OutsideDistance)
+		return Vector3.new(at.X, center.Y - S(W.FeetBelowBlind), at.Z), -outward, bottom
+	end
+	local bestPane, bestScore = nil, math.huge
+	for _, w in windows do
+		for _, s in { -1, 1 } do
+			local pane = w.Position + tangent * S(s * W.SashOffset) -- 문설주 양옆 유리 칸 둘
+			local probe = pane + outward * S(W.GlassInset)
+			probe = Vector3.new(probe.X, bottom - S(0.22), probe.Z)
+			local score = (probe - inside).Magnitude
+			if not lineClear(inside, probe) then
+				score += S(100)
+			end
+			if score < bestScore then
+				bestPane, bestScore = pane, score
+			end
+		end
+	end
+	local at = bestPane + outward * S(W.OutsideDistance)
+	local look = flat(bestPane + outward * S(W.GlassInset) - inside)
+	if look.Magnitude > S(0.1) then
+		look = look.Unit
+		local side = math.clamp(look:Dot(tangent) / math.max(0.35, look:Dot(outward)) * W.FaceDepth, -W.MaxSlide, W.MaxSlide)
+		at += tangent * S(side)
+	end
+	return Vector3.new(at.X, bestPane.Y - S(W.FeetBelowBlind), at.Z), -outward, bottom
+end
+
+local function removeWindow(player, st)
+	local wf = st.window
+	if wf then
+		st.window = nil
+		release(player, wf.entry)
+		send(player, "clear", { id = WINDOW_ID })
+	end
+end
+
+-- WindowFace.Place: 블라인드 칸 밖(머리 꼭대기를 블라인드 아랫단에 맞춤) · 응시 상자는 그 칸 앞 방 쪽(FitToBlindPane). 블라인드가 없으면 stage.window.man.
+local function placeWindow(player, st)
+	local entry = newEntry()
+	local feet, inward, bottom = blindWindowPose(player, true)
+	if not feet then
+		if not anchorById["stage.window.man"] then
+			warn("[WindowFace] 블라인드 창도 창밖 자리(stage.window.man)도 찾지 못했습니다.")
+			return
+		end
+		local at = spawnStandIn(player, entry, WINDOW_ID, WINDOW_STAND_IN, "stage.window.man", false, nil, FinalCues.WindowFaceTarget)
+		local p = pose(player)
+		local inward = p and flat(p.root - at) or Vector3.zero
+		st.window = { entry = entry, at = at, inward = inward.Magnitude > 0.01 and inward.Unit or Vector3.zAxis }
+		return
+	end
+	local shape = StandInShapes.Of(WINDOW_STAND_IN)
+	local top = (shape.CenterY + shape.Size.Y / 2) * W.Scale
+	feet = Vector3.new(feet.X, bottom + S(W.HeadAboveBlindBottom - top), feet.Z)
+	local face = feet + UP * S(top - 0.25 * W.Scale)
+	local aim = face
+	local eye = SensorService.CameraOf(player)
+	if eye then
+		local toEye = eye - face
+		local depth = toEye:Dot(inward)
+		local want = S(W.OutsideDistance + 0.12)
+		if depth > want then
+			aim = face + toEye * (want / depth)
+		end
+	end
+	table.insert(entry.targets, SensorService.AddRuntimeTarget(player, FinalCues.WindowFaceTarget, "Box", aim, Vector3.new(S(0.5), S(0.45), S(0.5))))
+	send(player, "spawn", { id = WINDOW_ID, standIn = WINDOW_STAND_IN, cframe = CFrame.lookAlong(feet, inward), scale = W.Scale, faceLight = true })
+	st.window = { entry = entry, at = feet, inward = inward }
+	print(("[WindowFace] 창밖에 노란 얼굴을 세움 @%d,%d,%d"):format(feet.X, feet.Y, feet.Z))
+end
+
+-- 허리 높이로 그쪽이 트인 거리(m, 최대 6 — StandInExit.Clear를 광선 하나로 근사).
+local function exitClear(at, dir)
+	local r = cast(at + UP * S(0.9), dir * S(6))
+	return r and UnityFrame.ToMeters(r.Distance) or 6
+end
+
+-- WindowFace.Flee → StandInExit.Leave(RunFar 끔): 좌·우 중 1.8m 넘게 트인 먼 쪽(창 앞을 가로질러), 없으면 뒤로. 다 걸으면 사라진다.
+local function fleeWindow(player, st)
+	local wf = st.window
+	st.window, st.windowFled = nil, true
+	release(player, wf.entry) -- 걷는 동안 응시 상자는 끈다
+	local right = UP:Cross(wf.inward)
+	local r, l = exitClear(wf.at, right), exitClear(wf.at, -right)
+	local dir, clearM
+	if math.max(r, l) >= EXIT_SIDE_MIN_CLEAR then
+		dir, clearM = if r >= l then right else -right, math.max(r, l)
+	else
+		dir = -wf.inward
+		clearM = exitClear(wf.at, dir)
+	end
+	local seconds = math.clamp((clearM - 0.4) / EXIT_SPEED, 0.35, EXIT_MAX_SECONDS)
+	send(player, "walk", { id = WINDOW_ID, from = wf.at, to = wf.at + dir * S(EXIT_SPEED * seconds), speed = EXIT_SPEED })
+	send(player, "clear", { id = WINDOW_ID, finish = true }) -- 끝점까지 걷고 스스로 사라진다
+	print("[WindowFace] 2초 응시 — 창밖 노란 얼굴이 달아남")
+end
+
+-- 센서 샘플마다(WindowFace.Update): 새 편성이면 거두고(창밖 밤이면 소리 자리를 블라인드 창 밖으로) · 창밖 밤이 아니면 거둠 · 2초 응시면 달아남.
+local function sampleWindow(player, st)
+	local run = st.run
+	local program = if run:IsNightActive() then run.Program else nil
+	if program ~= st.windowProgram then
+		st.windowProgram, st.windowFled = program, false
+		removeWindow(player, st)
+		if program ~= nil and program:HasEncounter(ProgramCatalog.SuitMan) then
+			local at = blindWindowPose(player, false)
+			if at then
+				StagePoints.Set("stage.window.man", UnityFrame.PointToUnity(at)) -- MoveSoundPoint(런타임 자리만)
+			end
+		end
+		return
+	end
+	if not st.window then
+		return
+	end
+	if not (program ~= nil and program:HasEncounter(ProgramCatalog.SuitMan)) then
+		removeWindow(player, st)
+	elseif run:WindowFaceFled() then
+		fleeWindow(player, st)
+	end
+end
+
 -- 70차: 복도 끝에 선 자 = 그 밤 내내 서 있는 모형 그대로(새로 세우지도, 지우지도 않는다 — DirectionStage 452·573·2127).
+-- 85차: 창밖 노란 얼굴 = 창밖에 세운 모형(그 밤 달아났으면 제 대역을 세운다 — DirectionStage 459·573·2101).
 local function placeOrBorrow(player, st, entry, script, e, p)
 	if e.SourceId == ProgramCatalog.HallEndFigure and st.hall then
 		send(player, "borrow", { id = e.SourceId, from = HALL_ID })
 		return st.hall.at
+	end
+	if e.SourceId == ProgramCatalog.SuitMan and not (st.windowFled or st.run:WindowFaceFled()) then
+		if not st.window then
+			placeWindow(player, st)
+		end
+		if st.window then
+			send(player, "borrow", { id = e.SourceId, from = WINDOW_ID })
+			return st.window.at
+		end
 	end
 	return placeMain(player, entry, script, e, p)
 end
@@ -1071,6 +1279,7 @@ function DirectionService.Start()
 			sampleToilet(player, st, feet)
 			sampleBoyExit(player, st, feet)
 			sampleHall(player, st)
+			sampleWindow(player, st)
 		end
 	end)
 

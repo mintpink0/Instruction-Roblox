@@ -402,6 +402,12 @@ function SensorService.BeamReaches(player, points)
 	return false
 end
 
+-- 마지막으로 받은 카메라 위치(stud). 아직 없으면 nil(WindowFace가 Camera.main 대신 쓴다).
+function SensorService.CameraOf(player)
+	local st = states[player]
+	return st and st.cam and st.cam.cf.Position or nil
+end
+
 -- ── 한 샘플(0.1초) ──
 local function sample(player, st, character, root, hum)
 	local feet, eye = bodyPoints(root, hum)

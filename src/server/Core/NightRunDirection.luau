@@ -13,6 +13,7 @@ local SensingRules = require(Shared.SensingRules)
 local CoreData = require(Shared.CoreData)
 local NetCompat = require(Shared.NetCompat)
 local F32 = require(Shared.F32)
+local FinalCues = require(Shared.FinalCues)
 local TensionDirector = require(script.Parent.TensionDirector)
 
 local E = CoreData.Encounter
@@ -234,6 +235,32 @@ return function(NightRun)
 		self:_flushDirection()
 		print("[NightRun] 밤새 서 있던 " .. encounterId .. " — 곧바로")
 		return true
+	end
+
+	-- ── 창밖 노란 얼굴 응시(유니티 NightRun.Lead.cs 208~229, 85차) ──
+	-- 창밖 노란 얼굴(FinalCues.WindowFaceTarget)을 이어서 WindowFleeSeconds초 보면 달아난다(그 밤 — 밤 시작·재시작마다 비운다).
+	NightRun.WindowFleeSeconds = 2
+
+	function NightRun:WindowFaceFled() return self._windowFled == true end
+	function NightRun:WindowGazeSeconds() return self._windowGaze or 0 end
+
+	function NightRun:_resetWindowGaze()
+		self._windowGaze = 0
+		self._windowFled = false
+	end
+
+	function NightRun:_windowGazeObserve(s)
+		if s.Kind ~= Vocabulary.SignalKind.GazeSample or self._windowFled then return end
+		if s.TargetId ~= FinalCues.WindowFaceTarget then
+			self._windowGaze = 0
+			return
+		end
+		self._windowGaze = F32.r((self._windowGaze or 0) + math.max(0, s.Value))
+		if self._windowGaze < NightRun.WindowFleeSeconds then return end
+		self._windowFled = true
+		print("[NightRun] 창밖 노란 얼굴을 " .. NightRun.WindowFleeSeconds .. "초 응시 — 달아남")
+		-- 2026-11-06: 달아나게 만들었다면 본 것이다 — 조우가 아직 대면 전이어도 끝낸다.
+		if self.Tension ~= nil then self.Tension:NotifySeenOutside(ProgramCatalog.SuitMan) end
 	end
 
 	-- ── 개발자 모드 ─────────────────────────────────────────

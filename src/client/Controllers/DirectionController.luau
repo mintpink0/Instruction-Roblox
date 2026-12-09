@@ -131,14 +131,15 @@ local function hiddenPart(parent, position)
 	return p
 end
 
-local function buildStandIn(standIn, cframe)
+local function buildStandIn(standIn, cframe, scale)
 	local shape = StandInShapes.Of(standIn)
+	scale = scale or 1
 	local model = Instance.new("Model")
 	model.Name = standIn
 	local body = Instance.new("Part")
 	body.Name = "Body"
-	body.Size = shape.Size / UnityFrame.MetersPerStud
-	body.CFrame = cframe * CFrame.new(0, S(shape.CenterY), 0)
+	body.Size = shape.Size * scale / UnityFrame.MetersPerStud
+	body.CFrame = cframe * CFrame.new(0, S(shape.CenterY * scale), 0)
 	body.Color = shape.Color
 	body.Material = Enum.Material.SmoothPlastic
 	body.Anchored = true
@@ -163,7 +164,22 @@ local function buildStandIn(standIn, cframe)
 end
 
 local function spawnStandIn(data)
-	local model = buildStandIn(data.standIn, data.cframe)
+	local model = buildStandIn(data.standIn, data.cframe, data.scale)
+	if data.faceLight then
+		-- 창밖 노란 얼굴(WindowFace.AddFaceLight): 얼굴 옆 위 앞에서 비추는 차가운 스포트 조명(그림자 없음). 유니티의 「이 모형만 비춤」 레이어는 없다.
+		local body = model.PrimaryPart
+		local face = body.Position + Vector3.new(0, body.Size.Y / 2 - S(0.22 * data.scale), 0)
+		local cf = body.CFrame
+		local host = hiddenPart(model, face + cf.RightVector * S(0.4) + Vector3.new(0, S(0.4), 0) + cf.LookVector * S(0.9))
+		host.CFrame = CFrame.lookAt(host.Position, face)
+		local light = Instance.new("SpotLight")
+		light.Color = Color3.new(0.78, 0.85, 1)
+		light.Brightness = 3
+		light.Range = S(3)
+		light.Angle = 45
+		light.Shadows = false
+		light.Parent = host
+	end
 	-- 62차: 소년·천장 구멍 시체(소년 머리 박기 C2 교차)는 시야에서 벗어나야 사라진다(DirectionStage 692·751).
 	if data.standIn == "mob.boy" or data.standIn == EncounterScripts.CorpseStandIn then
 		model:SetAttribute("UnseenDespawn", true)

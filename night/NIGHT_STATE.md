@@ -16,7 +16,7 @@
 - [x] S3a2 연출④ 원거리 힐끗 — 유니티 `DirectionStage.cs` 1911행 부근 `TensionDirector.FakeGlimpse` 블록만.
 - [x] S3a3 연출④ 복도 끝 모형 상시 서 있기 — 유니티 `Flow/Direction/HallFigure.cs`(297줄) + `DirectionStage.cs` 452·573·2127행(비춤 거리는 P1의 `BatteryRules.BeamRange` 사용).
 - [x] S3b 연출④ 노란 얼굴 문 열기·접근 — 유니티 `DirectionStage.cs` 1225행(`fixedAt.RevealDoor`)·1529행 `RevealDoor` + `StageAnchor.cs`의 RevealDoor 필드. 기준점 자리는 MapData에 있는지 먼저 확인(없으면 `[!]` 데이터 없음).
-- [ ] S3c1 연출④ 창밖 노란 얼굴(`stage.window.man` 덮어쓰기) — 유니티 `Flow/Direction/WindowFace.cs`(448줄) + `DirectionStage.cs` 459~462·573·2101행(2초 응시하면 달아남, 지우지 않음).
+- [x] S3c1 연출④ 창밖 노란 얼굴(`stage.window.man` 덮어쓰기) — 유니티 `Flow/Direction/WindowFace.cs`(448줄) + `DirectionStage.cs` 459~462·573·2101행(2초 응시하면 달아남, 지우지 않음).
 - [ ] S3c2 연출④ 사람 나무 자리 고르기·자라기 — 유니티 `Flow/Direction/HumanTreeGrowth.cs`(736줄)·`TreeSpots` + `DirectionStage.cs` 275~376·567·607·2093행. 크면 「자리 고르기+현관 복귀」까지만 하고 나머지는 「인계 메모」에 남긴 뒤 [x](남은 부분은 §4 미이식에 1줄).
 - [ ] P2 새 밤 시작 때 전체 문 초기 상태로 되돌리기(사용자 결정) — 유니티는 날마다 근무 씬을 새로 열어 문이 씬 초기 상태로 돌아감. Roblox: 서버 시작 때 Openable 문의 초기 열림/잠김 상태를 기억 → 새 밤 시작(`night`/다음 날)에 복원. **붙잡힘 재시작(`NightRestarted`)에서는 되돌리지 않음**(유니티 `NightRunDriver.OnNightRestarted` 295행과 1:1). Play: `enc 110002` → `endnight` → `night 2`에서 `corridor.door.auto` 닫힘 확인.
 
@@ -31,6 +31,11 @@
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
+- **S3c1 완료(2026-12-10, v143) → 다음 S3c2:** 창밖 노란 얼굴은 서버 `placeWindow`(조우 Present 때 `placeOrBorrow`) + 클라 대역 id `window.face`(SuitMan이 borrow) + `sampleWindow`(Sampled마다: 새 편성·창밖 밤 아님·달아남).
+- 응시 카운터는 Core `NightRun:_windowGazeObserve`(NightRunDirection) — `_beginCore`에서 `_resetWindowGaze`.
+- Dev 확인: `night 3`(창밖 밤 고정) → `enc 120014` → 얼굴 @74,9,62~63(밖) · 응시 상자 x≈69.3(방 쪽). 도서관 (63,9,63)에서 +X로 2초 보면 달아남.
+- S3c2 사람 나무도 같은 방식(DropPresented 573·Cleanup 2093 `HumanTreeGrowth.Owns`)으로 별도 클라 id + borrow를 쓰면 된다.
+- 도서관 창 앞 Play 스크린샷도 검게 나옴(DevLight On) — Play 스크린샷은 B5r에서 다른 방법.
 - **S3b 완료(2026-12-10, v142) → 다음 S3c1:** 문 열기는 서버 `spawnStandIn`에서 고정 자리 `RevealDoor`가 있으면 `revealDoor`(entry.undo로 닫기·재잠금). 대상 = `18_DoorWide (2)`(도서관 정문, JudgeId 없음).
 - `closedCenter`를 `spawnStandIn` 위로 옮김(화장실 문도 같은 함수 사용).
 - S3c1 `stage.window.man`은 MapData에 GazeProxy까지 있음(47.5,3.7,101.6). 유니티 `WindowFace.cs`는 448줄 — 줄 범위로 읽을 것.
@@ -75,6 +80,10 @@
   - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(기준선 v140과 동일). Play `night 2`→`enc 120006` Present에서 `18_DoorWide (2)` IsOpen=true → `night 2`(clearAll) 뒤 false.
   - 저장: 플레이스 v142.
 
+- **S3c1 (2026-12-10 08시대):** 유니티 `WindowFace.cs` + `NightRun.Lead` 창밖 응시(208~229)를 이식 — Core `WindowFaceFled`, 서버 블라인드 칸 고르기·머리 맞추기·응시 상자·소리 자리·달아나기(StandInExit.Leave 옆 걸음), 클라 1.3배·얼굴 스포트 조명. ProgramTests +5건(EightyFifthPassTests 157 대응 + 재시작).
+  - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(Program 323→328, 나머지 기준선과 동일). Play `night 3`→`enc 120014` → 창밖 세움(@74,1,63 발) → 2초 응시 → 「본 것으로 끝냄」·옆으로 5.4m 걷고 사라짐.
+  - 저장: 플레이스 v143.
+
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
@@ -83,6 +92,7 @@
 - S3a3: 오래 보면 목이 꺾이는 것(FixedMobStare 2.5초·`model.neck`)은 상자 대역에 목·머리 뼈가 없고 Core 응시 카운터도 없어 미이식(모형 에셋 단계). 사망 컷신 중 숨김도 컷신이 없어 뺌. `TriggerStanding`의 피날레 중 거절은 FinaleWatch가 없어 뺌. 개발자용 `DebugPlace`는 옮기지 않음.
 - S3a3: 유니티 `Lit()`의 Linecast(모형·플레이어에 맞으면 통과)는 서버 `firstSolid`(캐릭터 제외, 클라 대역은 서버에 없음) — 맵이 가리지 않으면 닿은 것으로 근사.
 - S3b: 문 찾기는 UnityPath 끝 이름 일치 + 수평 최단(MapData 위치). `door.open` 소리 위치는 유니티대로 문 피벗(바닥)+1.2m. 새 단위 테스트는 넣지 않음(서버 인스턴스 의존 — Play로 열림·닫힘 확인).
+- S3c1: 블라인드 창은 유니티 경로(`JalousieE (6)·(7)`)가 Roblox 맵에 없어 MapData `inspect.L-2` 둘레 6m의 `JalousieE` 메시 2개로 찾음(실측 x 69.74, z 57.45·62.44). 창 앞뒤 축은 메시 LookVector. 고개 돌림(DoorDuck)·사망 컷신 중 숨김은 상자 대역·컷신이 없어 뺌. 얼굴 조명은 「이 모형만 비춤」 레이어가 없어 일반 SpotLight. 달아날 때 「화면 밖이면 바로 지움」은 빼고 끝까지 걸은 뒤 지움, `SphereCastAll`은 광선 하나로 근사. `DebugPlace`는 옮기지 않음.
 
 ## 스크린샷
 (구현 단계마다 최대 2장 — `night/shots/<단계ID>_<n>.jpg` 경로와 무엇이 보이는지 1줄)
@@ -91,6 +101,7 @@
 
 - S3a3 없음(1장 촬영, 복사 안 함) — 보이지 않음: `night 4` 뒤 모형 서쪽 6m에서 모형을 보게 고정하고 Play DevLight On으로 찍었으나 HUD만 보이고 화면이 검음(복도 끝 비상구 쪽 조명·DevLight 범위 밖 추정). B5r에서 확인.
 - S3b 없음(1장 촬영, 복사 안 함) — 보이지 않음: `enc 120006`로 문 열린 상태에서 (38,12,47)→도서관 쪽을 찍었으나 HUD만 보이고 화면이 검음(Play 중 screen_capture 카메라 지정이 안 먹거나 조명 범위 밖 추정). B5r에서 확인.
+- S3c1 없음(1장 촬영, 복사 안 함) — 보이지 않음: `enc 120014`로 창밖 얼굴(74,9,62)이 선 상태에서 도서관 (64,10,61)→창 쪽을 찍었으나 HUD만 보이고 화면이 검음(앞 단계와 같은 증상 — Play 중 screen_capture 문제 추정).
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)

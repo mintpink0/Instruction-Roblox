@@ -12,6 +12,8 @@ local Vocabulary = require(Shared.Vocabulary)
 local DayFloor = require(Shared.DayFloor)
 local NetCompat = require(Shared.NetCompat)
 local Catalog = require(Shared.ProgramCatalog)
+local JudgeSignal = require(Shared.JudgeSignal)
+local FinalCues = require(Shared.FinalCues)
 local EventBus = require(Server.EventBus)
 local FearAxisSystem = require(Server.FearAxisSystem)
 local BandResolver = require(Server.BandResolver)
@@ -226,6 +228,24 @@ local function suiteNightRun()
 	check("standing/붙잡힘 중 거절", not s:TriggerStanding(Catalog.ModelRush))
 	s:RestartAfterCapture()
 	check("standing/재시작하면 다시", s:TriggerStanding(Catalog.ModelRush))
+
+	-- 85차: 창밖 노란 얼굴을 2초 이어서 보면 달아난다(유니티 EightyFifthPassTests 157~169) · 재시작하면 다시.
+	local w = NightRun.new(nil, 9)
+	w:BeginNight(2, function() return box.v end)
+	local function gaze(id, n)
+		for _ = 1, n do w:Send(JudgeSignal.Gaze(id, 0.1)) end
+	end
+	gaze(FinalCues.WindowFaceTarget, 19)
+	check("window/1.9초는 그대로", not w:WindowFaceFled())
+	gaze("", 1)
+	eq("window/눈을 떼면 처음부터", w:WindowGazeSeconds(), 0)
+	gaze(FinalCues.WindowFaceTarget, 19)
+	check("window/다시 1.9초", not w:WindowFaceFled())
+	gaze(FinalCues.WindowFaceTarget, 2)
+	check("window/2초 달아남", w:WindowFaceFled())
+	w.Axes:Apply(A.Layout, 100, "x", Space.None)
+	w:RestartAfterCapture()
+	check("window/재시작하면 다시", not w:WindowFaceFled() and w:WindowGazeSeconds() == 0)
 end
 
 local function suitePurity()

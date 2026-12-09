@@ -155,6 +155,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 	self.ShiftStarted = false -- 밤 시작·재시작마다 붙듦을 새로 건다(00:00이 아닌 체크포인트 재시작은 StartHeld가 거른다)
 	self._startHoldSeconds = 0
 	self._standingFired = {} -- 104차: 밤새 서 있던 것(모형 급습)도 다시(ResetStanding)
+	self:_resetWindowGaze() -- 85차: 재시작하면 창밖 노란 얼굴도 다시
 
 	self._currentSpace = Space.None
 	self._nightOpen = true
@@ -323,6 +324,7 @@ function NightRun:Send(signal)
 		if self.Orders then self.Orders:Observe(signal) end
 		self:_dutiesObserve(signal)
 		if not self:IsCaptured() and self.Final then self.Final:Dispatch(signal, judging) end
+		if not self:IsCaptured() then self:_windowGazeObserve(signal) end -- 85차: 창밖 노란 얼굴 2초 응시 → 달아남
 		if self.Tension then self.Tension:Observe(signal) end
 	end)
 	self.Axes:EndFrame()
