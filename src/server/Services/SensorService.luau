@@ -382,6 +382,26 @@ local function litTarget(player, character, origin, look)
 	return best
 end
 
+-- HallFigure.Lit: 마지막 샘플의 손전등 원뿔(배터리 사거리)이 가림 없이 이 점들(stud) 중 하나에 닿는지.
+-- 대역은 클라이언트에만 있어 서버 광선에 걸리지 않는다 — 막는 것은 맵뿐.
+function SensorService.BeamReaches(player, points)
+	local st = states[player]
+	local character = player.Character
+	if not (st and st.beamOrigin and character and FlashlightService.IsOn(player)) then
+		return false
+	end
+	local origin = st.beamOrigin
+	local range = BatteryRules.BeamRange(BatteryService.ChargeOrNil(player))
+	local originU, forwardU = UnityFrame.PointToUnity(origin), UnityFrame.DirToUnity(st.beamLook)
+	for _, point in points do
+		if SensingRules.InBeam(originU, forwardU, UnityFrame.PointToUnity(point), range)
+			and firstSolid(character, origin, point - origin, player.UserId) == nil then
+			return true
+		end
+	end
+	return false
+end
+
 -- ── 한 샘플(0.1초) ──
 local function sample(player, st, character, root, hum)
 	local feet, eye = bodyPoints(root, hum)
@@ -408,6 +428,7 @@ local function sample(player, st, character, root, hum)
 
 	-- ② PlayerSensors(50): 응시. 대상이 없어도 빈 ID로 반드시 보낸다.
 	local origin, look, up, fov, tablet = cameraState(st, root, eye)
+	st.beamOrigin, st.beamLook = origin, look
 	st.gazeId = probeGaze(character, origin, look, up, fov, tablet, player.UserId)
 	emit(player, JudgeSignal.Gaze(st.gazeId, STEP))
 	SensorService.Sampled:Fire(player, STEP, st.gazeId, feet, feetU)

@@ -154,6 +154,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 	end
 	self.ShiftStarted = false -- 밤 시작·재시작마다 붙듦을 새로 건다(00:00이 아닌 체크포인트 재시작은 StartHeld가 거른다)
 	self._startHoldSeconds = 0
+	self._standingFired = {} -- 104차: 밤새 서 있던 것(모형 급습)도 다시(ResetStanding)
 
 	self._currentSpace = Space.None
 	self._nightOpen = true

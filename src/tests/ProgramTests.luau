@@ -214,6 +214,18 @@ local function suiteNightRun()
 	run:BeginNight(1, function() return box.v end)
 	eq("nightrun/새 회차 1일차 덱 4장", #run.Program.Deck, ProgramDirector.RulesFor(1))
 	eq("nightrun/새 회차는 본 조우 없음", #run.Director:SeenEncounters(), 0)
+
+	-- 104차: 밤새 서 있던 조우(TriggerStanding) — 그날 서 있는 것만 · 한 시도에 한 번 · 재시작하면 다시.
+	local s = NightRun.new(nil, 9)
+	s:BeginNight(4, function() return box.v end)
+	check("standing/4일차 급습은 서 있지 않음", not s:TriggerStanding(Catalog.ModelRush))
+	s:BeginNight(5, function() return box.v end)
+	check("standing/5일차 급습 곧바로", s:TriggerStanding(Catalog.ModelRush))
+	check("standing/두 번째는 거절", not s:TriggerStanding(Catalog.ModelRush))
+	s.Axes:Apply(A.Layout, 100, "x", Space.None)
+	check("standing/붙잡힘 중 거절", not s:TriggerStanding(Catalog.ModelRush))
+	s:RestartAfterCapture()
+	check("standing/재시작하면 다시", s:TriggerStanding(Catalog.ModelRush))
 end
 
 local function suitePurity()

@@ -1,7 +1,8 @@
 -- NightRun에 붙이는 부분(유니티 NightRun.Direction.cs): 긴장 디렉터를 밤에 잇는다.
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 연출 알림은 Bus.DirectionEmitted로 나가고 판정 단서는 NightRun:Send로 들어간다.
 -- 아직 없음(그 시스템이 생기는 단계에서): 유도 문자·03:30 시계 붙듦 · 앞선 지시 문(EncounterGate) · 조우에 맞춘 점검 묶기 ·
---   그날의 빈 칸(SetWildcard) · CCTV 자리 채널 · 회피 불가 역설 · 밤새 서 있는 조우(TriggerStanding).
+--   그날의 빈 칸(SetWildcard) · CCTV 자리 채널 · 회피 불가 역설.
+--   TriggerStanding의 피날레 중 거절(_finale.Active)은 FinaleWatch가 없어 빠졌다.
 --   놓친 조우의 수칙 거두기(Missed)는 고정 편성 밤에는 일어나지 않아 옮기지 않았다.
 -- 연출 쪽이 켜는 것(기본 끔 — 유니티 코어 시험 흐름): EncounterSightGating · DeepInSpaceProbe · CorpseOnReport(+보고 키 알림 NoteReportHold).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
@@ -39,6 +40,7 @@ return function(NightRun)
 		self.CorpseOnReport = false
 		self._directionRng = NetCompat.NetRandom.new(if seed then seed + 3000 else Random.new():NextInteger(1, 2147483646))
 		self._flushingDirection = false
+		self._standingFired = {}      -- 밤새 서 있던 조우를 걸었는지(그 시도 안에서)
 		-- 감각 축이 오르면 긴장도에 싣는다(디버그·처벌 제외).
 		self.Axes.Raised:Connect(function(axis, amount, sourceId)
 			if self.Tension == nil or amount <= 0 or axis == A.Trust then return end
@@ -215,6 +217,23 @@ return function(NightRun)
 
 	function NightRun:EndEncounterWindow(encounterId)
 		return self.Tension ~= nil and encounterId ~= nil and encounterId ~= "" and self.Tension:CloseWindowNow(encounterId)
+	end
+
+	-- 104차: 그날 밤새 서 있는 것인지(4일차 복도 끝 모형 · 5일차 모형 급습 — NightProgram.Standing).
+	function NightRun:IsStandingTonight(encounterId)
+		return self._nightOpen and self.Program ~= nil and self.Program:IsStanding(encounterId)
+	end
+
+	-- 104차: 밤새 서 있던 조우를 곧바로 건다(연출 쪽 — 복도 끝 모형이 손전등을 받으면).
+	-- 그날 서 있는 것이 아니거나 이미 걸었거나 다른 조우가 진행 중이면 false. 걸었다는 기억은 밤 시작·재시작마다 비운다(_beginCore).
+	function NightRun:TriggerStanding(encounterId)
+		if not self._nightOpen or self:IsCaptured() or self.Tension == nil or not self:IsStandingTonight(encounterId) then return false end
+		if self._standingFired[encounterId] then return false end
+		if not self.Tension:StartNow(encounterId) then return false end
+		self._standingFired[encounterId] = true
+		self:_flushDirection()
+		print("[NightRun] 밤새 서 있던 " .. encounterId .. " — 곧바로")
+		return true
 	end
 
 	-- ── 개발자 모드 ─────────────────────────────────────────

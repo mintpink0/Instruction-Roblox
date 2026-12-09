@@ -2,12 +2,13 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·walk·rush·boyWait·bang·boyExit·clear·clearAll
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·boyWait·bang·boyExit·clear·clearAll
 	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
+	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾이는 것(FixedMobStare·model.neck)과 사망 컷신 중 숨기는 것은 아직 없음(상자 대역·컷신 없음).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
 아직 없음(날짜별 연출 단계): CCTV 사람,
 	  창밖 얼굴(stage.window.man 덮어쓰기), 사람 나무 자리, 원거리 힐끗(fake glimpse), 시야 밖에서 사라지기(시체 제외), 시체 바퀴벌레·사다리 방 빛.
@@ -284,6 +285,10 @@ local function clearAll(player, st)
 		end
 		table.clear(map)
 	end
+	if st.hall then
+		release(player, st.hall.entry) -- 복도 끝 모형도 클라이언트 clearAll이 거둔다 — 다음 샘플에 다시 선다(sampleHall)
+		st.hall = nil
+	end
 	send(player, "clearAll")
 end
 
@@ -344,6 +349,65 @@ local function placeMain(player, entry, script, e, p)
 		script.Placement == Placement.CeilingAhead, point, script.AnchorId)
 	entry.main = entry.targets[n + 1] -- 대역의 판정 대상(걷기 때 같이 옮긴다)
 	return at
+end
+
+-- ── 복도 끝 모형(HallFigure.cs) ─────────────────────────
+-- 그 밤 편성에 복도 끝에 선 자(4일차 서 있음)나 모형 급습(급습 대역이 서기 전까지)이 있으면 밤 내내
+-- RushHallSpot에 인체 모형이 복도(서쪽)를 보고 서 있다. 움직이지 않는다. 5일차는 손전등이 닿는 순간 모형 급습을 곧바로 건다.
+-- 클라이언트 대역 id는 HALL_ID(조우 ID와 따로)라 조우의 clear가 지우지 않는다. clearAll(새 밤·재시작·DayEnded)이 거두면 다음 샘플에 다시 세운다.
+local HALL_ID = "hall.figure"
+local HALL_STAND_IN = "mob.dummy.stand" -- HallFigure.StandInId
+local HALL_LIT_HEIGHTS = { 1.2, 1.65 } -- 손전등이 닿는지 재는 가슴·머리 높이(m, HallFigure.Lit)
+
+local function removeHall(player, st)
+	local hall = st.hall
+	if hall then
+		st.hall = nil
+		release(player, hall.entry)
+		send(player, "clear", { id = HALL_ID })
+	end
+end
+
+local function sampleHall(player, st)
+	local run = st.run
+	local program = if run:IsNightActive() then run.Program else nil
+	if program ~= st.hallProgram then
+		st.hallProgram, st.hallRushed = program, false
+		removeHall(player, st)
+	end
+	local P = ProgramCatalog
+	local standingRush = program ~= nil and program:IsStanding(P.ModelRush)
+	local rushNight = program ~= nil and (program:HasEncounter(P.ModelRush) or standingRush)
+	if rushNight and (st.presented[P.ModelRush] or st.staged[P.ModelRush]) then
+		st.hallRushed = true -- 급습 대역이 이 모형을 이어받는다(같은 자리에 둘이 겹치지 않게)
+	end
+	local want = program ~= nil
+		and (program:HasEncounter(P.HallEndFigure) or program:IsStanding(P.HallEndFigure) or (rushNight and not st.hallRushed))
+	if want and not st.hall then
+		local entry = newEntry()
+		local at = spawnStandIn(player, entry, HALL_ID, HALL_STAND_IN, EncounterScripts.RushHallAnchor, false, nil, FinalCues.HallFigureTarget)
+		st.hall = { entry = entry, at = at }
+	elseif not want and st.hall then
+		removeHall(player, st)
+	end
+	if st.hall and standingRush and not st.hallRushed and Vocabulary.Canonical(run:CurrentSpace()) == Space.Corridor then
+		local points = {}
+		for _, h in HALL_LIT_HEIGHTS do
+			table.insert(points, st.hall.at + UP * S(h))
+		end
+		if SensorService.BeamReaches(player, points) then
+			run:TriggerStanding(P.ModelRush) -- 104차: 빛을 받는 순간 곧바로
+		end
+	end
+end
+
+-- 70차: 복도 끝에 선 자 = 그 밤 내내 서 있는 모형 그대로(새로 세우지도, 지우지도 않는다 — DirectionStage 452·573·2127).
+local function placeOrBorrow(player, st, entry, script, e, p)
+	if e.SourceId == ProgramCatalog.HallEndFigure and st.hall then
+		send(player, "borrow", { id = e.SourceId, from = HALL_ID })
+		return st.hall.at
+	end
+	return placeMain(player, entry, script, e, p)
 end
 
 -- 고정 자리가 걷기(WalkTo)를 가지면 대면 때 걷기 시작(DirectionStage.StartWalk). 세워 둘 때는 걸을 쪽을 보고 서 있다(spawnStandIn).
@@ -500,7 +564,7 @@ local function present(player, st, e, p)
 		send(player, "boyWait", { id = id, seat = a and a.Position or pointOr(e.Point, p, 3) })
 		return
 	end
-	entry.at = placeMain(player, entry, script, e, p)
+	entry.at = placeOrBorrow(player, st, entry, script, e, p)
 	entry.gate = gateSpace[id]
 	local probe = { id = id }
 	if id == ProgramCatalog.YellowFace then
@@ -562,7 +626,7 @@ local function confront(player, st, e, p)
 	if id == ProgramCatalog.CctvPerson then
 		print("[연출] CCTV 사람 — CCTV 단계에서")
 	elseif script.StandIn ~= "" then
-		entry.at = entry.at or placeMain(player, entry, script, e, p)
+		entry.at = entry.at or placeOrBorrow(player, st, entry, script, e, p)
 		seesTarget = true
 		startWalk(player, entry, id, script)
 		if id == ProgramCatalog.ModelRush then
@@ -907,6 +971,7 @@ local function attach(player, run)
 		pickRed(player, st, program)
 	end)
 	run.Bus.NightRestarted:Connect(function()
+		st.hallRushed = false -- 재시작하면 급습도 다시 기다린다 — 모형도 다시 복도 끝에(HallFigure.OnRestarted)
 		clearAll(player, st)
 		if st.red then
 			st.red.inside = false -- 판정 책이 되돌렸다: 다시 들어서면 단서를 새로 보낸다
@@ -946,6 +1011,7 @@ function DirectionService.Start()
 			sampleRed(player, st, feet)
 			sampleToilet(player, st, feet)
 			sampleBoyExit(player, st, feet)
+			sampleHall(player, st)
 		end
 	end)
 

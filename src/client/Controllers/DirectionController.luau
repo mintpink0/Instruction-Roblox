@@ -78,7 +78,7 @@ local function clear(id, finish)
 		return
 	end
 	staged[id] = nil
-	for _, m in st.models do
+	for _, m in (if st.borrowed then {} else st.models) do
 		local w = walkers[m]
 		if finish and w and not w.arrived and w.length > 0.01 then
 			w.destroyOnArrive = true
@@ -555,6 +555,13 @@ end
 
 local handlers = {
 	spawn = spawnStandIn,
+	borrow = function(data)
+		-- 70차: 복도 끝에 선 자 = 밤 내내 서 있는 복도 끝 모형을 그대로 쓴다 — 이 조우의 clear는 모형을 지우지 않는다(DirectionStage 573·2127).
+		local from = staged[data.from]
+		if from and from.models[1] then
+			staged[data.id] = { models = { from.models[1] }, undo = {}, borrowed = true }
+		end
+	end,
 	corpseForeshadow = function(data)
 		local floor, top = CorpseScene.Spot()
 		if floor then
