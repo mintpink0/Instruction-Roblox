@@ -18,7 +18,7 @@
 - [!] B1 이번 밤 새 연출 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — Rojo 끊김(포트 34872 OFF, 1회차 10:35). 테스트 파일도 src라 Studio 반영·실행 불가
 - [x] B2 Play 미확인 항목 검증: 02:16 늦은 항목 개방·`endnight`·`restart`·재시작 이동·`ZoneExited`·배터리 10% 미만 사거리 5 m를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법과 원인 추정만 적고 고치지 않음.
 - [x] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
-- [ ] B4 조사 메모만: 배터리 10% 미만 사거리 5 m 연결 누락(B2 발견) — 유니티 `FinalRuleRelay.cs:220`·`NightRun.Battery.cs:71`과 Roblox `SensorService.litTarget`·`BatteryRules.LowBeamRange`를 대조해 고칠 범위·영향 파일·필요한 테스트를 `night/notes/B4.md`에 정리(코드 수정 금지)
+- [x] B4 조사 메모만: 배터리 10% 미만 사거리 5 m 연결 누락(B2 발견) — 유니티 `FinalRuleRelay.cs:220`·`NightRun.Battery.cs:71`과 Roblox `SensorService.litTarget`·`BatteryRules.LowBeamRange`를 대조해 고칠 범위·영향 파일·필요한 테스트를 `night/notes/B4.md`에 정리(코드 수정 금지)
 - [ ] B5 Play 검증: S2a 모형 급습(120008 비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)과 S1a 소등 중 손전등 끔·R 거부·화장실 잠금을 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음
 - [ ] B6 Play 재검증: B2 「미확정」 02:16 늦은 항목 개방(루트는 Heartbeat로 밀고 카메라는 `BindToRenderStep(Last+1)`로 대상 고정)과 H2가 연 문이 `restart`·다음 날에 닫히는지 확인해 「결과」에 표로 기록. 고치지 않음
 
@@ -61,6 +61,9 @@
 - B3 → 다음: 메모는 `night/notes/B3.md`. 핵심은 Patch/Hold만 옮기면 묶은 항목이 끝내 지시되지 않는다는 것. `ReleaseToiletOrder`·`ReleaseLeadOrders`(유니티 `NightRun.Orders.cs:395`, `NightRun.Lead.cs:90`)를 같이 옮겨야 함.
 - 삽입 지점: `NightRun.luau:_beginCore` 148~152행 사이(보정되면 `Board:Begin` 다시 호출), Release는 `_ordersTick` 280행 `Orders:Tick` 앞. CoreData 재생성은 필요 없음(`AfterOrder`·`ReportTriggerItem`이 이미 있음).
 - 사용자 결정 4개(범위·무작위 슬롯 분기·S3와의 순서·CCTV K-1)는 메모 §6에 있음. 결정 전에는 구현 단계를 잡지 말 것.
+- B4 → 다음: 메모는 `night/notes/B4.md`. 함정 3개: `BatteryRules.LowBeamRange`가 **stud**(5/0.28)인데 `litTarget`은 m 공간에서 `InBeam`을 부름 / 수치가 손으로 적은 값(DT 390016 덤프 없음) / `BatteryService.Get`이 밤 전 0을 돌려줘서 그대로 쓰면 5 m가 됨(유니티는 배터리 없으면 8 m).
+- 권장 A: 덤프 `nightduty_rbx_coredump.cs:214` 옆에 `battery` 절(`Props(typeof(BatteryRules))`) → regen → `BatteryRules.BeamRange(charge)` 추가 → `SensorService.luau:367` 교체. B(5 m 하드코딩)는 규칙 위반이라 사용자 승인이 필요함.
+- Roblox엔 BatteryRules 테스트가 없음 → 유니티 `BatteryTests:63·:182` 대응 3건 추가. Rojo가 필요하므로 S3 뒤에 할 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -94,6 +97,9 @@
 - B3: 유니티 `PatchPlanForProgram`·`HoldForProgram`과 하위 함수 6개, 묶은 항목을 푸는 쪽 2개를 읽었다. Roblox 현재 상태(있는 API·없는 함수·삽입 지점)·영향 파일·이식할 테스트 9건·사용자 결정 4개를 `night/notes/B3.md`에 정리.
 - B3: 조사만 해서 코드·인스턴스 변경이 없다. rbx_check·테스트는 돌리지 않았고 Studio도 쓰지 않았다(Rojo OFF).
 - B3: 저장 안 함 — 플레이스 v121 유지.
+- B4: 유니티 `FinalRuleRelay.LitTarget`·`NightRun.BeamRange`·`BatteryRules.BeamRange`·`BatteryTests`와 Roblox `SensorService.litTarget`·`BatteryRules`·`BatteryService.Get`을 대조했다. 연결 누락에 더해 단위(stud)·손수정·nil→0 함정을 찾아 범위 A/B·영향 파일·테스트를 `night/notes/B4.md`에 정리.
+- B4: 조사만 해서 코드·인스턴스 변경이 없다. rbx_check·테스트를 돌리지 않았고 Studio도 쓰지 않았다(Rojo OFF).
+- B4: 저장 안 함 — 플레이스 v121 유지. docs 로그에 1줄 추가.
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
@@ -114,6 +120,7 @@
 - B2: `save_place`·rbx_check·전체 테스트를 건너뜀. src와 인스턴스 변경이 없어 S0 때처럼 저장하거나 다시 검사할 대상이 없음(Play 중 위치·밤 상태 변경은 정지하면 사라짐). §1·§2 상태 줄도 그대로 둠(버전·다음 할 일이 바뀌지 않음).
 - B2: 02:16 개방은 「미확정」으로 남기고 다른 항목으로 넘어감. 포커스 맞추기에 턴을 많이 써서 60턴 한도에 걸릴 위험이 있었음.
 - B3: Studio 준비(`list_roblox_studios`)·검사·저장·docs 로그를 건너뜀. src·인스턴스를 건드리지 않는 조사라서, B2와 같은 이유. 메모에 「Release까지 최소 범위」를 권장으로 적었지만 결정은 사용자에게 남김.
+- B4: Studio 준비·검사·저장·§1·§2 갱신을 건너뜀 — B3과 같은 이유(src·인스턴스 변경 없음, 버전·다음 할 일이 그대로). 권장안은 A(덤프 확장 + regen)로 적었지만 결정은 사용자에게 남김.
 - FIND_MORE: 추가 작업 ID를 B4·B5·B6으로 따로 붙임(스크립트가 ID로 단계를 구분하므로 겹치지 않게). Rojo OFF여도 돌 수 있도록 src를 고치지 않는 조사·Play 검증만 골랐다.
 
 ## 인스턴스 변경
