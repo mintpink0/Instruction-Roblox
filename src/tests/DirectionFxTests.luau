@@ -39,6 +39,10 @@ local function run()
 	ScreenFx.Step(1.2)
 	eq("release 끝 → 0", ScreenFx.WeightOf(K.Suffocate), 0)
 
+	-- 1b. 놀람 중이 아니면 Holds는 거짓(UnseenDespawn 83차)
+	eq("Holds 놀람 아님", Scare.Holds(Instance.new("Model")), false)
+	eq("Holds nil", Scare.Holds(nil), false)
+
 	-- 2. 종류마다 가장 큰 세기
 	ScreenFx.ClearAll()
 	ScreenFx.Push("x", K.Wrongness, 0.6, 0, -1, 1)

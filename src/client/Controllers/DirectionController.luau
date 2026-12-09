@@ -82,6 +82,8 @@ local function clear(id, finish)
 			w.destroyOnArrive = true
 		elseif CorpseScene.Owns(m) then
 			CorpseScene.Release(m) -- 보이는 동안은 남는다
+		elseif finish and m:GetAttribute("UnseenDespawn") then
+			CorpseScene.Linger(m, ViolationScare.Holds) -- 62차: 소년은 시야에서 벗어나야 사라진다
 		else
 			m:Destroy()
 		end
@@ -155,7 +157,11 @@ local function buildStandIn(standIn, cframe)
 end
 
 local function spawnStandIn(data)
-	table.insert(stage(data.id).models, buildStandIn(data.standIn, data.cframe))
+	local model = buildStandIn(data.standIn, data.cframe)
+	if data.standIn == "mob.boy" then
+		model:SetAttribute("UnseenDespawn", true)
+	end
+	table.insert(stage(data.id).models, model)
 end
 
 local function bodyOf(id)
