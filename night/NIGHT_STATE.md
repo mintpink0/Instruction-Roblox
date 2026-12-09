@@ -16,7 +16,7 @@
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 - [!] B1 이번 밤 새 연출 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — Rojo 끊김(포트 34872 OFF, 1회차 10:35). 테스트 파일도 src라 Studio 반영·실행 불가
-- [ ] B2 Play 미확인 항목 검증: 02:16 늦은 항목 개방·`endnight`·`restart`·재시작 이동·`ZoneExited`·배터리 10% 미만 사거리 5 m를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법과 원인 추정만 적고 고치지 않음.
+- [x] B2 Play 미확인 항목 검증: 02:16 늦은 항목 개방·`endnight`·`restart`·재시작 이동·`ZoneExited`·배터리 10% 미만 사거리 5 m를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법과 원인 추정만 적고 고치지 않음.
 - [ ] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
 
 ## 기준선
@@ -51,7 +51,10 @@
 - 재개 방법: 사용자가 `rojo serve` 켠 뒤 S3a를 다시 돌리면, 위 변경을 유니티 `UnseenDespawn.cs`·`HallEndFigure`·FakeScare 블록과 대조 → DirectionFxTests → 전체 검사 → 저장 순으로 이어갈 것.
 - S3b 1회차 → 다음: Rojo OFF라 착수하지 않음(코드·인스턴스 변경 없음). git status가 깨끗함 → S3a 1회차 src 변경은 스크립트 stash에 있을 것. 사용자가 `rojo serve`를 켜고 stash를 복원해 S3a를 먼저 끝낸 뒤 S3b(유니티 `RevealDoor`)를 진행할 것(DirectionService 공유라 순서 지킴).
 - S3c 1회차 → 다음: Rojo OFF라 착수하지 않음(코드·인스턴스 변경 없음). 순서는 S3a(stash 복원) → S3b → S3c. Rojo가 꺼진 동안은 추가 작업 중 B3(조사 메모, src 수정 없음)만 진행할 수 있음.
-- B1 1회차 → 다음: Rojo OFF라 착수하지 않음(코드·인스턴스 변경 없음). 테스트(`src/server/DevTools/*Tests`)도 Rojo로 들어가야 돌릴 수 있음. Rojo가 켜지면 S3a~S3c를 먼저 끝낸 뒤 B1(S1a `BatteryService` 소등·화장실 잠금 테스트 후보 — 결정 기록 S1a 참고).
+- B1 1회차 → 다음: Rojo OFF라 착수하지 않음(코드·인스턴스 변경 없음). 테스트(`src/server/DevTools/*Tests`)도 Rojo로 들어가야 돌릴 수 있음. Rojo가 켜지면 S3a~S3c를 먼저 끝낸 뒤 B1(S1a `BatteryService` 소등·화장실 잠금 테스트 후보 — 결정 기록 S1a 참고).- B2 → 다음: 코드·인스턴스 변경 없음. 결과 표는 「결과」 B2. 배터리 5 m 연결 누락(`SensorService.litTarget` 367행이 항상 `SensingRules.BeamRange`) — 유니티 `FinalRuleRelay.cs:220`·`NightRun.Battery.cs:71` 참고해 고칠 단계 필요(사용자 결정).
+- 보고 포커스 확인 요령: `target`은 대상에서 7 stud(≈1.96 m)에 세워 `ReportRange` 2 m 경계라 포커스가 잘 안 잡힘. HRP를 옮기면 카메라 조작 모듈이 시선을 바꿔 응시가 빠짐 → 다음엔 Heartbeat로 루트를 밀고 카메라는 `BindToRenderStep(Last+1)`로 대상에 고정할 것.
+- 재시작 이동 확인은 축 잠김(붙잡힘)이 필요 — DevMode에 붙잡힘 명령이 없음. 위반 신호를 반복해 축 100을 만들거나 Dev 명령 추가가 필요.
+- 시계는 5일차 기준 게임 1분 ≈ 실제 1.4초 — `minute` 뒤 몇 초 기다리면 02:15→02:17로 넘어가니 경계 확인은 02:00 같은 먼 값과 비교할 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -70,6 +73,18 @@
 - S2b: 소년(120002) 자리가 화면에서 가려지면(교실 안) 앉히고 곧장 대면 → 사라질 때까지 머리 박기(상자 대역 숙임 8~46°, 박을 때 소리·화면 툭) · 3초 바라보면 놀람→증발 · 교실 나가면 덮침 · C2(110006) 위반이면 세 번 박고 엎드림. DevMode Play로 앉힘·머리 박기·나가기 덮침 확인, 오류 0.
 - S2b: 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0.
 - S2b: `save_place` → 플레이스 **v121**(DevLight Off 후).
+- B2: DevMode Play로 Play 미확인 6항목을 확인했다(2026-12-09 측정, 플레이스 v121, 코드·인스턴스 변경 없음):
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 02:16 늦은 항목 개방 | 미확정 | 5일차 늦은 항목 L-1·L-5를 02:00에 보고하면 `NotOpenYet`. 그런데 포커스가 비어 있는 상태(id="")의 거부라 증거가 약함. 02:16 뒤 포커스는 거리 2 m 경계와 시선 문제로 일정하게 재현되지 않음. 코드(`Board:IsOpen` 133행)는 `minute >= Call2(136)` |
+| `endnight` | 확인 | 정산 HUD(`summary` total=5, day=2)가 오고 `plan`이 「닫힘」 |
+| `restart` | 부분 | 붙잡힘이 없으면 Kind=0(None)·횟수 0·시계와 위치 그대로. 코드 설계대로임 |
+| 재시작 이동 | 미확인 | 축 잠김이 필요한데 DevMode에 붙잡힘 명령이 없음 |
+| `ZoneExited` | 확인 | `toilet.stall.outer.inside` 들어갈 때 ZoneEntered, 나올 때 ZoneExited를 서버 센서 로그로 확인 |
+| 배터리 10% 미만 5 m | **버그(연결 누락)** | `SensorService.litTarget`이 항상 `SensingRules.BeamRange`(8 m)를 씀. `BatteryRules.LowBeamRange`를 읽는 곳이 없음(유니티 `FinalRuleRelay.cs:220`은 `NightRun.BeamRange` → 10% 미만이면 5 m). 재현: 배터리 <10%에서 rule.* 기준점을 5~8 m 거리로 비추면 Roblox만 LitTarget이 잡힘. 고치지 않음 |
+- B2: rbx_check와 Play 테스트 7종은 돌리지 않음(바뀐 것 없음, 아래 결정 기록). 클라·서버 오류 로그 없음.
+- B2: 저장 안 함 — 플레이스 v121 유지. docs 로그에 2줄 추가.
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
@@ -87,6 +102,8 @@
 - S3b(1회차): 유니티 조사·Studio 확인도 하지 않고 바로 막음 — S3a가 미완이라 DirectionService 기준 코드가 확정되지 않았고, Rojo OFF라 구현해도 검사·저장할 수 없음.
 - S3c(1회차): 같은 이유로 바로 막음 — S3a·S3b 미완(DirectionService 공유), Rojo OFF.
 - B1(1회차): Studio 확인 없이 바로 막음 — 테스트 추가도 src 수정이라 지시상 Rojo 끊김으로 막는 대상이고, 새 연출 코드(S3a 이후)도 아직 확정 전.
+- B2: `save_place`·rbx_check·전체 테스트를 건너뜀. src와 인스턴스 변경이 없어 S0 때처럼 저장하거나 다시 검사할 대상이 없음(Play 중 위치·밤 상태 변경은 정지하면 사라짐). §1·§2 상태 줄도 그대로 둠(버전·다음 할 일이 바뀌지 않음).
+- B2: 02:16 개방은 「미확정」으로 남기고 다른 항목으로 넘어감. 포커스 맞추기에 턴을 많이 써서 60턴 한도에 걸릴 위험이 있었음.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
