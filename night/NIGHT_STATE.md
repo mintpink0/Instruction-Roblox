@@ -10,7 +10,7 @@
 - [x] S1b 연출② 발소리(소리 키만) + C4 등 재질 물들임·흔들림
 - [x] S2a 연출③ 걷기·달려오기·덮치기 + 화면 효과
 - [x] S2b 연출③ 소년 앉히기(자리 가려질 때)·머리 박기
-- [ ] S3a 연출④ 원거리 힐끗·시야 밖에서 사라지기·복도 끝 모형 상시 서 있기
+- [!] S3a 연출④ 원거리 힐끗·시야 밖에서 사라지기·복도 끝 모형 상시 서 있기 — Rojo 끊김(포트 34872 OFF, 2회차 10:34). src 변경이 Studio에 반영되지 않아 검사·저장 불가
 - [ ] S3b 연출④ 노란 얼굴 문 열기(`RevealDoor`)·접근
 - [ ] S3c 연출④ 창밖 얼굴(`stage.window.man` 덮어쓰기)·사람 나무 자리 고르기
 
@@ -47,6 +47,8 @@
 - S2b에서 만든 Luau: 새 클라 `BoyHeadBang`(Angle·JoltFor 순수 계산, Update) · `DirectionController`(`boyWait`·`bang`·`boyExit`, `boySeatHidden`·`boyWatched`·`boyScare`) · `DirectionService`(`onBoyHidden`·`sampleBoyExit`·`FinalRuleSettled` 110006) · 테스트 `DirectionFxTests` 49건.
 - Play 확인 요령: `night 1` → `enc 120002` → 서버에서 교실 1-3 상자 가운데(자리 바로 옆)로 옮기고 자리를 등지면 앉힘. 교실 상자 밖 ±X/±Z 8 stud로 옮기면 덮침. 클라 로그는 Client `LogService:GetLogHistory()`로 읽을 것(get_console_output엔 서버만).
 - execute_luau에서 클라 모듈을 require하면 별도 인스턴스라 `ViolationScare.Busy` 같은 상태는 못 읽는다.
+- S3a 2회차 → 다음: Rojo serve가 OFF라 막음(Studio는 편집 모드·정상, 인스턴스 변경 없음). 1회차가 남긴 src 변경(새 `DistantGlimpse.luau`, `CorpseScene`·`DirectionController`·`ViolationScare`·`DirectionService`·`DirectionFxTests` 수정)은 검토·검사 전 상태 그대로 둠.
+- 재개 방법: 사용자가 `rojo serve` 켠 뒤 S3a를 다시 돌리면, 위 변경을 유니티 `UnseenDespawn.cs`·`HallEndFigure`·FakeScare 블록과 대조 → DirectionFxTests → 전체 검사 → 저장 순으로 이어갈 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -77,6 +79,8 @@
 - S2a(2회차): 1회차 코드를 그대로 받아들이고 DevMode Play로 급습 동작은 확인하지 않음 — 턴 한도로 끊긴 전례가 있어 검사·저장을 먼저 끝냄. 근거: 상수 14개 유니티 일치, 순수 계산 테스트 30/0, 클라 오류 0.
 - S2b: 머리 박기는 유니티의 **옛 절차 꺾기 경로**(아트 동작 없음: 0.81초 주기·속도 1, 빨라짐·불규칙 박자·멈춤·고개 돌림 없음)를 이식 — Roblox 대역이 상자 하나라 아트 동작 경로를 쓸 수 없음. 상자 전체를 골반 높이(0.51m)를 축으로 숙임. 아트 대역이 생기면 동작 경로로 바꿀 것.
 - S2b: 머리 소리 최소 거리 8m·3D 60%는 소리 표가 비어 있어 넣지 않음(`playNow`가 거리 인자를 안 받음). 위반 놀람의 `ViolationScare.Holds` 확인과 소년 `UnseenDespawn`(시야 밖에서 사라지기)은 S3a 범위로 남김.
+
+- S3a(2회차): 1회차 src 변경을 검토하거나 고치지 않고 바로 막음. Rojo가 꺼져 있으면 Studio에서 검사할 수 없고, 지시상 Rojo를 직접 켤 수 없음.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
