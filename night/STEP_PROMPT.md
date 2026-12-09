@@ -22,7 +22,7 @@ Open Cloud 업로드·게시, `generate_*`·`insert_asset`·이미지 업로드,
 2. **Studio 준비:** `list_roblox_studios` → `get_studio_state`. Play 중이면 정지한다(직전 실행이 끊긴 흔적).
 3. **끊긴 작업 처리:** 「실행 정보」의 git status에 `src` 변경이 있으면 직전 실행이 중간에 끊긴 것이다. 그 변경을 이어서 끝낸다.
 4. **구현:** 유니티 원본(`G:\NCAI_BrokenCompass\horror house`)에서 해당 클래스만 Grep이나 줄 범위로 읽고 1:1로 이식한다. 구현 중에는 바뀐 대상의 단위 테스트만 돌린다. 데이터 재생성이 필요하면 regen-data 절차를 따른다. 항목이 사라지지 않고 테스트가 통과하면 확인 없이 반영해도 된다.
-5. **검사(단계 끝에 한 번):** 편집 모드 rbx_check(Clone 방식) → Play 시작 → 서버에서 `CoreTests`·`SensorTests`(새 Play에서)·`InspectionTests`·`ProgramTests`·`FinalRuleTests`·`DutyTests`·`TensionTests`와 이번에 늘린 테스트 → Play 정지. 「기준선」과 비교한다.
+5. **검사(단계 끝에 한 번):** 편집 모드 rbx_check(Clone 방식, 맵·구조만) → Play 시작 → 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(8종; 새 테스트 모듈은 `RunAllTests`의 `SUITES`에 추가) → Play 정지. 「기준선」과 비교한다.
 6. **통과**(rbx_check 실패 0, 기준선 대비 새 실패 0):
    - DevLight Off 확인 → `save_place` → 버전을 확인한다.
    - `NIGHT_STATE.md`: 단계 줄을 `[x]`로 바꾸고, 「결과」에 3줄, 「인계 메모」에 다음 단계용 5줄 이내를 적는다. 바꾼 인스턴스가 있으면 「인스턴스 변경」에 적는다.

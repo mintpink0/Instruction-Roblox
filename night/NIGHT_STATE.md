@@ -7,8 +7,8 @@
 > Rojo가 꺼지면 실행기가 단계를 돌리지 않고 기다린다. 단계 중에 Rojo가 꺼진 것을 알면 src를 더 고치지 말고 `[!] Rojo 끊김`으로 막는다.
 
 ## 단계
-- [ ] S0 기준선 확인: Studio(야간 근무)·Unity·Rojo 연결 → Studio `DirectionService` 소스가 src와 같은지(CR 제외 바이트 수) → 편집 rbx_check → Play 서버 전체 테스트(+`DirectionFxTests`) → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
-- [ ] P1 배터리 10% 미만 비춤 거리 연결(사용자 결정: 범위 A) — `night/notes/B4.md` §4 A 그대로: 덤프 `battery` 절 → regen-data → `BatteryRules.BeamRange(charge)`(m, 충전량 nil이면 기본) → `SensorService.litTarget` 연결 + 유니티 `BatteryTests:63·:84·:182` 대응 테스트. 연출 ④ `HallFigure`가 같은 함수를 쓰므로 S3보다 먼저.
+- [x] S0 기준선 확인: Studio(야간 근무)·Unity·Rojo 연결 → Studio `DirectionService` 소스가 src와 같은지(CR 제외 바이트 수) → 편집 rbx_check → Play 서버 전체 테스트(+`DirectionFxTests`) → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
+- [x] P1 배터리 10% 미만 비춤 거리 연결(사용자 결정: 범위 A) — `night/notes/B4.md` §4 A 그대로: 덤프 `battery` 절 → regen-data → `BatteryRules.BeamRange(charge)`(m, 충전량 nil이면 기본) → `SensorService.litTarget` 연결 + 유니티 `BatteryTests:63·:84·:182` 대응 테스트. 연출 ④ `HallFigure`가 같은 함수를 쓰므로 S3보다 먼저.
 - [ ] S3a1 연출④ 소년 시야 밖에서 사라지기 — 유니티 `Flow/Direction/UnseenDespawn.cs`(62차) + 120002 대면의 `UnseenDespawn.Mark`. 위반 놀람 `ViolationScare.Holds` 확인 포함.
 - [ ] S3a2 연출④ 원거리 힐끗 — 유니티 `DirectionStage.cs` FakeScare(`TensionDirector.FakeGlimpse`) 블록.
 - [ ] S3a3 연출④ 복도 끝 모형 상시 서 있기 — 유니티 `Flow/Direction/HallFigure.cs`(비춤 거리는 P1의 `BatteryRules.BeamRange` 사용).
@@ -22,7 +22,8 @@
 
 ## 기준선
 - 지난 측정: 2026-12-09 06:21경, 플레이스 v121 — 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0. S0에서 다시 재서 갱신한다.
-- 실행 팁: 편집 rbx_check·Play 전체 테스트 모두 `task.spawn` + `_G` 값 읽기로 돌려야 「Target is not reachable」이 안 난다. 편집 rbx_check는 RbxCheck Clone을 require하면 함수가 돌아온다 → `task.spawn`으로 호출하고 콘솔에서 읽는다.
+- **S0 (2026-12-09 낮, 대화 세션):** v121 그대로 — Studio `DirectionService` = src (CR 제외 37,173바이트) · 편집 rbx_check 실패 0/경고 1(같은 경고 4개 기준점) · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0. Unity ready, 콘솔 에러 0(CLI 호출 기록 1건 제외).
+- 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
@@ -33,6 +34,9 @@
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
+- **P1 (2026-12-09 낮):** 덤프 `battery` 절 + `core_payload.py` `Battery` → CoreData에 `Battery` 블록(추가만) · `BatteryRules.LowBelow/LowBeamRange`를 CoreData 참조(m)로, `BeamRange(charge)` 추가(nil이면 기본) · `BatteryService.ChargeOrNil` · `SensorService.litTarget` 연결 · SensorTests +6건(BatteryTests:63·:84·:182 대응).
+  - Play 서버 8종 실패 0(Sensor 44). rbx_check 분리 뒤 편집 rbx_check 실패 0/경고 1(재시작 없이), `RunAllTests` 8종 실패 0. Play 실제 조준(배터리 <10%·5~8 m) 확인 안 함 → B5r.
+  - 저장: 플레이스 v128(rbx_check 분리 포함).
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)

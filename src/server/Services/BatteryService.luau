@@ -39,6 +39,11 @@ function BatteryService.Get(player)
 	return charge[player] or 0, player:GetAttribute("BatterySpare") or 0
 end
 
+-- 충전량 그대로(밤 전·초기화 전이면 nil). 유니티 `_battery == null` 구분용.
+function BatteryService.ChargeOrNil(player)
+	return charge[player]
+end
+
 function BatteryService.ResetNight(player)
 	swapGen[player] = (swapGen[player] or 0) + 1
 	charge[player] = 1

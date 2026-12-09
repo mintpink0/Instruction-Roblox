@@ -3,6 +3,10 @@
 	정본(유니티): BatteryRules.cs, FlashlightPower.cs(SwapBlockCharge 등).
 ]]
 
+local CoreData = require(script.Parent.Parent.Core.CoreData)
+local F32 = require(script.Parent.Parent.Core.F32)
+local SensingRules = require(script.Parent.Parent.Core.SensingRules)
+
 local BatteryRules = {
 	FullSeconds = 160, -- 켜 둔 동안만 닳는다
 	PocketMax = 2,
@@ -11,10 +15,10 @@ local BatteryRules = {
 	SwapKey = Enum.KeyCode.R,
 
 	DimBelow = 0.30,
-	LowBelow = 0.10,
+	LowBelow = CoreData.Battery.LowBelow, -- DT 390248
 	DimIntensity = 0.45,
 	DimRange = 0.60,
-	LowBeamRange = 5 / 0.28, -- 비춤 판정 거리(위험 구간), stud
+	LowBeamRange = CoreData.Battery.LowBeamRange, -- DT 390016 비춤 판정 거리(위험 구간), m — stud 변환은 UnityFrame에서만
 	FakeFlickerMinCharge = 0.5, -- 이보다 낮으면 연출의 「손전등 끊김」을 내지 않음
 	UnlockedLockers = 3,
 
@@ -67,6 +71,15 @@ function BatteryRules.FlickerGap(charge)
 		return 3, 6
 	end
 	return 10, 20
+end
+
+-- 비춤 판정 거리(m). 유니티 NightRun.BeamRange + BatteryRules.BeamRange:
+-- 배터리 상태가 없으면(charge nil, 밤 전) 기본 사거리, 위험 구간(엄격한 <)이면 LowBeamRange.
+function BatteryRules.BeamRange(charge)
+	if charge ~= nil and F32.r(charge) < F32.r(BatteryRules.LowBelow) then
+		return F32.r(BatteryRules.LowBeamRange)
+	end
+	return SensingRules.BeamRange
 end
 
 -- HUD 칸 수(0~3)

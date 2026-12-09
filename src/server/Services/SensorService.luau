@@ -38,6 +38,8 @@ local JudgeSignal = require(Core.JudgeSignal)
 local SensingRules = require(Core.SensingRules)
 local DoorService = require(script.Parent.DoorService)
 local FlashlightService = require(script.Parent.FlashlightService)
+local BatteryService = require(script.Parent.BatteryService)
+local BatteryRules = require(Shared.Config.BatteryRules)
 
 local K = Vocabulary.SignalKind
 local Space = Vocabulary.SpaceId
@@ -350,11 +352,12 @@ end
 SensorService.ProbeGaze = probeGaze
 
 -- FinalRuleRelay.LitTarget: 손전등이 켜져 있으면 원뿔 15·사거리 안에서 가려지지 않은 rule.* 기준점 중 가장 가까운 것.
--- 베터리 10% 미만일 때 5 m(NightRun.BeamRange)는 밤 상태가 생기는 P3에서 연결한다.
+-- 사거리는 NightRun.BeamRange와 같게 배터리 충전량으로 정한다(BatteryRules.BeamRange, m).
 local function litTarget(player, character, origin, look)
 	if not FlashlightService.IsOn(player) then
 		return ""
 	end
+	local range = BatteryRules.BeamRange(BatteryService.ChargeOrNil(player))
 	local originU, forwardU = UnityFrame.PointToUnity(origin), UnityFrame.DirToUnity(look)
 	local slack = UnityFrame.ToStuds(BEAM_PROP_SLACK_METERS)
 	local best, bestD = "", math.huge
@@ -364,7 +367,7 @@ local function litTarget(player, character, origin, look)
 		end
 		local point = c.inst.Position
 		local pointU = UnityFrame.PointToUnity(point)
-		if not SensingRules.InBeam(originU, forwardU, pointU, SensingRules.BeamRange) then
+		if not SensingRules.InBeam(originU, forwardU, pointU, range) then
 			continue
 		end
 		local d = (pointU - originU).Magnitude

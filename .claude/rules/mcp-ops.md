@@ -8,7 +8,7 @@
   - Studio `time()` is slow—use Heartbeat `dt` for accumulators, `os.clock()` for elapsed timing.
 - **`require` cache traps:**
   - In Play mode, `execute_luau`'s `require` loads a **separate module instance** from live game -> test by firing Remotes from Client and inspecting Server console/attributes.
-  - In Edit mode, `require` caches old module source -> `Clone` test modules with a new name before requiring. If a cached dependency (e.g., `CoreData`) gained new keys, Edit-mode Clone won't see them until Studio restarts -> run `require(ServerStorage.DevTools.<Test>).run()` on Play Server instead.
+  - In Edit mode, `require` caches old module source (even dependencies of a Clone, e.g. `CoreData`, until Studio restarts). So **unit tests never run in Edit mode** — `rbx_check` (Edit) checks map/structure only; tests run on Play Server via `RunAllTests`. No Studio restart needed.
 - `multi_edit` is Edit-mode only. Long console logs truncate from the top (`get_console_output` returns tail). Key tests use `user_keyboard_input` (Client).
 - **Open Cloud uploads:** creator `userId 7158639061`. Upload **one at a time**; wait 20–30s and poll `/assets/v1/operations/<id>` 1–2 times max. Never repeat a failed method.
 
@@ -20,6 +20,7 @@
 - **Unity verification (if Unity scripts edited):** `recompile` -> `recompile_status` -> `console_status` (0 errors) -> save scene before EditMode tests (unsaved scene modals freeze editor) -> run EditMode tests (`async_tests: true`) and compare with baseline (`723/723`).
 
 ## 3. Roblox Verification Commands
-- `rbx_check`: `pcall(require(game.ServerStorage.DevTools.RbxCheck))`
-- Unit tests: `require(game.ServerStorage.DevTools.<CoreTests|SensorTests|InspectionTests|ProgramTests|FinalRuleTests|DutyTests>).run()`
+- `rbx_check` (Edit, map/structure only): Clone `ServerStorage.DevTools.RbxCheck` with a new name, `require` it (returns a function), call it, destroy the clone.
+- Unit tests (Play Server, fresh Play — SensorTests fails 1 after a door opens): `require(game.ServerStorage.DevTools.RunAllTests).start()`, then in a separate call `.read()` until `테스트: 실패 n (8/8종)`. Split start/read to avoid 「Target is not reachable」. Single suite: `require(ServerStorage.DevTools.<Name>).run()`.
+- Pre-save gate: Edit `rbx_check` 실패 0 **and** `RunAllTests` 실패 0. A new test module must be added to `RunAllTests` `SUITES`.
 - DevLight: `require(game.ServerStorage.DevTools.DevLight).On()` / `.Off()` (flag: Lighting `DevLight_On`). **Always `Off()` before `save_place`.**

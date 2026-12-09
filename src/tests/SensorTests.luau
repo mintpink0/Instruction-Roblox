@@ -11,6 +11,8 @@ local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local Space = require(ReplicatedStorage.Shared.Core.Vocabulary).SpaceId
 local SensorService = require(ServerScriptService.Services.SensorService)
+local SensingRules = require(ReplicatedStorage.Shared.Core.SensingRules)
+local BatteryRules = require(ReplicatedStorage.Shared.Config.BatteryRules)
 
 -- 문: 유니티 판정 콜라이더 bounds 중심(m)
 local DOOR_CENTERS = {
@@ -142,6 +144,16 @@ function M.run()
 	else
 		check(false, "RobloxTest_Map 없음")
 	end
+
+	-- 배터리 비춤 사거리(유니티 BatteryTests:63·:84·:182 대응, m 단위)
+	local full, low = BatteryRules.BeamRange(0.11), BatteryRules.BeamRange(0.09)
+	check(full == SensingRules.BeamRange, "배터리 0.11 → 기본 사거리")
+	check(low == BatteryRules.BeamRange(0) and low < full, "배터리 0.09 → 위험 구간 사거리", tostring(low))
+	check(BatteryRules.BeamRange(BatteryRules.LowBelow) == full, "배터리 경계(LowBelow) → 기본 사거리(엄격한 <)")
+	check(BatteryRules.BeamRange(nil) == full, "배터리 상태 없음 → 기본 사거리")
+	local o, fwd, p7 = Vector3.zero, Vector3.new(0, 0, 1), Vector3.new(0, 0, 7)
+	check(SensingRules.InBeam(o, fwd, p7, full), "7 m 지점: 기본 사거리 안")
+	check(not SensingRules.InBeam(o, fwd, p7, low), "7 m 지점: 위험 구간 사거리 밖(m 단위)")
 
 	table.insert(lines, 1, string.format("SensorTests: 통과 %d / 실패 %d", pass, fail))
 	return { pass = pass, fail = fail, lines = lines }
