@@ -7,6 +7,7 @@
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
+	고정 자리 RevealDoor(노란 얼굴 도서관 정문)는 세워 둔 동안 열고 끝나면 닫고 다시 잠근다(entry.undo).
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
 	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾이는 것(FixedMobStare·model.neck)과 사망 컷신 중 숨기는 것은 아직 없음(상자 대역·컷신 없음).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
@@ -297,6 +298,73 @@ local function openZone(player, entry, id, center, size)
 	table.insert(entry.zones, id)
 end
 
+local function closedCenter(model)
+	local sum, n = Vector3.zero, 0
+	for _, part in model:GetDescendants() do
+		local cf = part:IsA("BasePart") and part:GetAttribute("ClosedCFrame")
+		if cf then
+			sum += cf.Position
+			n += 1
+		end
+	end
+	return n > 0 and sum / n or nil
+end
+
+-- 고정 자리의 RevealDoor(MapData: 유니티 이름·위치) → 여닫는 문 모델. UnityPath 끝 이름이 같은 것 중 수평으로 가장 가까운 것.
+local function findRevealDoor(ref)
+	local tail = "/" .. ref.Name
+	local best, bestD
+	for _, model in CollectionService:GetTagged("Openable") do
+		local path = model:GetAttribute("UnityPath") or ""
+		if path ~= ref.Name and string.sub(path, -#tail) ~= tail then
+			continue
+		end
+		local at = closedCenter(model)
+		local d = at and flat(at - ref.Position).Magnitude
+		if d and (not bestD or d < bestD) then
+			best, bestD = model, d
+		end
+	end
+	return best
+end
+
+-- 대면 동안 그 문을 열어 둔다(문간의 노란 얼굴, DirectionStage.RevealDoor). 잠긴 문이면 그동안만 풀고, 끝나면 닫고 다시 잠근다.
+-- 문 발신기(JudgeId)가 있는 문은 쓰지 않는다 — 연출 개방이 H2 방아쇠로 잡힌다.
+local function revealDoor(player, entry, ref)
+	local door = findRevealDoor(ref)
+	if not door then
+		return
+	end
+	if door:GetAttribute("Kind") == "Sealed" then
+		warn("[Direction] 쓰지 않는 문(판자로 막힌 문 등)은 연출로 열지 않습니다: " .. door.Name)
+		return
+	end
+	if door:GetAttribute("JudgeId") ~= nil then
+		warn("[Direction] 문 발신기가 달린 문은 연출로 열지 않습니다(H2 방아쇠가 됨): " .. door.Name)
+		return
+	end
+	local wasLocked = door:GetAttribute("Locked") == true
+	local wasOpen = DoorService.IsOpen(door)
+	if wasLocked then
+		DoorService.SetLocked(door, false)
+	end
+	if not wasOpen then
+		DoorService.Open(door, player, Src.Direction)
+		sound(player, "door.open", ref.Position + UP * S(1.2)) -- 103차: 몹이 등장하고 문이 열릴 때 소리
+	end
+	table.insert(entry.undo, function()
+		if not door.Parent then
+			return
+		end
+		if not wasOpen then
+			DoorService.Close(door, player, Src.Direction)
+		end
+		if wasLocked then
+			DoorService.SetLocked(door, true)
+		end
+	end)
+end
+
 -- 대역을 세운다: 자리 계산 → 판정 대상(그 플레이어 것) → 클라이언트에 모양. 발(천장 대역은 천장) 점을 돌려준다.
 local function spawnStandIn(player, entry, id, standIn, stageAnchor, ceiling, point, anchorId)
 	local p = pose(player)
@@ -306,6 +374,9 @@ local function spawnStandIn(player, entry, id, standIn, stageAnchor, ceiling, po
 		at = a.Position
 		look = (a.WalkTo and a.WalkTo.Position or p.root) - at
 		proxy = a.GazeProxy and a.GazeProxy.Position
+		if a.RevealDoor then
+			revealDoor(player, entry, a.RevealDoor)
+		end
 	elseif stageAnchor == EncounterScripts.RushHallAnchor then
 		at = floorBelow(UnityFrame.PointToRoblox(StagePoints.TryGet(stageAnchor)), p)
 		look = UnityFrame.DirToRoblox(-Vector3.xAxis) -- 복도(유니티 서쪽)를 본다
@@ -437,18 +508,6 @@ end
 
 -- ── 화장실 문 잠금(DirectionStage.HoldToiletDoor) ──────
 -- 소녀가 서 있는 동안 플레이어가 화장실 안으로 들어오면 출입문을 닫고 잠근다. 소녀를 알아보면(대면) 푼다.
-local function closedCenter(model)
-	local sum, n = Vector3.zero, 0
-	for _, part in model:GetDescendants() do
-		local cf = part:IsA("BasePart") and part:GetAttribute("ClosedCFrame")
-		if cf then
-			sum += cf.Position
-			n += 1
-		end
-	end
-	return n > 0 and sum / n or nil
-end
-
 -- 화장실 출입문: 화장실 상자(수평 1m·위아래 2m 넓힌) 안의 여닫는 문 중 칸 문(Cabin)이 아닌 것.
 local function toiletEntrance()
 	local box = spaceBox(Space.Toilet)
