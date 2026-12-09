@@ -29,6 +29,7 @@ local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
 local DistantGlimpse = require(script.Parent.DistantGlimpse)
+local HumanTree = require(script.Parent.HumanTree)
 local CameraController = require(script.Parent.CameraController)
 
 local Sight = CoreData.Encounter.Sight
@@ -115,6 +116,7 @@ local function clearAll()
 	CorpseScene.Clear()
 	MannequinRush.Clear()
 	DistantGlimpse.Clear()
+	HumanTree.Clear()
 	ScreenFx.ClearAll()
 	EncounterImpact.ResetNight()
 end
@@ -545,6 +547,7 @@ local function onFrame(dt)
 	updateWalkers(camera, dt)
 	MannequinRush.Update(camera, dt)
 	DistantGlimpse.Update(camera, dt)
+	HumanTree.Update(camera, dt)
 	for id, w in boyWaits do
 		w.acc += dt
 		if w.acc >= BOY_WAIT_SEND and boySeatHidden(camera, w.seat) then
@@ -573,11 +576,16 @@ local handlers = {
 	spawn = spawnStandIn,
 	borrow = function(data)
 		-- 70차: 복도 끝에 선 자 = 밤 내내 서 있는 복도 끝 모형을 그대로 쓴다 — 이 조우의 clear는 모형을 지우지 않는다(DirectionStage 573·2127).
+		-- 104차: 사람 나무 = 현관 나무(HumanTree)가 복도로 나온 것.
 		local from = staged[data.from]
-		if from and from.models[1] then
-			staged[data.id] = { models = { from.models[1] }, undo = {}, borrowed = true }
+		local m = if data.from == HumanTree.ID then HumanTree.Model() else from and from.models[1]
+		if m then
+			staged[data.id] = { models = { m }, undo = {}, borrowed = true }
 		end
 	end,
+	tree = HumanTree.Set,
+	treeOut = HumanTree.Out,
+	treeHome = HumanTree.Home,
 	corpseForeshadow = function(data)
 		local floor, top = CorpseScene.Spot()
 		if floor then
@@ -682,6 +690,9 @@ function DirectionController.Start()
 	ViolationScare.Init(buildStandIn, playAt)
 	MannequinRush.Init(folder, playAt)
 	DistantGlimpse.Init(folder, buildStandIn)
+	HumanTree.Init(folder, buildStandIn, function(id, data)
+		remote:FireServer("treePlaced", id, data)
+	end)
 	BoyHeadBang.Init(playAt)
 	darken = Instance.new("ColorCorrectionEffect")
 	darken.Name = "DirectionDarken"

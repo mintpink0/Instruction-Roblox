@@ -17,7 +17,7 @@
 - [x] S3a3 연출④ 복도 끝 모형 상시 서 있기 — 유니티 `Flow/Direction/HallFigure.cs`(297줄) + `DirectionStage.cs` 452·573·2127행(비춤 거리는 P1의 `BatteryRules.BeamRange` 사용).
 - [x] S3b 연출④ 노란 얼굴 문 열기·접근 — 유니티 `DirectionStage.cs` 1225행(`fixedAt.RevealDoor`)·1529행 `RevealDoor` + `StageAnchor.cs`의 RevealDoor 필드. 기준점 자리는 MapData에 있는지 먼저 확인(없으면 `[!]` 데이터 없음).
 - [x] S3c1 연출④ 창밖 노란 얼굴(`stage.window.man` 덮어쓰기) — 유니티 `Flow/Direction/WindowFace.cs`(448줄) + `DirectionStage.cs` 459~462·573·2101행(2초 응시하면 달아남, 지우지 않음).
-- [ ] S3c2 연출④ 사람 나무 자리 고르기·자라기 — 유니티 `Flow/Direction/HumanTreeGrowth.cs`(736줄)·`TreeSpots` + `DirectionStage.cs` 275~376·567·607·2093행. 크면 「자리 고르기+현관 복귀」까지만 하고 나머지는 「인계 메모」에 남긴 뒤 [x](남은 부분은 §4 미이식에 1줄).
+- [x] S3c2 연출④ 사람 나무 자리 고르기·자라기 — 유니티 `Flow/Direction/HumanTreeGrowth.cs`(736줄)·`TreeSpots` + `DirectionStage.cs` 275~376·567·607·2093행. 크면 「자리 고르기+현관 복귀」까지만 하고 나머지는 「인계 메모」에 남긴 뒤 [x](남은 부분은 §4 미이식에 1줄).
 - [ ] P2 새 밤 시작 때 전체 문 초기 상태로 되돌리기(사용자 결정) — 유니티는 날마다 근무 씬을 새로 열어 문이 씬 초기 상태로 돌아감. Roblox: 서버 시작 때 Openable 문의 초기 열림/잠김 상태를 기억 → 새 밤 시작(`night`/다음 날)에 복원. **붙잡힘 재시작(`NightRestarted`)에서는 되돌리지 않음**(유니티 `NightRunDriver.OnNightRestarted` 295행과 1:1). Play: `enc 110002` → `endnight` → `night 2`에서 `corridor.door.auto` 닫힘 확인.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
@@ -31,6 +31,10 @@
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
+- **S3c2 완료(2026-12-10, v145) → 다음 P2:** 사람 나무 = 현관 나무. 서버 `sampleTree`(서는지·키 → "tree") · 조우 120011 대면을 잡아 두고 "treeOut" → 클라 `Controllers/HumanTree`가 안 보일 때 복도 자리(TreeSpots) 고름 → "treePlaced" → 서버가 H1 대상 붙이고 대면 이음 · 결과/중단이면 "treeHome".
+- CoreData `Encounter.Tree` 추가(덤프 `nightduty_rbx_coredump.cs` Tree 절, DT 390234·390235·Fx 421801 + TreeSpots 상수).
+- Dev 확인: `night 3` → 현관 나무 (-21,8,61) 1.5m · `enc 120011` → 시작 자리(-43,7,63)에서 약 20초 뒤 「뒤·옆 9.4m」 (-76,8,57) · 60초 창 끝나면 현관으로. 복도 단면 85곳.
+- 남은 것(§4에 1줄): 응시 울렁임·감각 축(AddLobbyTreeStare, Core)·끌림·알아봄/떠남 소리·고개 돌림·줄기 충돌체·TreeNow.
 - **S3c1 완료(2026-12-10, v143) → 다음 S3c2:** 창밖 노란 얼굴은 서버 `placeWindow`(조우 Present 때 `placeOrBorrow`) + 클라 대역 id `window.face`(SuitMan이 borrow) + `sampleWindow`(Sampled마다: 새 편성·창밖 밤 아님·달아남).
 - 응시 카운터는 Core `NightRun:_windowGazeObserve`(NightRunDirection) — `_beginCore`에서 `_resetWindowGaze`.
 - Dev 확인: `night 3`(창밖 밤 고정) → `enc 120014` → 얼굴 @74,9,62~63(밖) · 응시 상자 x≈69.3(방 쪽). 도서관 (63,9,63)에서 +X로 2초 보면 달아남.
@@ -84,6 +88,10 @@
   - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(Program 323→328, 나머지 기준선과 동일). Play `night 3`→`enc 120014` → 창밖 세움(@74,1,63 발) → 2초 응시 → 「본 것으로 끝냄」·옆으로 5.4m 걷고 사라짐.
   - 저장: 플레이스 v143.
 
+- **S3c2 (2026-12-10 09시대):** 「자리 고르기+현관 복귀」 범위로 이식 — 현관 나무 심기·안 볼 때 자라기(HumanTreeGrowth Update·Tick·ComeOut·GoHome·ReturnHome·Rebuild), 복도 자리(TreeSpots 전체 검사 + DirectionStage.TreeWhenHidden 앞쪽 6초·모퉁이 20초), 대면 지연(607)·borrow·H1 대상. CoreData `Encounter.Tree` 재생성(추가만).
+  - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(기준선 v143과 동일). Play `night 3`→`enc 120011` → 복도로 나옴·서버 H1 대상 @(-76,10,57)·창 끝 「현관으로 돌아감」 확인.
+  - 저장: 플레이스 v145.
+
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
@@ -93,6 +101,7 @@
 - S3a3: 유니티 `Lit()`의 Linecast(모형·플레이어에 맞으면 통과)는 서버 `firstSolid`(캐릭터 제외, 클라 대역은 서버에 없음) — 맵이 가리지 않으면 닿은 것으로 근사.
 - S3b: 문 찾기는 UnityPath 끝 이름 일치 + 수평 최단(MapData 위치). `door.open` 소리 위치는 유니티대로 문 피벗(바닥)+1.2m. 새 단위 테스트는 넣지 않음(서버 인스턴스 의존 — Play로 열림·닫힘 확인).
 - S3c1: 블라인드 창은 유니티 경로(`JalousieE (6)·(7)`)가 Roblox 맵에 없어 MapData `inspect.L-2` 둘레 6m의 `JalousieE` 메시 2개로 찾음(실측 x 69.74, z 57.45·62.44). 창 앞뒤 축은 메시 LookVector. 고개 돌림(DoorDuck)·사망 컷신 중 숨김은 상자 대역·컷신이 없어 뺌. 얼굴 조명은 「이 모형만 비춤」 레이어가 없어 일반 SpotLight. 달아날 때 「화면 밖이면 바로 지움」은 빼고 끝까지 걸은 뒤 지움, `SphereCastAll`은 광선 하나로 근사. `DebugPlace`는 옮기지 않음.
+- S3c2: 범위를 「자리 고르기+현관 복귀」로 잘랐다(단계 지시). 자리 고르기·보임 판정은 카메라가 있는 클라이언트가 하고 서버는 결과 자리를 믿는다(1인 이식). `RaycastAll`(수직면만)은 첫 닿음으로 근사(첫 닿음이 바닥·경사면이면 벽 없음). 런타임 판정 대상(서버 생성)은 문·점검 대상 피하기에서 빠질 수 있음. 고정 몹 반경은 `rule.S5.figure`만. 대면이 먼저 와도 곧바로 고르지 않고(TreeNow) 안 보일 때까지 기다림. 고르기 간격 0.25초(DirectionStage 비공개 상수)는 덤프하지 않고 주석으로 둠. 사망 컷신 조건은 컷신이 없어 뺌.
 
 ## 스크린샷
 (구현 단계마다 최대 2장 — `night/shots/<단계ID>_<n>.jpg` 경로와 무엇이 보이는지 1줄)
@@ -102,6 +111,7 @@
 - S3a3 없음(1장 촬영, 복사 안 함) — 보이지 않음: `night 4` 뒤 모형 서쪽 6m에서 모형을 보게 고정하고 Play DevLight On으로 찍었으나 HUD만 보이고 화면이 검음(복도 끝 비상구 쪽 조명·DevLight 범위 밖 추정). B5r에서 확인.
 - S3b 없음(1장 촬영, 복사 안 함) — 보이지 않음: `enc 120006`로 문 열린 상태에서 (38,12,47)→도서관 쪽을 찍었으나 HUD만 보이고 화면이 검음(Play 중 screen_capture 카메라 지정이 안 먹거나 조명 범위 밖 추정). B5r에서 확인.
 - S3c1 없음(1장 촬영, 복사 안 함) — 보이지 않음: `enc 120014`로 창밖 얼굴(74,9,62)이 선 상태에서 도서관 (64,10,61)→창 쪽을 찍었으나 HUD만 보이고 화면이 검음(앞 단계와 같은 증상 — Play 중 screen_capture 문제 추정).
+- S3c2 없음(1장 촬영, 복사 안 함) — 보이지 않음: `night 3` 현관 나무(-21,8,61)를 (-33,11,61)에서 찍었으나 HUD만 보이고 화면이 검음(앞 단계와 같은 Play 중 screen_capture 증상).
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
