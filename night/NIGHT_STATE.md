@@ -17,7 +17,7 @@
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 - [!] B1 이번 밤 새 연출 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — Rojo 끊김(포트 34872 OFF, 1회차 10:35). 테스트 파일도 src라 Studio 반영·실행 불가
 - [x] B2 Play 미확인 항목 검증: 02:16 늦은 항목 개방·`endnight`·`restart`·재시작 이동·`ZoneExited`·배터리 10% 미만 사거리 5 m를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법과 원인 추정만 적고 고치지 않음.
-- [ ] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
+- [x] B3 조사 메모만: `PatchPlanForProgram`·`HoldForProgram` 유니티 구현을 읽고 이식 범위·영향 파일·필요한 테스트를 `night/notes/B3.md`에 정리(코드 수정 금지 — 사용자 결정 대기 항목)
 
 ## 기준선
 - 측정: 2026-12-09 05:50경, 플레이스 v104(저장 안 된 변경 없음), Rojo ON, Unity ready.
@@ -55,6 +55,9 @@
 - 보고 포커스 확인 요령: `target`은 대상에서 7 stud(≈1.96 m)에 세워 `ReportRange` 2 m 경계라 포커스가 잘 안 잡힘. HRP를 옮기면 카메라 조작 모듈이 시선을 바꿔 응시가 빠짐 → 다음엔 Heartbeat로 루트를 밀고 카메라는 `BindToRenderStep(Last+1)`로 대상에 고정할 것.
 - 재시작 이동 확인은 축 잠김(붙잡힘)이 필요 — DevMode에 붙잡힘 명령이 없음. 위반 신호를 반복해 축 100을 만들거나 Dev 명령 추가가 필요.
 - 시계는 5일차 기준 게임 1분 ≈ 실제 1.4초 — `minute` 뒤 몇 초 기다리면 02:15→02:17로 넘어가니 경계 확인은 02:00 같은 먼 값과 비교할 것.
+- B3 → 다음: 메모는 `night/notes/B3.md`. 핵심은 Patch/Hold만 옮기면 묶은 항목이 끝내 지시되지 않는다는 것. `ReleaseToiletOrder`·`ReleaseLeadOrders`(유니티 `NightRun.Orders.cs:395`, `NightRun.Lead.cs:90`)를 같이 옮겨야 함.
+- 삽입 지점: `NightRun.luau:_beginCore` 148~152행 사이(보정되면 `Board:Begin` 다시 호출), Release는 `_ordersTick` 280행 `Orders:Tick` 앞. CoreData 재생성은 필요 없음(`AfterOrder`·`ReportTriggerItem`이 이미 있음).
+- 사용자 결정 4개(범위·무작위 슬롯 분기·S3와의 순서·CCTV K-1)는 메모 §6에 있음. 결정 전에는 구현 단계를 잡지 말 것.
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
@@ -85,6 +88,9 @@
 | 배터리 10% 미만 5 m | **버그(연결 누락)** | `SensorService.litTarget`이 항상 `SensingRules.BeamRange`(8 m)를 씀. `BatteryRules.LowBeamRange`를 읽는 곳이 없음(유니티 `FinalRuleRelay.cs:220`은 `NightRun.BeamRange` → 10% 미만이면 5 m). 재현: 배터리 <10%에서 rule.* 기준점을 5~8 m 거리로 비추면 Roblox만 LitTarget이 잡힘. 고치지 않음 |
 - B2: rbx_check와 Play 테스트 7종은 돌리지 않음(바뀐 것 없음, 아래 결정 기록). 클라·서버 오류 로그 없음.
 - B2: 저장 안 함 — 플레이스 v121 유지. docs 로그에 2줄 추가.
+- B3: 유니티 `PatchPlanForProgram`·`HoldForProgram`과 하위 함수 6개, 묶은 항목을 푸는 쪽 2개를 읽었다. Roblox 현재 상태(있는 API·없는 함수·삽입 지점)·영향 파일·이식할 테스트 9건·사용자 결정 4개를 `night/notes/B3.md`에 정리.
+- B3: 조사만 해서 코드·인스턴스 변경이 없다. rbx_check·테스트는 돌리지 않았고 Studio도 쓰지 않았다(Rojo OFF).
+- B3: 저장 안 함 — 플레이스 v121 유지.
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
@@ -104,6 +110,7 @@
 - B1(1회차): Studio 확인 없이 바로 막음 — 테스트 추가도 src 수정이라 지시상 Rojo 끊김으로 막는 대상이고, 새 연출 코드(S3a 이후)도 아직 확정 전.
 - B2: `save_place`·rbx_check·전체 테스트를 건너뜀. src와 인스턴스 변경이 없어 S0 때처럼 저장하거나 다시 검사할 대상이 없음(Play 중 위치·밤 상태 변경은 정지하면 사라짐). §1·§2 상태 줄도 그대로 둠(버전·다음 할 일이 바뀌지 않음).
 - B2: 02:16 개방은 「미확정」으로 남기고 다른 항목으로 넘어감. 포커스 맞추기에 턴을 많이 써서 60턴 한도에 걸릴 위험이 있었음.
+- B3: Studio 준비(`list_roblox_studios`)·검사·저장·docs 로그를 건너뜀. src·인스턴스를 건드리지 않는 조사라서, B2와 같은 이유. 메모에 「Release까지 최소 범위」를 권장으로 적었지만 결정은 사용자에게 남김.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
