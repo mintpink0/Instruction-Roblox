@@ -2,7 +2,7 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·walk·rush·boyWait·bang·boyExit·clear·clearAll
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·walk·rush·boyWait·bang·boyExit·clear·clearAll
 	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
@@ -734,13 +734,13 @@ local function onRuleCue(player, st, e, p)
 end
 
 -- ── 가짜 놀람 ─────────────────────────────────────────
-local function onFake(player, e, p)
+local function onFake(player, st, e, p)
 	if InspectionSensor.FocusOf(player) ~= "" then
 		return -- 보고 준비 중에는 놀람을 이상 소리로 착각한다
 	end
 	local id = e.SourceId
 	if id == TensionDirector.FakeGlimpse then
-		print("[연출] 원거리 힐끗 — 날짜별 연출 단계에서")
+		send(player, "glimpse", { day = st.run.Day }) -- 자리·모습·사라짐은 클라(DistantGlimpse)
 	elseif id == "fake.locker.rattle" then
 		sound(player, id, awayFromPlayer(p, 22), { far = true })
 	elseif id == "fake.flashlight.flicker" then
@@ -874,7 +874,7 @@ local function onDirection(player, st, e)
 	elseif e.Kind == Kind.RuleCue then
 		onRuleCue(player, st, e, p)
 	elseif e.Kind == Kind.FakeScare then
-		onFake(player, e, p)
+		onFake(player, st, e, p)
 	end
 end
 

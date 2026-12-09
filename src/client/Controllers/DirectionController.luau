@@ -28,6 +28,7 @@ local EncounterImpact = require(script.Parent.EncounterImpact)
 local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
+local DistantGlimpse = require(script.Parent.DistantGlimpse)
 local CameraController = require(script.Parent.CameraController)
 
 local Sight = CoreData.Encounter.Sight
@@ -113,6 +114,7 @@ local function clearAll()
 	table.clear(walkers)
 	CorpseScene.Clear()
 	MannequinRush.Clear()
+	DistantGlimpse.Clear()
 	ScreenFx.ClearAll()
 	EncounterImpact.ResetNight()
 end
@@ -526,6 +528,7 @@ local function onFrame(dt)
 	FootstepScene.Update(camera, dt)
 	updateWalkers(camera, dt)
 	MannequinRush.Update(camera, dt)
+	DistantGlimpse.Update(camera, dt)
 	for id, w in boyWaits do
 		w.acc += dt
 		if w.acc >= BOY_WAIT_SEND and boySeatHidden(camera, w.seat) then
@@ -603,6 +606,9 @@ local handlers = {
 	end,
 	sound = playSound,
 	flicker = flicker,
+	glimpse = function(data)
+		DistantGlimpse.Play(data.day)
+	end,
 	walk = startWalk,
 	rush = function(data)
 		-- 대면 = 지켜보다 달려오기 시작. 몸을 뚫는 순간 점프스케어 + 뒤로 나자빠졌다 일어남 · 스치면 쌩 소리.
@@ -652,6 +658,7 @@ function DirectionController.Start()
 	EncounterImpact.Init(play2D)
 	ViolationScare.Init(buildStandIn, playAt)
 	MannequinRush.Init(folder, playAt)
+	DistantGlimpse.Init(folder, buildStandIn)
 	BoyHeadBang.Init(playAt)
 	darken = Instance.new("ColorCorrectionEffect")
 	darken.Name = "DirectionDarken"

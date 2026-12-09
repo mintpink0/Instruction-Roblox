@@ -115,6 +115,17 @@ local function run()
 	near("jolt 13m 없음", Bang.JoltFor(13, 1), 0)
 	near("jolt 최대 속도", Bang.JoltFor(2, 3.2), 1.3)
 
+	-- 8. 원거리 힐끗(DistantGlimpse: 2일차 소년·소녀, 3일차부터 넷 · 떠날 때)
+	local G = require(Controllers.DistantGlimpse)
+	eq("glimpse 2일차 후보", #G.Pool(2), 2)
+	eq("glimpse 3일차 후보", #G.Pool(3), 4)
+	eq("glimpse 3일차 노란 얼굴", G.Pool(3)[3], "mob.duck")
+	eq("glimpse 머묾", G.ShouldLeave(0.29, false, 1, 3, 15), false)
+	eq("glimpse 똑바로 봄 0.3초", G.ShouldLeave(0.3, false, 1, 3, 15), true)
+	eq("glimpse 수명", G.ShouldLeave(0, false, 3, 3, 15), true)
+	eq("glimpse 8m 안", G.ShouldLeave(0, false, 1, 3, 7.9), true)
+	eq("glimpse 8m 딱", G.ShouldLeave(0, false, 1, 3, 8), false)
+
 	return { pass = pass, fail = fail, lines = lines }
 end
 

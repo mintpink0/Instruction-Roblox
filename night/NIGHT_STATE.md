@@ -13,7 +13,7 @@
 - [x] P1 배터리 10% 미만 비춤 거리 연결(사용자 결정: 범위 A) — `night/notes/B4.md` §4 A 그대로: 덤프 `battery` 절 → regen-data → `BatteryRules.BeamRange(charge)`(m, 충전량 nil이면 기본) → `SensorService.litTarget` 연결 + 유니티 `BatteryTests:63·:84·:182` 대응 테스트. 연출 ④ `HallFigure`가 같은 함수를 쓰므로 S3보다 먼저.
 - [x] S0b 기준선 재확인(2026-12-10 밤 시작, v128 기대) — S0과 같은 절차. v128이 아니거나 숫자가 아래 「기준선」 P1 값과 다르면 기록만 하고 [x]. 코드 수정 없음.
 - [x] S3a1 연출④ 시야 밖에서 사라지기 — 유니티 `Flow/Direction/UnseenDespawn.cs`(137줄, 62차) + `DirectionStage.cs` 호출 3곳(667·692 소년 `mob.boy`·751). 위반 놀람 `ViolationScare.Holds` 확인 포함.
-- [ ] S3a2 연출④ 원거리 힐끗 — 유니티 `DirectionStage.cs` 1911행 부근 `TensionDirector.FakeGlimpse` 블록만.
+- [x] S3a2 연출④ 원거리 힐끗 — 유니티 `DirectionStage.cs` 1911행 부근 `TensionDirector.FakeGlimpse` 블록만.
 - [ ] S3a3 연출④ 복도 끝 모형 상시 서 있기 — 유니티 `Flow/Direction/HallFigure.cs`(297줄) + `DirectionStage.cs` 452·573·2127행(비춤 거리는 P1의 `BatteryRules.BeamRange` 사용).
 - [ ] S3b 연출④ 노란 얼굴 문 열기·접근 — 유니티 `DirectionStage.cs` 1225행(`fixedAt.RevealDoor`)·1529행 `RevealDoor` + `StageAnchor.cs`의 RevealDoor 필드. 기준점 자리는 MapData에 있는지 먼저 확인(없으면 `[!]` 데이터 없음).
 - [ ] S3c1 연출④ 창밖 노란 얼굴(`stage.window.man` 덮어쓰기) — 유니티 `Flow/Direction/WindowFace.cs`(448줄) + `DirectionStage.cs` 459~462·573·2101행(2초 응시하면 달아남, 지우지 않음).
@@ -31,6 +31,9 @@
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
+- **S3a2 완료(2026-12-10, v138) → 다음 S3a3:** 원거리 힐끗은 서버 `onFake` → `glimpse{day}` → 클라 `Controllers/DistantGlimpse`(Init·Play·Update·Clear, `DirectionController`가 clearAll에서 Clear).
+- Dev 확인: `DevCommand("night",3)` → `DevCommand("enc","fake.glimpse")`. 시작 자리(-44,7,63)·zone 1·3·4·5는 「자리 없음」(트인 12~22m가 없음), zone 2·6은 찾음. Play 중 카메라 방향은 루트를 돌려도 안 바뀜.
+- S3a3 `HallFigure`는 `BatteryRules.BeamRange(charge)`(P1)를 쓴다. 대역 모양 없는 id(`mob.girl.stand`·`mob.blackman.glimpse`)는 `StandInShapes` 기본(사람 1.7m).
 - **S3a1 완료(2026-12-10, v137) → 다음 S3a2:** 시야 밖 사라지기는 클라 `CorpseScene.Linger`/`Release`(lingering 목록, `D.UnseenAwaySeconds`·`UnseenMaxSeconds`) + `DirectionController.clear(id, finish)`가 담당. 표시는 모델 속성 `UnseenDespawn`(spawnStandIn: `mob.boy`·`mob.corpse`).
 - S3a2 `FakeGlimpse`는 `DirectionStage.cs` 1911행 부근만 읽을 것. 가짜 놀람 경로는 서버 `DebugForceFake`(Dev `enc fake.<id>`).
 - Play 확인: Dev 리모트 이름은 `Remotes.DevCommand`(`Dev` 아님). RunAllTests 직후엔 밤 상태가 흐트러져 `enc` 연출이 안 뜬 적 있음 → 스크린샷은 새 Play에서 `night` 뒤에.
@@ -52,13 +55,19 @@
   - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(DirectionFx 49→51, 나머지 기준선과 동일). 클라 오류 0.
   - 저장: 플레이스 v137.
 
+- **S3a2 (2026-12-10 05~06시대):** 유니티 `DistantGlimpse.cs`+`StandInExit.RunTo`를 새 클라 모듈 `DistantGlimpse.luau`로 이식, 서버 `onFake`의 print 자리를 `glimpse{day}` 전송으로 바꿈. 테스트 +8건(후보 몹·떠날 조건).
+  - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(DirectionFx 51→59, 나머지 기준선과 동일). Play에서 `enc fake.glimpse` → zone 2에서 대역+뒤 빛 생성 확인(`뒤 빛` 인스턴스).
+  - 저장: 플레이스 v138.
+
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
+- S3a2: 유니티의 매 프레임 「밤 아님·붙잡힘이면 사라짐」은 서버 clearAll(새 밤·재시작·DayEnded)로 대신함. `CheckCapsule`은 같은 높이의 상자 겹침, `SphereCastAll`은 `Spherecast` 첫 닿음으로 근사. 달리기 애니메이션 없이 상자가 미끄러짐(임시 대역).
 
 ## 스크린샷
 (구현 단계마다 최대 2장 — `night/shots/<단계ID>_<n>.jpg` 경로와 무엇이 보이는지 1줄)
 - S3a1 없음 — 보이지 않음: 「사라지기」는 정지 화면으로 안 보이고, RunAllTests 뒤 `enc 120002`가 대역을 세우지 않음(소년은 교실 안·자리 가려짐 조건). B5r에서 확인.
+- S3a2 없음(1장 촬영, 파일 복사 권한 거부로 `night/shots`에 못 둠) — 보이지 않음: zone 2(-87,-17,25)에서 대역은 생겼으나 화면이 통째로 검음(지하·DevLight 범위 밖 추정). B5r에서 복도 자리로 확인.
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
