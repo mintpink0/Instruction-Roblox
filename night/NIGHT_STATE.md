@@ -1,28 +1,33 @@
-# 야간 작업 상태 (다음 실행용, 2026-12-09 아침 작성)
+# 야간 작업 상태 (2026-12-10 밤 실행용, 2026-12-10 작성)
 
 > night-run.ps1과 Claude가 함께 쓰는 파일이다. 단계 줄의 앞부분 `- [ ] ID `는 형식을 바꾸지 않는다(스크립트가 읽는다).
 > 표시: `[ ]` 할 일 · `[x]` 완료(스크립트가 커밋) · `[!]` 막힘(뒤에 사유 1줄)
 > 범위 원칙: 연출 ④를 1:1로 이식(`DirectionService` 공유 → 반드시 순서대로, 병렬 금지). 소리는 `DirectionSounds` 키만(업로드 금지). CCTV 사람은 CCTV 시스템 시제품 결정이 먼저라 제외. B3(`PatchPlanForProgram`·`HoldForProgram`)는 S3 뒤 사용자 결정 전까지 손대지 않는다.
 > 지난밤 기록: `night/REPORT_2026-12-09.md`(결과·결정 기록·Play 확인 요령 전부). S3a 1회차 stash(`stash@{0}`)는 **쓰지 않는다**(사용자 결정: 깨끗한 src에서 다시 이식).
 > Rojo가 꺼지면 실행기가 단계를 돌리지 않고 기다린다. 단계 중에 Rojo가 꺼진 것을 알면 src를 더 고치지 말고 `[!] Rojo 끊김`으로 막는다.
+> **S3 사슬 규칙(2026-12-10):** S3a1→S3a2→S3a3→S3b→S3c1→S3c2는 `DirectionService`를 이어 고친다. 앞 S3 단계가 `[!]`이면 뒤 S3 단계는 착수하지 말고 `[!] 선행 S3 막힘`으로 넘긴다(P2·B1·B5r은 S3와 무관하게 진행 가능).
+> **턴 절약:** 지난밤 60턴 한도로 4번 끊겼다. 단계 줄의 유니티 줄 번호부터 읽고(파일 전체 읽기 금지), 구현 중 테스트는 `DirectionFxTests` 하나만, 전체 검사는 단계 끝 1번.
 
 ## 단계
 - [x] S0 기준선 확인: Studio(야간 근무)·Unity·Rojo 연결 → Studio `DirectionService` 소스가 src와 같은지(CR 제외 바이트 수) → 편집 rbx_check → Play 서버 전체 테스트(+`DirectionFxTests`) → 「기준선」에 기록. 코드 수정 없음. 실패가 있어도 기록만 하고 [x].
 - [x] P1 배터리 10% 미만 비춤 거리 연결(사용자 결정: 범위 A) — `night/notes/B4.md` §4 A 그대로: 덤프 `battery` 절 → regen-data → `BatteryRules.BeamRange(charge)`(m, 충전량 nil이면 기본) → `SensorService.litTarget` 연결 + 유니티 `BatteryTests:63·:84·:182` 대응 테스트. 연출 ④ `HallFigure`가 같은 함수를 쓰므로 S3보다 먼저.
-- [ ] S3a1 연출④ 소년 시야 밖에서 사라지기 — 유니티 `Flow/Direction/UnseenDespawn.cs`(62차) + 120002 대면의 `UnseenDespawn.Mark`. 위반 놀람 `ViolationScare.Holds` 확인 포함.
-- [ ] S3a2 연출④ 원거리 힐끗 — 유니티 `DirectionStage.cs` FakeScare(`TensionDirector.FakeGlimpse`) 블록.
-- [ ] S3a3 연출④ 복도 끝 모형 상시 서 있기 — 유니티 `Flow/Direction/HallFigure.cs`(비춤 거리는 P1의 `BatteryRules.BeamRange` 사용).
-- [ ] S3b 연출④ 노란 얼굴 문 열기(`RevealDoor`)·접근
-- [ ] S3c 연출④ 창밖 얼굴(`stage.window.man` 덮어쓰기)·사람 나무 자리 고르기 — 유니티 `WindowFace.cs`·`HumanTreeGrowth.cs`
+- [ ] S0b 기준선 재확인(2026-12-10 밤 시작, v128 기대) — S0과 같은 절차. v128이 아니거나 숫자가 아래 「기준선」 P1 값과 다르면 기록만 하고 [x]. 코드 수정 없음.
+- [ ] S3a1 연출④ 시야 밖에서 사라지기 — 유니티 `Flow/Direction/UnseenDespawn.cs`(137줄, 62차) + `DirectionStage.cs` 호출 3곳(667·692 소년 `mob.boy`·751). 위반 놀람 `ViolationScare.Holds` 확인 포함.
+- [ ] S3a2 연출④ 원거리 힐끗 — 유니티 `DirectionStage.cs` 1911행 부근 `TensionDirector.FakeGlimpse` 블록만.
+- [ ] S3a3 연출④ 복도 끝 모형 상시 서 있기 — 유니티 `Flow/Direction/HallFigure.cs`(297줄) + `DirectionStage.cs` 452·573·2127행(비춤 거리는 P1의 `BatteryRules.BeamRange` 사용).
+- [ ] S3b 연출④ 노란 얼굴 문 열기·접근 — 유니티 `DirectionStage.cs` 1225행(`fixedAt.RevealDoor`)·1529행 `RevealDoor` + `StageAnchor.cs`의 RevealDoor 필드. 기준점 자리는 MapData에 있는지 먼저 확인(없으면 `[!]` 데이터 없음).
+- [ ] S3c1 연출④ 창밖 노란 얼굴(`stage.window.man` 덮어쓰기) — 유니티 `Flow/Direction/WindowFace.cs`(448줄) + `DirectionStage.cs` 459~462·573·2101행(2초 응시하면 달아남, 지우지 않음).
+- [ ] S3c2 연출④ 사람 나무 자리 고르기·자라기 — 유니티 `Flow/Direction/HumanTreeGrowth.cs`(736줄)·`TreeSpots` + `DirectionStage.cs` 275~376·567·607·2093행. 크면 「자리 고르기+현관 복귀」까지만 하고 나머지는 「인계 메모」에 남긴 뒤 [x](남은 부분은 §4 미이식에 1줄).
 - [ ] P2 새 밤 시작 때 전체 문 초기 상태로 되돌리기(사용자 결정) — 유니티는 날마다 근무 씬을 새로 열어 문이 씬 초기 상태로 돌아감. Roblox: 서버 시작 때 Openable 문의 초기 열림/잠김 상태를 기억 → 새 밤 시작(`night`/다음 날)에 복원. **붙잡힘 재시작(`NightRestarted`)에서는 되돌리지 않음**(유니티 `NightRunDriver.OnNightRestarted` 295행과 1:1). Play: `enc 110002` → `endnight` → `night 2`에서 `corridor.door.auto` 닫힘 확인.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 - [ ] B1 연출 ②~④ 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — 후보: S1a `BatteryService` 소등(끔·켜기 막힘·R 거부·교체 취소)·화장실 잠금, S3 새 순수 계산.
-- [ ] B5r Play 재검증(지난밤 B5는 Studio에 S3a 미검토 코드가 남았을 수 있어 무효 처리): 120008 모형 급습(비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)·120009 소등 중 손전등 끔·R 거부·120003 화장실 잠금 + S3 새 연출을 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음.
+- [ ] B5r Play 재검증(지난밤 B5는 Studio에 S3a 미검토 코드가 남았을 수 있어 무효 처리): 120008 모형 급습(비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)·120009 소등 중 손전등 끔·R 거부·120003 화장실 잠금 + S3 새 연출(완료된 것만) + P2 문 초기화를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음.
 
 ## 기준선
 - 지난 측정: 2026-12-09 06:21경, 플레이스 v121 — 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0. S0에서 다시 재서 갱신한다.
 - **S0 (2026-12-09 낮, 대화 세션):** v121 그대로 — Studio `DirectionService` = src (CR 제외 37,173바이트) · 편집 rbx_check 실패 0/경고 1(같은 경고 4개 기준점) · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0. Unity ready, 콘솔 에러 0(CLI 호출 기록 1건 제외).
+- **오늘 밤 비교 기준(P1 뒤, v128):** 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 44·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0.
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
@@ -40,6 +45,9 @@
 
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
+
+## 스크린샷
+(구현 단계마다 최대 2장 — `night/shots/<단계ID>_<n>.jpg` 경로와 무엇이 보이는지 1줄)
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)

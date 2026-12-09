@@ -140,10 +140,18 @@ function Write-Report {
   $rp = Join-Path $Night "REPORT_$Date.md"
   $commits = (& git log --oneline "$BaseCommit..HEAD") -join "`n"
   $stashes = (& git stash list | Select-String "night-") -join "`n"; if (-not $stashes) { $stashes = "(없음)" }
+  # 스크린샷(구현 확인용): night/shots/*.jpg|png → 보고서에 이미지로 붙임
+  $shotDir = Join-Path $Night "shots"
+  $shots = "(없음)"
+  if (Test-Path $shotDir) {
+    $files = Get-ChildItem $shotDir -File | Where-Object { $_.Extension -match '^\.(jpg|jpeg|png)$' } | Sort-Object Name
+    if ($files) { $shots = ($files | ForEach-Object { "### $($_.BaseName)`n![$($_.BaseName)](shots/$($_.Name))`n" }) -join "`n" }
+  }
   $txt = "# 야간 작업 보고서 ($Date)`n`n" +
     "- 실행: $($Start.ToString('HH:mm')) ~ $(Get-Date -Format 'HH:mm') · claude 실행 $($script:runs)회 · 한도 대기 $($script:limitWaits)회 · 시간 초과 $($script:timeouts)회`n" +
     "- 브랜치: $Branch (시작 커밋 $BaseCommit, 원래 브랜치 $OrigBranch)`n`n" +
     "## 커밋`n$commits`n`n## 보관한 실패 작업 (git stash)`n$stashes`n`n" +
+    "## 핵심 구현 스크린샷 (설명은 아래 「스크린샷」 절)`n$shots`n`n" +
     "## 아침에 확인할 것`n" +
     "1. 아래 단계 표의 [!] 항목, 「결정 기록」, 「인스턴스 변경」`n" +
     "2. 변경 검토: git log --stat $BaseCommit..HEAD`n" +
