@@ -25,7 +25,7 @@
 - [x] B5r Play 재검증(지난밤 B5는 Studio에 S3a 미검토 코드가 남았을 수 있어 무효 처리): 120008 모형 급습(비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)·120009 소등 중 손전등 끔·R 거부·120003 화장실 잠금 + S3 새 연출(완료된 것만) + P2 문 초기화를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음.
 - [x] B4a Play 검증(코드 수정 없음): 붙잡힘 재시작 경로 — 실제 붙잡힘(Dev로 판정 위반 등)을 일으킨 뒤 `restart` → P2 「재시작 땐 문 유지」(`enc 110002` 자동문 열림 유지)·연출 clearAll(모형·창밖 얼굴·사람 나무 거둠)·재시작 이동을 확인해 「결과」에 표로 기록. 버그는 재현·원인 추정만.
 - [x] B4b Play 검증(코드 수정 없음): B5r에서 못 본 S3a1 시야 밖 사라지기(`mob.boy`·`mob.corpse` 대역 — 조건 맞춰 세운 뒤 등 돌리면 `UnseenAwaySeconds` 뒤 지워지는지·중단 시 시체 즉시 지움)·S3c1 창밖 얼굴 2초 응시 달아나기를 DevMode로 확인해 「결과」에 기록.
-- [ ] B4c 조사 메모(코드 수정 없음): 120008 급습 뒤 모형이 플레이어 지난 자리(x≈-83)에 남는 것 — 유니티 `HallFigure.cs`·`DirectionStage.cs` 급습 끝 처리(제자리 복귀/지움/남김)를 줄 범위로 읽고 Roblox `DirectionService`·클라 대역과 비교해 `night/notes/B4c.md`에 차이·고칠 곳 후보만 적기.
+- [x] B4c 조사 메모(코드 수정 없음): 120008 급습 뒤 모형이 플레이어 지난 자리(x≈-83)에 남는 것 — 유니티 `HallFigure.cs`·`DirectionStage.cs` 급습 끝 처리(제자리 복귀/지움/남김)를 줄 범위로 읽고 Roblox `DirectionService`·클라 대역과 비교해 `night/notes/B4c.md`에 차이·고칠 곳 후보만 적기.
 
 ## 기준선
 - 지난 측정: 2026-12-09 06:21경, 플레이스 v121 — 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0. S0에서 다시 재서 갱신한다.
@@ -34,6 +34,9 @@
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
+- **B4c 완료(2026-12-10, v148, 코드 수정 없음):** x≈-83에 남는 것은 급습 대역(120008 id)이 vanish로 투명해진 것 → 조우 Result(Confront 16s 창 끝)에 Destroy. 유니티 `MannequinRush.Vanish`+`DirectionStage` 2151 `Destroy`와 같음 → 버그 아님. 메모 `night/notes/B4c.md`.
+- 검증 때 대역 「남음」은 위치만이 아니라 `PrimaryPart.Transparency`를 같이 볼 것.
+- 남은 조사 후보: B4a·B4b 관찰(붙잡힘 때 lingering 시체가 restart까지 남음) — 유니티 `_lingering` 정리·밤 닫힘 Cleanup 경로.
 - **B4b 완료(2026-12-10, v148, 코드 수정 없음) → 다음 B4c:** 표는 「결과」 B4b. 소년은 `enc 120001`(stage.boy.seat (-88,7,26), (-76,10,26)에서 보임), 시체는 `enc 120012`(교실 (-80,10,26)에서 -X로 보면 (-86,5,24)에 떨어짐, 창 9초가 짧아 2초 안에 Result).
 - 조우 중 붙잡힘(Aborted)은 Play 전용 임시 서버 Script가 `DevCommand.OnServerEvent`를 듣다가 `enc` 뒤 `task.delay`로 축 +100을 넣는 방식이 타이밍이 맞음.
 - 관찰: 결과가 난 뒤 남은(lingering) 시체는 붙잡혀 밤이 닫혀도 보는 동안 그대로 남고, `restart`(clearAll)에서야 지워짐 — 유니티와 같은지 미확인(B4c와 함께 볼 후보).
@@ -162,7 +165,12 @@
   | 창밖 얼굴 안 봄 | `night 3` → `enc 120014`, (63,10,63)에서 -X로 4초 | `mob.windowman` @74,9,63 그대로 ✅ |
   | 창밖 얼굴 2초 응시 | +X로 돌려 봄 | 「대면 단계 밖에서 봄 — 본 것으로 끝냄」·Result → 「2초 응시 — 달아남」 → 걸어간 뒤 3.8초에 지워짐 ✅ |
 
+- **B4c (2026-12-10 11시대):** 코드 수정 없음. 유니티 `HallFigure`·`MannequinRush`·`DirectionStage` Cleanup과 Roblox `DirectionService.sampleHall`·클라 `MannequinRush`·`DirectionController.clear` 대조 + Play 실측 → 차이 없음(`night/notes/B4c.md`).
+  - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(Sensor 57·Core 160·Inspection 233·Program 328·FinalRule 169·Duty 99·Tension 2536·DirectionFx 59 = 기준선 v148). Play `night 5`→`enc 120008`: 4.8초 (-80,8,65) 투명 → 17.8초(Result) 지워짐. 클라 오류 0.
+  - 저장 v148(새 버전 없음).
+
 ## 결정 기록
+- B4c: 코드 대조만으로도 결론이 났지만, 「남음」이 실제로 투명한 대역인지 확인하려고 Play로 한 번 재 봤음(임시 스크립트 없이 클라 execute_luau의 카메라·루트 고정만 씀). 변경이 없어 `save_place`는 하지 않음(B4b와 같음).
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
 - S3a2: 유니티의 매 프레임 「밤 아님·붙잡힘이면 사라짐」은 서버 clearAll(새 밤·재시작·DayEnded)로 대신함. `CheckCapsule`은 같은 높이의 상자 겹침, `SphereCastAll`은 `Spherecast` 첫 닿음으로 근사. 달리기 애니메이션 없이 상자가 미끄러짐(임시 대역).
