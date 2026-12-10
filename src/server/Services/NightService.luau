@@ -118,6 +118,8 @@ function NightService.Begin(player, day, seed)
 		run.DutiesEnabled = true
 		local entry = e
 		run.Bus.DutySent:Connect(function(m)
+			-- 유도 문자의 취소선 알림(Text "-")은 임시 문자함에 줄로 넣지 않는다(태블릿 P4에서 취소선으로).
+			if m.Text == "-" and string.sub(m.Id, -5) == ".Done" then return end
 			table.insert(entry.log, { dutyId = m.DutyId, text = m.Text })
 			pushLog(player, entry)
 		end)

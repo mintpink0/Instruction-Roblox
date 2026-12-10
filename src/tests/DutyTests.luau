@@ -341,7 +341,8 @@ local function suiteNight()
 				else run.Duties:_finish("Done") end
 			end
 		end
-		for _, m in msgs do if string.find(m.Id, "%.Issued$") and m.DutyId ~= "130004" then dutiesIssued += 1 end end
+		-- 유도 문자(guide.N)도 같은 문자 채널로 나가지만 근무 지시가 아니다.
+		for _, m in msgs do if string.find(m.Id, "%.Issued$") and m.DutyId ~= "130004" and string.sub(m.DutyId, 1, 6) ~= "guide." then dutiesIssued += 1 end end
 		check(`night/{day}일차 점검 지시가 나감`, #orders >= 2, tostring(#orders))
 		check(`night/{day}일차 근무 지시가 상한까지`, dutiesIssued >= 1 and dutiesIssued <= DutyCatalog.DailyCap(day), tostring(dutiesIssued))
 		eq(`night/{day}일차 점검 전부 지시`, run.Board:IssuedCount(), run.Board:Total())

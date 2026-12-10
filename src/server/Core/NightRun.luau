@@ -8,7 +8,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 --   1일차 태블릿 내리기까지 붙드는 규칙(HoldStartUntilReleased)은 태블릿(P4) 때. 지시 제한시간은 유니티에서 꺼져 있어(DT 390004) 옮기지 않았다.
 -- P3-4: 근무 지시(DutyDispatcher)·점검 지시와 번갈아·조기 퇴근 조건·가짜 수칙 표시 덱·근무일지(DaySummary) — NightRunDuties.luau.
 -- P5-2: 긴장 디렉터(조우 시점·수칙 단서·가짜 놀람) 연결 — NightRunDirection.luau. 연출(대역·소리·소등)은 아직 없다.
--- 아직 없는 것(뒤 단계): 조우 연출 · 조우에 맞춘 점검 보정/묶기(PatchPlanForProgram·HoldForProgram) · 유도 문자 · 피날레 · 회피 불가 역설.
+-- B3: 조우에 맞춘 점검 보정/묶기·차례에 풀기·조우 앞 근무 지시·유도 문자·03:30 붙듦 — NightRunLeads.luau.
+-- 아직 없는 것(뒤 단계): 피날레 · 회피 불가 역설.
 --   회피 불가 역설의 재입실 금지 공간은 BannedSpace 자리만 두었다(기본 None).
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
@@ -85,6 +86,7 @@ function NightRun.new(player, seed)
 	}, NightRun)
 	self:_initDuties(seed)
 	self:_initDirection(seed)
+	self:_initLeads(seed)
 	return self
 end
 
@@ -148,6 +150,15 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self.ForcedRules})
 		self._directorUsed = true
 		self:_beginFinalRules()
+		-- 51차: 편성된 조우·수칙이 요구하는 점검을 맞춘다(시체 낙하 = 사다리 C-3, T4 = 변기 T-1 차례까지 묶음 …).
+		local patched = NightRun.PatchPlanForProgram(planned, self.Program)
+		if patched ~= planned then
+			planned = patched
+			drip = self:_dripFor(planned)
+			self.Board:Begin(planned, drip)
+			print("[NightRun] 점검 편성 보정 — " .. planned.Count .. "개")
+		end
+		self:_holdForProgram(planned, self.Program)
 		-- 고정 편성은 조우를 시간창 없이 차례로 열어(1일차는 조우 없음) 지시기에 넘길 슬롯 조우가 없다.
 		self.Orders = if drip then InspectionDispatcher.new(self.Board, self.Day, {}) else nil
 		self:_beginDuties()
@@ -156,6 +167,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 	self._startHoldSeconds = 0
 	self._standingFired = {} -- 104차: 밤새 서 있던 것(모형 급습)도 다시(ResetStanding)
 	self:_resetWindowGaze() -- 85차: 재시작하면 창밖 노란 얼굴도 다시
+	self:_resetGuides() -- 104차: 조우 유도 문자도 다시
 
 	self._currentSpace = Space.None
 	self._nightOpen = true
@@ -250,11 +262,6 @@ function NightRun:StartHeld()
 	return self._nightOpen and not self:IsCaptured() and not self.ShiftStarted and not self.Sandbox and self:NightMinute() < 1
 end
 
--- 밤 시계를 멈춰야 하는지. 남은 조우 때문에 03:30에 붙드는 것은 유도 문자와 함께 더한다(유도 없이 붙들면 풀 방법을 알 수 없다).
-function NightRun:ClockHeld()
-	return self:StartHeld()
-end
-
 -- 경비실을 나서면(경비실 공간을 나가거나 다른 공간에 들어서면) 근무가 시작된다.
 function NightRun:_observeShiftStart(signal)
 	if self.ShiftStarted then return end
@@ -279,6 +286,9 @@ end
 function NightRun:_ordersTick(realSeconds)
 	self:_tickInstructionClock(realSeconds)
 	if self.Orders == nil or self:IsCaptured() or self.Sandbox then return end
+	local minute = self:NightMinute()
+	self:_releaseToiletOrder(minute)
+	self:_releaseLeadOrders(minute) -- 85차: 블라인드(L-2) → 창밖 노란 얼굴 · 104차: 조우 차례의 그 공간 점검
 	local order = self.Orders:Tick(self:_fillDutyInput({
 		Minute = self:NightMinute(), Dt = realSeconds, Banned = self.BannedSpace, DirectorBusy = self:DirectorBusy(), Pacer = self:_pacerView(),
 	}))
@@ -345,6 +355,7 @@ function NightRun:Tick(judgeSeconds)
 	if not (self.JudgingWindowEnabled and self:StartHeld()) then
 		self:_ordersTick(judgeSeconds)
 		self:_dutiesTick(judgeSeconds)
+		self:_guideTick() -- 104차: 고정 편성 밤 — 차례가 온 조우 유도
 		self:_shiftReadyTick()
 	end
 	if not self:IsJudgingNow() then return end
@@ -552,5 +563,6 @@ end
 
 require(script.Parent.NightRunDuties)(NightRun)
 require(script.Parent.NightRunDirection)(NightRun)
+require(script.Parent.NightRunLeads)(NightRun)
 
 return NightRun

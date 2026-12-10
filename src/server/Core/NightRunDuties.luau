@@ -1,7 +1,8 @@
 -- NightRun에 붙이는 부분(유니티 NightRun.Duties.cs · NightRun.Orders.cs의 번갈아 내기 · NightRun.Final.cs의 표시 덱).
 -- 근무 지시(문자·완료 보상·점검 지시와 번갈아) · 조기 퇴근 조건 · 태블릿 수칙 목록(가짜 줄 포함).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 지시 문자는 Bus.DutySent({Id, DutyId, Space, Text, Minute})로 나간다.
--- 아직 없음(그 시스템이 생기는 단계에서): 조우 앞 지시(W15·W2 예약) · 경비실 버티기 · 역설 문자 뒤 쉼.
+-- 조우 앞 지시(W15·W2 예약)는 NightRunLeads.luau.
+-- 아직 없음(그 시스템이 생기는 단계에서): 경비실 버티기 · 역설 문자 뒤 쉼.
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local DutyCatalog = require(Shared.DutyCatalog)
@@ -83,6 +84,7 @@ return function(NightRun)
 			self.Duties.RecentlyIssued = function(id) return last[id] == true end
 		end
 		self._dutyCarry = true
+		self:_chooseLeadDuty() -- 85차: 문간 노란 얼굴 앞 지시(NightRunLeads)
 	end
 
 	-- 재시작: 번갈아 낼 차례를 비운다(유니티 OrdersAfterRestore).
@@ -193,15 +195,17 @@ return function(NightRun)
 			self:_sendDutyMessage("inspection.nag." .. self._stallNagSerial, nil, Space.None, (string.gsub(D.StallNagText, "{0}", tostring(backlog))))
 			self:_pacerImpulse(Vocabulary.PacerImpulse.Order)
 		end
+		local minute = self:NightMinute()
+		self:_releaseLeadDuty(minute) -- 85차
 		self:_announceDuty(self.Duties:Tick({
-			Minute = self:NightMinute(),
+			Minute = minute,
 			Dt = realSeconds,
 			DirectorBusy = self:DirectorBusy(),
 			InspectionBacklog = if stalled then 0 else backlog,
 			SinceInspection = if stalled or self.Orders == nil then math.huge else self.Orders:SinceActivity(),
 			Finale = false,
 			InspectionTurn = not stalled and self:_inspectionTurnNow(),
-			HoldNew = not stalled and self.Orders ~= nil and self.Orders:SpaceUnfinished(),
+			HoldNew = self:_leadDutyDue(minute) or (not stalled and self.Orders ~= nil and self.Orders:SpaceUnfinished()), -- 85차: 조우 앞 지시를 낼 때는 새 평소 지시를 쉰다
 		}))
 	end
 
@@ -224,7 +228,8 @@ return function(NightRun)
 
 	-- ── 퇴근 조건 ───────────────────────────────────────────
 	function NightRun:DutiesPending()
-		return self.Duties ~= nil and self.Duties:Pending(self:NightMinute())
+		local minute = self:NightMinute()
+		return self.Duties ~= nil and (self.Duties:Pending(minute) or self:_leadDutyPending(minute)) -- 85차: 조우 앞 지시가 아직이면 남은 것
 	end
 
 	-- 전화로 일찍 끝낼 수 있는지: 점검표를 전부 보고했고 남은 근무 지시·조우가 없다.

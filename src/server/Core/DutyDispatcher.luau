@@ -40,6 +40,7 @@ function Dispatcher.new(day, cost, rng)
 		_cost = cost,
 		_rng = rng,
 		_finished = {},
+		_reserved = {},        -- 85차: 조우 앞 지시로 남겨 둔 것(평소 고르기·남은 지시에서 뺀다 — Force로만)
 		_openDoors = {},
 		_zones = {},
 		_insideNow = {},       -- 지시 전부터 서 있던 구역(구역 신호는 들어간 순간에만 온다)
@@ -64,6 +65,10 @@ local function count(set)
 end
 
 function Dispatcher:Finished(id) return self._finished[id] == true end
+function Dispatcher:Reserve(id) if id ~= nil and id ~= "" then self._reserved[id] = true end end
+function Dispatcher:IsReserved(id) return id ~= nil and self._reserved[id] == true end
+-- 오늘 그 지시가 나갔는지(진행 중이거나 끝남).
+function Dispatcher:WasIssued(id) return id ~= nil and ((self.Active ~= nil and self.Active.Id == id) or self._finished[id] == true) end
 function Dispatcher:SecondsLeft() return if self.Active then self._left else 0 end
 
 -- ── 입력 ────────────────────────────────────────────────
@@ -277,7 +282,7 @@ function Dispatcher:Allowed(minute)
 end
 
 function Dispatcher:_open(def)
-	if def.Kind == "LogSign" or not DutyCatalog.OnDay(def, self._day) or self._finished[def.Id] then return false end
+	if def.Kind == "LogSign" or not DutyCatalog.OnDay(def, self._day) or self._finished[def.Id] or self._reserved[def.Id] then return false end
 	return not (def.Kind == "DoorTidy" and next(self._openDoors) == nil)
 end
 
