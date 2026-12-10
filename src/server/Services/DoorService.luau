@@ -11,7 +11,7 @@
 	- 라커룸 사물함도 기본 잠김(밤마다 몇 개 푼는 건 게임 규칙 쪽에서 SetLocked로).
 	- 여닫는 중에도 다시 누르면 그 자리에서 반대로 움직인다(벤더 문과 같음).
 
-	외부 API: Open/Close/Toggle(model, player?, source?), SetLocked(model, bool), IsOpen(model), IsMoving(model), Changed(model, isOpen, player?)
+	외부 API: Open/Close/Toggle(model, player?, source?), SetLocked(model, bool), IsOpen(model), IsMoving(model), ResetAll(), Changed(model, isOpen, player?)
 	명령 수락 신호(유니티 DoorRelay의 DoorCommandAccepted): Accepted:Connect(function(model, isClose, source, player) ... end)
 	  source = Vocabulary.ActionSource(Player 0 / Direction 1). 플레이어 E는 Player, 연출·DevMode가 부르면 Direction을 넘긴다.
 	  잠긴 문의 덜컹은 명령이 아니므로 신호가 없다(유니티 벤더 문도 애니메이션이 시작되지 않는다). 동기 Signal이라 부른 자리에서 바로 간다.
@@ -147,6 +147,20 @@ function DoorService.SetLocked(model, locked)
 	refreshPrompt(model)
 end
 
+-- 새 밤: 모든 문을 시작 상태(열림 정도·잠김)로 즉시 되돌린다. 유니티는 날마다 근무 씬을 새로 열어 문이 씬 초기 상태로 돌아간다.
+-- 씬을 다시 연 것과 같으므로 명령 신호(Accepted·Changed)는 내지 않는다. 붙잡힘 재시작에서는 부르지 않는다(NightRunDriver.OnNightRestarted).
+function DoorService.ResetAll()
+	for model, e in pairs(doors) do
+		e.progress, e.to, e.rattleT = e.startProgress, nil, nil
+		active[model] = nil
+		setCollide(e, true)
+		pose(e, e.progress, 0)
+		model:SetAttribute("IsOpen", e.progress > 0.5)
+		model:SetAttribute("Locked", e.startLocked)
+		refreshPrompt(model)
+	end
+end
+
 local function step()
 	local now = os.clock()
 	for model in pairs(active) do
@@ -198,7 +212,7 @@ local function register(model)
 	local locked = kind == "Sealed" or (path:find("LockerRoom/Locker", 1, true) ~= nil)
 	local start = model:GetAttribute("OpenedAtStart")
 	local progress = type(start) == "number" and start or (start == true and 1 or 0)
-	doors[model] = { parts = parts, progress = progress }
+	doors[model] = { parts = parts, progress = progress, startProgress = progress, startLocked = locked }
 	model:SetAttribute("IsOpen", progress > 0.5) -- 시작 자세와 상태 속성을 맞춘다
 	model:SetAttribute("Locked", locked)
 	model:SetAttribute("InteractKind", "Door")
