@@ -21,7 +21,7 @@
 - [x] P2 새 밤 시작 때 전체 문 초기 상태로 되돌리기(사용자 결정) — 유니티는 날마다 근무 씬을 새로 열어 문이 씬 초기 상태로 돌아감. Roblox: 서버 시작 때 Openable 문의 초기 열림/잠김 상태를 기억 → 새 밤 시작(`night`/다음 날)에 복원. **붙잡힘 재시작(`NightRestarted`)에서는 되돌리지 않음**(유니티 `NightRunDriver.OnNightRestarted` 295행과 1:1). Play: `enc 110002` → `endnight` → `night 2`에서 `corridor.door.auto` 닫힘 확인.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
-- [ ] B1 연출 ②~④ 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — 후보: S1a `BatteryService` 소등(끔·켜기 막힘·R 거부·교체 취소)·화장실 잠금, S3 새 순수 계산.
+- [x] B1 연출 ②~④ 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — 후보: S1a `BatteryService` 소등(끔·켜기 막힘·R 거부·교체 취소)·화장실 잠금, S3 새 순수 계산.
 - [ ] B5r Play 재검증(지난밤 B5는 Studio에 S3a 미검토 코드가 남았을 수 있어 무효 처리): 120008 모형 급습(비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)·120009 소등 중 손전등 끔·R 거부·120003 화장실 잠금 + S3 새 연출(완료된 것만) + P2 문 초기화를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음.
 
 ## 기준선
@@ -31,6 +31,9 @@
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
 ## 인계 메모
+- **B1 완료(2026-12-10, v148) → 다음 B5r:** SensorTests에 R 거부(`SwapRefusal` 6건)·소등(`BlackoutStart/End` 7건: 켜기 막힘·R 막힘·손전등 끔·교체 취소+예비 반환·겹침 수 세기) 추가. 기준 Sensor 44→57.
+- 테스트의 `require`는 Start 안 된 별도 모듈 사본 → `FlashlightService.CanTurnOn`(Start가 덮어씀)은 테스트로 못 봄. 소등 중 켜기 거부 실제 동작은 B5r Play(120009)에서 확인.
+- 화장실 잠금·클라 HumanTree/TreeSpots 계산은 local 함수라 본 코드 수정 없이는 테스트 불가 → 넣지 않음.
 - **P2 완료(2026-12-10, v147) → 다음 B1:** `DoorService` 등록 때 `startProgress`·`startLocked` 기억 → `ResetAll()`(신호 없이 즉시 자세·IsOpen·Locked·Prompt 복원, 움직임·덜컹 취소).
 - 호출은 `NightService.Begin`의 `BeginNight` 바로 뒤 1곳(연출 clearAll의 문 닫기·재잠금 뒤에 덮음). `Restart`에서는 안 부름.
 - Dev 확인: `enc "110002"`(문자열 인자) → 자동문 `07_DoorNarrowSolid (8)`(-88,-7,79) 열림 · `doors true` 59개 → `restart` 유지 → `endnight`→`night 2` 59개 모두 시작 상태.
@@ -100,6 +103,10 @@
   - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(기준선 v145와 동일: Sensor 44·Core 160·Inspection 233·Program 328·FinalRule 169·Duty 99·Tension 2536·DirectionFx 59). Play `enc 110002` 자동문 열림 → `doors true` 59개 → `restart` 유지 → `night 2` 59개 복원·충돌 켜짐.
   - 저장: 플레이스 v147.
 
+- **B1 (2026-12-10 10시대):** 테스트만 추가(본 코드 수정 없음) — SensorTests에 `BatteryRules.SwapRefusal` 6건 + `BatteryService` 소등(실제 플레이어 속성, 끝나면 되돌림) 7건.
+  - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(Sensor 44→57, 나머지 기준선 v147과 동일). 1회차에 CanTurnOn 검사 2건 실패(별도 모듈 사본이라 기본 true) → 그 검사만 빼고 통과.
+  - 저장: 플레이스 v148.
+
 ## 결정 기록
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
@@ -111,6 +118,8 @@
 - S3c1: 블라인드 창은 유니티 경로(`JalousieE (6)·(7)`)가 Roblox 맵에 없어 MapData `inspect.L-2` 둘레 6m의 `JalousieE` 메시 2개로 찾음(실측 x 69.74, z 57.45·62.44). 창 앞뒤 축은 메시 LookVector. 고개 돌림(DoorDuck)·사망 컷신 중 숨김은 상자 대역·컷신이 없어 뺌. 얼굴 조명은 「이 모형만 비춤」 레이어가 없어 일반 SpotLight. 달아날 때 「화면 밖이면 바로 지움」은 빼고 끝까지 걸은 뒤 지움, `SphereCastAll`은 광선 하나로 근사. `DebugPlace`는 옮기지 않음.
 - S3c2: 범위를 「자리 고르기+현관 복귀」로 잘랐다(단계 지시). 자리 고르기·보임 판정은 카메라가 있는 클라이언트가 하고 서버는 결과 자리를 믿는다(1인 이식). `RaycastAll`(수직면만)은 첫 닿음으로 근사(첫 닿음이 바닥·경사면이면 벽 없음). 런타임 판정 대상(서버 생성)은 문·점검 대상 피하기에서 빠질 수 있음. 고정 몹 반경은 `rule.S5.figure`만. 대면이 먼저 와도 곧바로 고르지 않고(TreeNow) 안 보일 때까지 기다림. 고르기 간격 0.25초(DirectionStage 비공개 상수)는 덤프하지 않고 주석으로 둠. 사망 컷신 조건은 컷신이 없어 뺌.
 - P2: `ResetAll`은 씬을 다시 여는 것과 같다고 보고 Accepted·Changed 신호를 내지 않음(직전 실행 코드 그대로 둠). 서버 인스턴스에 의존하는 코드라 단위 테스트는 넣지 않고 Play로 확인.
+
+- B1: 화장실 잠금·클라 나무 자리 계산은 local 함수라 노출하려면 본 코드를 고쳐야 해서 뺌(「본 코드 수정 금지」). 소등 테스트는 실제 플레이어 속성을 잠깐 바꾸고 되돌리는 방식으로 함.
 
 ## 스크린샷
 (구현 단계마다 최대 2장 — `night/shots/<단계ID>_<n>.jpg` 경로와 무엇이 보이는지 1줄)
