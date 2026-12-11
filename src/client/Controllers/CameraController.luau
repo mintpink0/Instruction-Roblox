@@ -6,6 +6,7 @@
 	CameraController.Enabled = false 면 카메라를 건드리지 않는다(연출이 카메라를 가져갈 때).
 	CameraController.Offsets[이름] = { Shift = Vector3(월드 stud), Rotation = CFrame(시선 기준) } — 연출의 흔들림·넘어짐(ViolationScare·ScreenFx).
 	ClientState Cutscene이면 마우스 시점을 받지 않는다.
+	ClientState DocumentOpen이면 마우스를 풀고 커서를 보이게 한다(문서 UI 조작용).
 
 	서버가 순간이동·연출 뒤 시선을 정할 때: 캐릭터 속성 "FaceLook" = Vector3(yaw°, pitch°, 아무 값)
 	— 값이 바뀔 때마다 그 방향으로 돌린다(같은 방향을 다시 주려면 Z를 바꾼다).
@@ -86,7 +87,13 @@ local function update()
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 
-	if not ClientState.Get("Paused") then
+	local documentOpen = ClientState.Get("DocumentOpen")
+	if UserInputService.MouseIconEnabled ~= (documentOpen == true) then
+		UserInputService.MouseIconEnabled = documentOpen == true
+	end
+	if documentOpen then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	elseif not ClientState.Get("Paused") then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 		if not ClientState.Get("Caught") and not ClientState.Get("Cutscene") then
 			local d = UserInputService:GetMouseDelta()

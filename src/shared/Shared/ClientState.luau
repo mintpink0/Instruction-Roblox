@@ -6,6 +6,7 @@
 	TabletZoomed     태블릿 확대 중 — 상호작용 막음
 	TabletZoomAmount 0~1, 확대 진행도 — 이동 속도를 TabletZoomSpeed로 보간
 	Cutscene         주요 연출 중 — 태블릿 확대 불가·내림 · 이동·시점 막음 (연출 쪽에서 켠다: ViolationScare)
+	DocumentOpen     문서(계약서 등) 화면 열림 — 마우스 커서 풀림 · 이동·시점·상호작용 막음 (ContractController)
 ]]
 
 local changed = Instance.new("BindableEvent")
@@ -16,6 +17,7 @@ local state = {
 	TabletZoomed = false,
 	TabletZoomAmount = 0,
 	Cutscene = false,
+	DocumentOpen = false,
 }
 
 local ClientState = {}
@@ -34,7 +36,7 @@ function ClientState.Set(key, value)
 end
 
 function ClientState.InteractionBlocked()
-	return state.Caught or state.Paused or state.TabletZoomed
+	return state.Caught or state.Paused or state.TabletZoomed or state.DocumentOpen
 end
 
 return ClientState
