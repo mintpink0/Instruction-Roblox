@@ -16,6 +16,7 @@ local Debris = game:GetService("Debris")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CoreData = require(Shared.Core.CoreData)
 local ProgramCatalog = require(Shared.Core.ProgramCatalog)
+local EncounterScripts = require(Shared.Core.EncounterScripts)
 local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local DirectionSounds = require(Shared.DirectionSounds)
@@ -27,6 +28,8 @@ local EncounterImpact = require(script.Parent.EncounterImpact)
 local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
+local DistantGlimpse = require(script.Parent.DistantGlimpse)
+local HumanTree = require(script.Parent.HumanTree)
 local CameraController = require(script.Parent.CameraController)
 
 local Sight = CoreData.Encounter.Sight
@@ -76,12 +79,17 @@ local function clear(id, finish)
 		return
 	end
 	staged[id] = nil
-	for _, m in st.models do
+	for _, m in (if st.borrowed then {} else st.models) do
 		local w = walkers[m]
 		if finish and w and not w.arrived and w.length > 0.01 then
 			w.destroyOnArrive = true
 		elseif CorpseScene.Owns(m) then
 			CorpseScene.Release(m) -- 보이는 동안은 남는다
+			if not finish then
+				m:Destroy() -- 중단(붙잡힘·재시작·04:00)은 바로 지운다(DirectionStage 2143)
+			end
+		elseif finish and m:GetAttribute("UnseenDespawn") then
+			CorpseScene.Linger(m, ViolationScare.Holds) -- 62차: 소년은 시야에서 벗어나야 사라진다
 		else
 			m:Destroy()
 		end
@@ -107,6 +115,8 @@ local function clearAll()
 	table.clear(walkers)
 	CorpseScene.Clear()
 	MannequinRush.Clear()
+	DistantGlimpse.Clear()
+	HumanTree.Clear()
 	ScreenFx.ClearAll()
 	EncounterImpact.ResetNight()
 end
@@ -123,14 +133,15 @@ local function hiddenPart(parent, position)
 	return p
 end
 
-local function buildStandIn(standIn, cframe)
+local function buildStandIn(standIn, cframe, scale)
 	local shape = StandInShapes.Of(standIn)
+	scale = scale or 1
 	local model = Instance.new("Model")
 	model.Name = standIn
 	local body = Instance.new("Part")
 	body.Name = "Body"
-	body.Size = shape.Size / UnityFrame.MetersPerStud
-	body.CFrame = cframe * CFrame.new(0, S(shape.CenterY), 0)
+	body.Size = shape.Size * scale / UnityFrame.MetersPerStud
+	body.CFrame = cframe * CFrame.new(0, S(shape.CenterY * scale), 0)
 	body.Color = shape.Color
 	body.Material = Enum.Material.SmoothPlastic
 	body.Anchored = true
@@ -155,7 +166,27 @@ local function buildStandIn(standIn, cframe)
 end
 
 local function spawnStandIn(data)
-	table.insert(stage(data.id).models, buildStandIn(data.standIn, data.cframe))
+	local model = buildStandIn(data.standIn, data.cframe, data.scale)
+	if data.faceLight then
+		-- 창밖 노란 얼굴(WindowFace.AddFaceLight): 얼굴 옆 위 앞에서 비추는 차가운 스포트 조명(그림자 없음). 유니티의 「이 모형만 비춤」 레이어는 없다.
+		local body = model.PrimaryPart
+		local face = body.Position + Vector3.new(0, body.Size.Y / 2 - S(0.22 * data.scale), 0)
+		local cf = body.CFrame
+		local host = hiddenPart(model, face + cf.RightVector * S(0.4) + Vector3.new(0, S(0.4), 0) + cf.LookVector * S(0.9))
+		host.CFrame = CFrame.lookAt(host.Position, face)
+		local light = Instance.new("SpotLight")
+		light.Color = Color3.new(0.78, 0.85, 1)
+		light.Brightness = 3
+		light.Range = S(3)
+		light.Angle = 45
+		light.Shadows = false
+		light.Parent = host
+	end
+	-- 62차: 소년·천장 구멍 시체(소년 머리 박기 C2 교차)는 시야에서 벗어나야 사라진다(DirectionStage 692·751).
+	if data.standIn == "mob.boy" or data.standIn == EncounterScripts.CorpseStandIn then
+		model:SetAttribute("UnseenDespawn", true)
+	end
+	table.insert(stage(data.id).models, model)
 end
 
 local function bodyOf(id)
@@ -515,6 +546,8 @@ local function onFrame(dt)
 	FootstepScene.Update(camera, dt)
 	updateWalkers(camera, dt)
 	MannequinRush.Update(camera, dt)
+	DistantGlimpse.Update(camera, dt)
+	HumanTree.Update(camera, dt)
 	for id, w in boyWaits do
 		w.acc += dt
 		if w.acc >= BOY_WAIT_SEND and boySeatHidden(camera, w.seat) then
@@ -541,6 +574,18 @@ end
 
 local handlers = {
 	spawn = spawnStandIn,
+	borrow = function(data)
+		-- 70차: 복도 끝에 선 자 = 밤 내내 서 있는 복도 끝 모형을 그대로 쓴다 — 이 조우의 clear는 모형을 지우지 않는다(DirectionStage 573·2127).
+		-- 104차: 사람 나무 = 현관 나무(HumanTree)가 복도로 나온 것.
+		local from = staged[data.from]
+		local m = if data.from == HumanTree.ID then HumanTree.Model() else from and from.models[1]
+		if m then
+			staged[data.id] = { models = { m }, undo = {}, borrowed = true }
+		end
+	end,
+	tree = HumanTree.Set,
+	treeOut = HumanTree.Out,
+	treeHome = HumanTree.Home,
 	corpseForeshadow = function(data)
 		local floor, top = CorpseScene.Spot()
 		if floor then
@@ -592,6 +637,9 @@ local handlers = {
 	end,
 	sound = playSound,
 	flicker = flicker,
+	glimpse = function(data)
+		DistantGlimpse.Play(data.day)
+	end,
 	walk = startWalk,
 	rush = function(data)
 		-- 대면 = 지켜보다 달려오기 시작. 몸을 뚫는 순간 점프스케어 + 뒤로 나자빠졌다 일어남 · 스치면 쌩 소리.
@@ -641,6 +689,10 @@ function DirectionController.Start()
 	EncounterImpact.Init(play2D)
 	ViolationScare.Init(buildStandIn, playAt)
 	MannequinRush.Init(folder, playAt)
+	DistantGlimpse.Init(folder, buildStandIn)
+	HumanTree.Init(folder, buildStandIn, function(id, data)
+		remote:FireServer("treePlaced", id, data)
+	end)
 	BoyHeadBang.Init(playAt)
 	darken = Instance.new("ColorCorrectionEffect")
 	darken.Name = "DirectionDarken"

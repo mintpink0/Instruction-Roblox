@@ -15,7 +15,7 @@ param(
   [int]$MaxRuns = 999,
   [int]$RunTimeoutMin = 75,
   [int]$LimitWaitMin = 30,
-  [string]$Model = "sonnet",
+  [string]$Model = "opus",
   [string]$EscalateModel = "opus",
   [int]$MaxTurns = 60
 )
@@ -140,15 +140,23 @@ function Write-Report {
   $rp = Join-Path $Night "REPORT_$Date.md"
   $commits = (& git log --oneline "$BaseCommit..HEAD") -join "`n"
   $stashes = (& git stash list | Select-String "night-") -join "`n"; if (-not $stashes) { $stashes = "(없음)" }
+  # 스크린샷(구현 확인용): night/shots/*.jpg|png → 보고서에 이미지로 붙임
+  $shotDir = Join-Path $Night "shots"
+  $shots = "(없음)"
+  if (Test-Path $shotDir) {
+    $files = Get-ChildItem $shotDir -File | Where-Object { $_.Extension -match '^\.(jpg|jpeg|png)$' } | Sort-Object Name
+    if ($files) { $shots = ($files | ForEach-Object { "### $($_.BaseName)`n![$($_.BaseName)](shots/$($_.Name))`n" }) -join "`n" }
+  }
   $txt = "# 야간 작업 보고서 ($Date)`n`n" +
     "- 실행: $($Start.ToString('HH:mm')) ~ $(Get-Date -Format 'HH:mm') · claude 실행 $($script:runs)회 · 한도 대기 $($script:limitWaits)회 · 시간 초과 $($script:timeouts)회`n" +
     "- 브랜치: $Branch (시작 커밋 $BaseCommit, 원래 브랜치 $OrigBranch)`n`n" +
     "## 커밋`n$commits`n`n## 보관한 실패 작업 (git stash)`n$stashes`n`n" +
+    "## 핵심 구현 스크린샷 (설명은 아래 「스크린샷」 절)`n$shots`n`n" +
     "## 아침에 확인할 것`n" +
     "1. 아래 단계 표의 [!] 항목, 「결정 기록」, 「인스턴스 변경」`n" +
     "2. 변경 검토: git log --stat $BaseCommit..HEAD`n" +
-    "3. 괜찮으면: git switch $OrigBranch ; git merge $Branch`n" +
-    "4. 플레이스를 되돌려야 하면 Studio 버전 기록에서 시작 전 버전(v104 등)으로 복원`n" +
+    $(if ($OrigBranch -ne $Branch) { "3. 괜찮으면: git switch $OrigBranch ; git merge $Branch`n" } else { "3. 괜찮으면: 이미 $Branch 에서 시작했으므로 합칠 대상 브랜치(예: main)로 옮긴 뒤 git merge $Branch`n" }) +
+    "4. 플레이스를 되돌려야 하면 Studio 버전 기록에서 시작 전 버전(아래 「기준선」의 마지막 저장 버전)으로 복원`n" +
     "5. 실행별 로그: night/logs/`n`n---`n`n" + (ReadText $State)
   WriteText $rp $txt
   Commit-All "[야간] 아침 보고서" | Out-Null

@@ -38,6 +38,8 @@ local JudgeSignal = require(Core.JudgeSignal)
 local SensingRules = require(Core.SensingRules)
 local DoorService = require(script.Parent.DoorService)
 local FlashlightService = require(script.Parent.FlashlightService)
+local BatteryService = require(script.Parent.BatteryService)
+local BatteryRules = require(Shared.Config.BatteryRules)
 
 local K = Vocabulary.SignalKind
 local Space = Vocabulary.SpaceId
@@ -350,11 +352,12 @@ end
 SensorService.ProbeGaze = probeGaze
 
 -- FinalRuleRelay.LitTarget: 손전등이 켜져 있으면 원뿔 15·사거리 안에서 가려지지 않은 rule.* 기준점 중 가장 가까운 것.
--- 베터리 10% 미만일 때 5 m(NightRun.BeamRange)는 밤 상태가 생기는 P3에서 연결한다.
+-- 사거리는 NightRun.BeamRange와 같게 배터리 충전량으로 정한다(BatteryRules.BeamRange, m).
 local function litTarget(player, character, origin, look)
 	if not FlashlightService.IsOn(player) then
 		return ""
 	end
+	local range = BatteryRules.BeamRange(BatteryService.ChargeOrNil(player))
 	local originU, forwardU = UnityFrame.PointToUnity(origin), UnityFrame.DirToUnity(look)
 	local slack = UnityFrame.ToStuds(BEAM_PROP_SLACK_METERS)
 	local best, bestD = "", math.huge
@@ -364,7 +367,7 @@ local function litTarget(player, character, origin, look)
 		end
 		local point = c.inst.Position
 		local pointU = UnityFrame.PointToUnity(point)
-		if not SensingRules.InBeam(originU, forwardU, pointU, SensingRules.BeamRange) then
+		if not SensingRules.InBeam(originU, forwardU, pointU, range) then
 			continue
 		end
 		local d = (pointU - originU).Magnitude
@@ -377,6 +380,32 @@ local function litTarget(player, character, origin, look)
 		end
 	end
 	return best
+end
+
+-- HallFigure.Lit: 마지막 샘플의 손전등 원뿔(배터리 사거리)이 가림 없이 이 점들(stud) 중 하나에 닿는지.
+-- 대역은 클라이언트에만 있어 서버 광선에 걸리지 않는다 — 막는 것은 맵뿐.
+function SensorService.BeamReaches(player, points)
+	local st = states[player]
+	local character = player.Character
+	if not (st and st.beamOrigin and character and FlashlightService.IsOn(player)) then
+		return false
+	end
+	local origin = st.beamOrigin
+	local range = BatteryRules.BeamRange(BatteryService.ChargeOrNil(player))
+	local originU, forwardU = UnityFrame.PointToUnity(origin), UnityFrame.DirToUnity(st.beamLook)
+	for _, point in points do
+		if SensingRules.InBeam(originU, forwardU, UnityFrame.PointToUnity(point), range)
+			and firstSolid(character, origin, point - origin, player.UserId) == nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- 마지막으로 받은 카메라 위치(stud). 아직 없으면 nil(WindowFace가 Camera.main 대신 쓴다).
+function SensorService.CameraOf(player)
+	local st = states[player]
+	return st and st.cam and st.cam.cf.Position or nil
 end
 
 -- ── 한 샘플(0.1초) ──
@@ -405,6 +434,7 @@ local function sample(player, st, character, root, hum)
 
 	-- ② PlayerSensors(50): 응시. 대상이 없어도 빈 ID로 반드시 보낸다.
 	local origin, look, up, fov, tablet = cameraState(st, root, eye)
+	st.beamOrigin, st.beamLook = origin, look
 	st.gazeId = probeGaze(character, origin, look, up, fov, tablet, player.UserId)
 	emit(player, JudgeSignal.Gaze(st.gazeId, STEP))
 	SensorService.Sampled:Fire(player, STEP, st.gazeId, feet, feetU)

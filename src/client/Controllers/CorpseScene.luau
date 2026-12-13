@@ -353,13 +353,22 @@ local function updateRunner(camera, dt)
 	end
 end
 
+-- 모델의 보이는 몸(투명 아님) 중 하나라도 화면에 걸려 있고 가림이 없는지.
+local function modelSeen(camera, model)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 and seen(camera, d) then
+			return true
+		end
+	end
+	return false
+end
+
 local function updateLingering(camera)
 	local now = os.clock()
 	for i = #lingering, 1, -1 do
 		local l = lingering[i]
-		local part = l.model.PrimaryPart
-		if part and now - l.since < D.UnseenMaxSeconds then
-			if seen(camera, part) then
+		if l.model.Parent and now - l.since < D.UnseenMaxSeconds then
+			if (l.holds and l.holds(l.model)) or modelSeen(camera, l.model) then
 				l.away = nil
 				continue
 			end
@@ -397,6 +406,11 @@ function CorpseScene.Release(model)
 	end
 	table.insert(lingering, { model = model, since = os.clock() })
 	body = nil
+end
+
+-- 시체가 아닌 대역(소년)도 같은 규칙으로 시야에서 벗어나면 지운다. holds(model)가 참이면 「안 보임」으로 세지 않는다.
+function CorpseScene.Linger(model, holds)
+	table.insert(lingering, { model = model, since = os.clock(), holds = holds })
 end
 
 -- 재시작·하루 끝: 곧바로 지운다.

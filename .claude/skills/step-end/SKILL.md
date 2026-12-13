@@ -15,12 +15,12 @@ disable-model-invocation: true
 ## 2. 검사
 `execute_luau`에는 `studio_id`와 `datamodel_type`이 필요하다.
 
-1. **Edit:** rbx_check
+1. **Edit:** rbx_check(맵·구조만, 단위 테스트는 안 돌림 → Studio 재시작 불필요)
    ```lua
    local m = game.ServerStorage.DevTools.RbxCheck:Clone(); m.Parent = game.ServerStorage.DevTools
    local ok, r = pcall(require(m)); m:Destroy(); return r
    ```
-2. `start_stop_play`로 Play를 시작한다. **Play 서버(`datamodel_type` = Server):** `CoreTests`·`SensorTests`·`InspectionTests`·`ProgramTests`·`FinalRuleTests`를 `require(game.ServerStorage.DevTools.<이름>).run()`으로 돌리고 이름별 pass/fail과 실패 줄만 반환한다. 편집 모드는 require 캐시가 낡을 수 있어 Play에서 돌린다. `src\tests\`에 테스트가 늘었으면 함께 돌린다.
+2. `start_stop_play`로 Play를 시작한다. **Play 서버(`datamodel_type` = Server):** `require(game.ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`를 「테스트: 실패 n (8/8종)」이 나올 때까지(한 호출에서 기다리면 「Target is not reachable」). `src\tests\`에 테스트 모듈이 늘었으면 `RunAllTests`의 `SUITES`에 넣는다.
 3. Play를 끝낸다.
 
 직전 결과와 비교해 보고한다. **실패가 있으면 저장하지 않고 멈춘다.**

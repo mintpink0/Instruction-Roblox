@@ -26,6 +26,10 @@ return function()
 	local function fail(m) nFail += 1; table.insert(out, "[실패] " .. m) end
 	local function warn_(m) nWarn += 1; table.insert(out, "[경고] " .. m) end
 	local function pass(m) table.insert(out, "[통과] " .. m) end
+	-- 단위 테스트는 여기서 돌리지 않는다(편집 모드 require 캐시가 옛 CoreData를 붙들어 Studio 재시작이 필요했음).
+	-- Play 서버에서 DevTools.RunAllTests로 돌린다. 여기서는 테스트 모듈이 있는지만 본다.
+	local suites = {}
+	local function suite(name) table.insert(suites, name) end
 	local function few(t)
 		local s = {}
 		for i = 1, math.min(#t, EXPECT.MaxExamples) do s[i] = t[i] end
@@ -236,19 +240,7 @@ return function()
 	for _, n in { "CoreGolden", "CoreTests" } do need(devTools, "ServerStorage.DevTools", n) end
 	if report(missing, "Core 구조 누락", true) then
 		pass("Core 모듈 20개 + 테스트 2개 정상")
-		local okReq, T = pcall(require, devTools.CoreTests)
-		if not okReq then
-			fail("CoreTests 로드 실패: " .. tostring(T))
-		else
-			local okRun, r = pcall(T.run)
-			if not okRun then
-				fail("CoreTests 실행 오류: " .. tostring(r))
-			elseif r.fail > 0 then
-				fail("CoreTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
-			else
-				pass("CoreTests " .. r.pass .. "건 통과 (유니티 골든 일치)")
-			end
-		end
+		suite("CoreTests")
 	end
 
 	-- P2 센서: UnityFrame 좌표·yaw 환산, 공간 판정, 응시 기준점(유니티 실측값)
@@ -257,21 +249,7 @@ return function()
 		if not st then
 			fail("DevTools.SensorTests 없음")
 		else
-			local c = st:Clone()
-			c.Parent = devTools
-			local okReq, T = pcall(require, c)
-			local okRun, r = false, nil
-			if okReq then okRun, r = pcall(T.run) end
-			c:Destroy()
-			if not okReq then
-				fail("SensorTests 로드 실패: " .. tostring(T))
-			elseif not okRun then
-				fail("SensorTests 실행 오류: " .. tostring(r))
-			elseif r.fail > 0 then
-				fail("SensorTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
-			else
-				pass("SensorTests " .. r.pass .. "건 통과 (UnityFrame·공간·응시 기준점)")
-			end
+			suite("SensorTests")
 		end
 	end
 
@@ -323,21 +301,7 @@ return function()
 		for _, n in { "InspectionPlan", "InspectionBoard", "InspectionDispatcher", "InspectionFocus", "NightRun" } do need(coreServer, "ServerScriptService.Core", n) end
 		need(devTools, "ServerStorage.DevTools", "InspectionTests")
 		if report(missing, "P3 점검 구조 누락", true) then
-			local c = devTools.InspectionTests:Clone() -- require 캐시를 피해 현재 소스로 돌린다
-			c.Parent = devTools
-			local okReq, T = pcall(require, c)
-			local okRun, r = false, nil
-			if okReq then okRun, r = pcall(T.run) end
-			c:Destroy()
-			if not okReq then
-				fail("InspectionTests 로드 실패: " .. tostring(T))
-			elseif not okRun then
-				fail("InspectionTests 실행 오류: " .. tostring(r))
-			elseif r.fail > 0 then
-				fail("InspectionTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
-			else
-				pass("InspectionTests " .. r.pass .. "건 통과 (점검판·배정기·카탈로그·순차 지시기 유니티 골든)")
-			end
+			suite("InspectionTests")
 
 			local okC, Catalog = pcall(require, coreShared.InspectionCatalog)
 			if okC then
@@ -363,25 +327,7 @@ return function()
 		for _, n in { "NightProgram", "ProgramDirector" } do need(coreServer, "ServerScriptService.Core", n) end
 		need(devTools, "ServerStorage.DevTools", "ProgramTests")
 		if report(missing, "P3 편성 구조 누락", true) then
-			local c = devTools.ProgramTests:Clone() -- require 캐시를 피해 현재 소스로 돌린다
-			c.Parent = devTools
-			local okReq, T = pcall(require, c)
-			local okRun, r = false, nil
-			if okReq then okRun, r = pcall(T.run) end
-			c:Destroy()
-			local okCD, cd = pcall(require, coreShared.CoreData)
-			if not okReq and okCD and cd.Program == nil and string.find(coreShared.CoreData.Source, "Program = {", 1, true) then
-				-- Studio 편집 모드의 require 캐시는 소스가 바뀌어도 옛 CoreData를 붙든다(Studio를 다시 열기 전까지). 플레이 모드(서버)에서 ProgramTests.run()으로 확인한다.
-				warn_("ProgramTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.ProgramTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
-			elseif not okReq then
-				fail("ProgramTests 로드 실패: " .. tostring(T))
-			elseif not okRun then
-				fail("ProgramTests 실행 오류: " .. tostring(r))
-			elseif r.fail > 0 then
-				fail("ProgramTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
-			else
-				pass("ProgramTests " .. r.pass .. "건 통과 (편성 고정 날짜표·덱 채움·줄이기 유니티 골든)")
-			end
+			suite("ProgramTests")
 		end
 	end
 
@@ -392,24 +338,7 @@ return function()
 		need(coreServer, "ServerScriptService.Core", "FinalRuleBook")
 		need(devTools, "ServerStorage.DevTools", "FinalRuleTests")
 		if report(missing, "P3-3a 수칙 판정 구조 누락", true) then
-			local c = devTools.FinalRuleTests:Clone()
-			c.Parent = devTools
-			local okReq, T = pcall(require, c)
-			local okRun, r = false, nil
-			if okReq then okRun, r = pcall(T.run) end
-			c:Destroy()
-			local okCD, cd = pcall(require, coreShared.CoreData)
-			if not okReq and okCD and (cd.Program == nil or cd.Program.Judge == nil) then
-				warn_("FinalRuleTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.FinalRuleTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
-			elseif not okReq then
-				fail("FinalRuleTests 로드 실패: " .. tostring(T))
-			elseif not okRun then
-				fail("FinalRuleTests 실행 오류: " .. tostring(r))
-			elseif r.fail > 0 then
-				fail("FinalRuleTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
-			else
-				pass("FinalRuleTests " .. r.pass .. "건 통과 (수칙 판정기 유니티 골든)")
-			end
+			suite("FinalRuleTests")
 			local okM, md = pcall(require, shared.MapData:Clone())
 			local okCu, Cues = pcall(require, coreShared.FinalCues)
 			if okM and okCu then
@@ -436,24 +365,7 @@ return function()
 		need(shared, "Shared", "DutySpots")
 		for _, n in { "NightHud", "DutyAction" } do need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", n) end
 		if report(missing, "P3-3b 근무 지시 구조 누락", true) then
-			local c = devTools.DutyTests:Clone()
-			c.Parent = devTools
-			local okReq, T = pcall(require, c)
-			local okRun, r = false, nil
-			if okReq then okRun, r = pcall(T.run) end
-			c:Destroy()
-			local okCD, cd = pcall(require, coreShared.CoreData)
-			if (not okReq or not okRun) and okCD and cd.Duty == nil then
-				warn_("DutyTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.DutyTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
-			elseif not okReq then
-				fail("DutyTests 로드 실패: " .. tostring(T))
-			elseif not okRun then
-				fail("DutyTests 실행 오류: " .. tostring(r))
-			elseif r.fail > 0 then
-				fail("DutyTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
-			else
-				pass("DutyTests " .. r.pass .. "건 통과 (근무 지시·가짜 수칙 유니티 골든, NightRun 연결)")
-			end
+			suite("DutyTests")
 
 			local okM, md = pcall(require, shared.MapData:Clone())
 			local zones = {}
@@ -484,27 +396,12 @@ return function()
 		for _, n in { "TensionDirector", "TensionPacer", "SurpriseBudget", "StagePoints", "NightRunDirection" } do need(coreServer, "ServerScriptService.Core", n) end
 		need(devTools, "ServerStorage.DevTools", "TensionTests")
 		if report(missing, "P3-3b 조우 시점 구조 누락", true) then
-			local c = devTools.TensionTests:Clone()
-			c.Parent = devTools
-			local okReq, T = pcall(require, c)
-			local okRun, r = false, nil
-			if okReq then okRun, r = pcall(T.run) end
-			c:Destroy()
-			local okCD, cd = pcall(require, coreShared.CoreData)
-			if (not okReq or not okRun) and okCD and cd.Encounter == nil then
-				warn_("TensionTests를 편집 모드에서 못 돌림 — CoreData require 캐시가 낡음. Play 서버에서 require(ServerStorage.DevTools.TensionTests).run() 실행(또는 Studio 재시작 후 rbx_check)")
-			elseif not okReq then
-				fail("TensionTests 로드 실패: " .. tostring(T))
-			elseif not okRun then
-				fail("TensionTests 실행 오류: " .. tostring(r))
-			elseif r.fail > 0 then
-				fail("TensionTests " .. r.fail .. "건 실패 (통과 " .. r.pass .. "): " .. tostring(r.lines[2]))
-			else
-				pass("TensionTests " .. r.pass .. "건 통과 (긴장 디렉터 유니티 골든, NightRun 연결)")
-			end
+			suite("TensionTests")
 		end
 	end
 
+	if devTools and not devTools:FindFirstChild("RunAllTests") then fail("DevTools.RunAllTests 없음") end
+	table.insert(out, "[안내] 단위 테스트 " .. #suites .. "종(" .. table.concat(suites, "·") .. ")은 여기서 돌리지 않음 — Play 서버에서 DevTools.RunAllTests")
 	table.insert(out, 1, string.format("rbx_check: 실패 %d / 경고 %d", nFail, nWarn))
 	local text = table.concat(out, "\n")
 	print(text)

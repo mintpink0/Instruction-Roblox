@@ -16,7 +16,7 @@
 
 ## 2. Session Start & End Workflow
 - **Start:** Read `docs/로블록스_맵포팅_변경기록.md` -> check MCP (`list_roblox_studios` + `get_studio_state`; if Unity needed, `editor_status` ready + `console_status` 0 errors) -> compare `rbx_check` with last saved baseline -> ask user for git status -> confirm scope before starting.
-- **End sequence:** Work -> `rbx_check` -> confirm save with user -> `DevLight.Off()` -> `save_place` -> update docs (changed lines only, once at phase end).
+- **End sequence:** Work -> `rbx_check` (Edit) + `RunAllTests` (Play Server) -> confirm save with user -> `DevLight.Off()` -> `save_place` -> update docs (changed lines only, once at phase end).
 - **Doc updates:**
   - Every phase: append <=3 lines (cause / fix / asset ID or version) to bottom of `docs/변경기록_로그_YYYY-MM.md` + update save status/next task in `docs/로블록스_맵포팅_변경기록.md`.
   - Update `docs/CLAUDE.md` only on rule changes; `유니티_시스템_포팅_계획.md` only on phase transitions; stale docs (`진행과정_정리`, `불변조건_검사_rbx_check`) only when actively used.

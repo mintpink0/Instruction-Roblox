@@ -32,6 +32,7 @@ local StagePoints = require(ServerScriptService.Core.StagePoints)
 local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local SensorService = require(script.Parent.SensorService)
+local DoorService = require(script.Parent.DoorService)
 
 local K = Vocabulary.SignalKind
 
@@ -117,6 +118,8 @@ function NightService.Begin(player, day, seed)
 		run.DutiesEnabled = true
 		local entry = e
 		run.Bus.DutySent:Connect(function(m)
+			-- 유도 문자의 취소선 알림(Text "-")은 임시 문자함에 줄로 넣지 않는다(태블릿 P4에서 취소선으로).
+			if m.Text == "-" and string.sub(m.Id, -5) == ".Done" then return end
 			table.insert(entry.log, { dutyId = m.DutyId, text = m.Text })
 			pushLog(player, entry)
 		end)
@@ -143,6 +146,7 @@ function NightService.Begin(player, day, seed)
 	placeAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
+	DoorService.ResetAll() -- 새 밤 = 유니티의 근무 씬 다시 열기. 연출 정리(clearAll의 문 닫기·재잠금)가 끝난 뒤에 덮는다. Restart에서는 부르지 않는다.
 	pushOrders(player, e.run) -- 지난 밤의 목록을 비운다
 	pushLog(player, e)
 	pushRules(player, e.run)

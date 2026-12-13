@@ -50,6 +50,12 @@ local buildStandIn, playAt -- Init에서
 local black
 
 ViolationScare.Busy = false
+local scareMob -- 지금 놀람 연출 중인 몹(Holds)
+
+-- 83차: 놀람 연출이 숨겨 둔 동안은 「안 보임」이 아니다(UnseenDespawn).
+function ViolationScare.Holds(model)
+	return ViolationScare.Busy and model ~= nil and scareMob == model
+end
 
 function ViolationScare.Init(build, play)
 	buildStandIn, playAt = build, play
@@ -161,6 +167,7 @@ local function finish()
 	CameraController.Offsets[OFFSET] = nil
 	setBlack(0)
 	ClientState.Set("Cutscene", false)
+	scareMob = nil
 	ViolationScare.Busy = false
 end
 
@@ -215,6 +222,7 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 		return false
 	end
 	begin()
+	scareMob = mob
 	print("[놀람] 위반 놀람 — " .. tostring(mobId))
 	task.spawn(function()
 		local camera = workspace.CurrentCamera
