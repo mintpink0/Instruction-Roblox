@@ -68,7 +68,7 @@ return function(NightRun)
 	end
 
 	function NightRun:_campHasWork()
-		if self.Board:IssuedPendingCountExcept(self.BannedSpace) > 0 then return true end
+		if self.Board:IssuedPendingCountExcept(self.Unavoidable.Banned) > 0 then return true end
 		if self.Duties and self.Duties.Active then return true end
 		return self:EncountersPending()
 	end

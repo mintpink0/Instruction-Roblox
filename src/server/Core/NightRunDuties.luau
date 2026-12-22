@@ -187,9 +187,9 @@ return function(NightRun)
 	-- ── 틱 · 신호 ───────────────────────────────────────────
 	function NightRun:_dutiesTick(realSeconds)
 		if self.Duties == nil or self:IsCaptured() or self.Sandbox then return end
-		local backlog = self.Board:IssuedPendingCountExcept(self.BannedSpace)
+		local backlog = self.Board:IssuedPendingCountExcept(self.Unavoidable.Banned)
 		-- 지시받은 점검을 너무 미루면 기다리지 않고 다음 근무 지시를 낸다(독촉 문자는 유니티에서 꺼져 있다).
-		local stalled = backlog > 0 and not self.Finale.Active and self.Orders ~= nil and self.Orders:OldestPendingSeconds(self.BannedSpace) >= D.InspectionStallSeconds
+		local stalled = backlog > 0 and not self.Finale.Active and self.Orders ~= nil and self.Orders:OldestPendingSeconds(self.Unavoidable.Banned) >= D.InspectionStallSeconds
 		if self._sinceStallNag < math.huge then self._sinceStallNag = F(self._sinceStallNag + F(realSeconds)) end
 		if D.StallNagEnabled and stalled and self._sinceStallNag >= D.StallNagRepeatSeconds then
 			self._sinceStallNag = 0
@@ -237,11 +237,11 @@ return function(NightRun)
 	-- 전화로 일찍 끝낼 수 있는지: 점검표를 전부 보고했고 남은 근무 지시·조우가 없다.
 	function NightRun:CanEndShiftEarly()
 		return self._nightOpen and not self:IsCaptured() and self.Board:Total() > 0
-			and self.Board:RemainingCountExcept(self.BannedSpace) == 0 and not self:DutiesPending() and not self:EncountersPending()
+			and self.Board:RemainingCountExcept(self.Unavoidable.Banned) == 0 and not self:DutiesPending() and not self:EncountersPending()
 	end
 
 	function NightRun:InstructionsPending()
-		return self._nightOpen and (self.Board:RemainingCountExcept(self.BannedSpace) > 0 or self:DutiesPending())
+		return self._nightOpen and (self.Board:RemainingCountExcept(self.Unavoidable.Banned) > 0 or self:DutiesPending())
 	end
 
 	-- ── 지시 물건 ───────────────────────────────────────────
@@ -323,7 +323,7 @@ return function(NightRun)
 			table.insert(log, {
 				Number = i, RuleId = def.Id, Space = def.Space, Text = self:ShownRuleText(def.Id, def.Text),
 				Verdict = if judge == nil or not judge.Triggered then "NotTriggered" elseif judge.Violated then "Violated" else "Complied",
-				Instructed = self:ParadoxSentFor(def.Id), Note = self:ParadoxNoteFor(def.Id), Unavoidable = false,
+				Instructed = self:ParadoxSentFor(def.Id), Note = self:ParadoxNoteFor(def.Id), Unavoidable = self:UnavoidableBrokeFor(def.Id),
 			})
 		end
 		return log

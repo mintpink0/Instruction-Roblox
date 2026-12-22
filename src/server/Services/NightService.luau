@@ -228,7 +228,7 @@ function NightService.Describe(player)
 	if run.Orders then
 		local issued = {}
 		for _, order in run.Orders.Orders do table.insert(issued, run.Orders.OrderText(order)) end
-		table.insert(rows, ("  %s%s"):format(run.Orders:Describe(run:NightMinute(), run.BannedSpace), run:StartHeld() and " · 시작 붙듦" or ""))
+		table.insert(rows, ("  %s%s"):format(run.Orders:Describe(run:NightMinute(), run.Unavoidable.Banned), run:StartHeld() and " · 시작 붙듦" or ""))
 		table.insert(rows, "  낸 지시: " .. table.concat(issued, " / "))
 	end
 	local duties = run.Duties

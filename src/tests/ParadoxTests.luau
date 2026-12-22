@@ -2,6 +2,7 @@
 -- + Roblox CCTV 스위치(ParadoxPlanner.CctvAvailable) 켬/끔.
 -- X3: 169~449행(안전한 읽기·NightRun 연결 — 태블릿 점검표 문자 2건은 화면이라 뺌)·454~464행(K2) 이식. 사용: require(ServerStorage.DevTools.ParadoxTests).run()
 -- X4: 493~596행(회피 불가 편성·진행) + 재시작 + CCTV 스위치(K1xK-1·K2xK-1).
+-- X5: 619~720행(긴장 디렉터 문·NightRun 재입실 금지) + 재시작 유지·불가피 기록.
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
 local Shared, Server = RS.Shared.Core, SSS.Core
@@ -481,6 +482,125 @@ local function suiteUnavoidableCctv()
 	check("게임 편성/사슬 쌍 안 걸림", not UnavoidableCatalog.Feasible(U("S5xH3"), 3, nil))
 end
 
+-- ── X5: 긴장 디렉터 문·NightRun 연결(유니티 619~720행 — 얼룩 723·태블릿 카드 735·근무일지 표시 780은 화면이라 뺌) ──
+local NightProgram = require(Server.NightProgram)
+local TensionDirector = require(Server.TensionDirector)
+
+local function ruleCues(d, cue)
+	local n = 0
+	while true do
+		local s = d:TryDequeue()
+		if s == nil then break end
+		if s.Kind == K.CueStarted and ParadoxRun.CueId(s.TargetId) == cue then n += 1 end
+	end
+	return n
+end
+local function dwell(d, space, seconds)
+	d:Observe(JudgeSignal.OfSpace(K.SpaceEntered, space))
+	local t = 0
+	while t < seconds do
+		d:Tick(70, 0.5, 0, 0, false)
+		t += 0.5
+	end
+end
+
+local function suiteUnavoidableNight()
+	-- 619 나가라 신호는 평소 그 공간 점검이 남았으면 울리지 않는다 — 회피 불가 밤에는 울린다
+	local program = NightProgram.new(3, nil, Deck("110012"))
+	local d = TensionDirector.new(program, 3, 0, rng(1))
+	d.InspectionPendingIn = function() return true end
+	dwell(d, Space.ScienceRoom, 20)
+	eq("디렉터/평소 점검 남으면 S2 안 울림", ruleCues(d, FinalCues.Glass), 0)
+	local u = TensionDirector.new(program, 3, 0, rng(1))
+	u.InspectionPendingIn = function() return true end
+	u:SetUnavoidable(U("S2xScience"))
+	dwell(u, Space.ScienceRoom, 20)
+	eq("디렉터/회피 불가 밤에는 울림", ruleCues(u, FinalCues.Glass), 1)
+
+	-- 635 둘째 조우는 제 슬롯에서 걸지 않고 겹칠 때 곧장 대면한다
+	program = NightProgram.new(3, { NightProgram.SlotEncounter(NightProgram.EncounterSlot.A, ProgramCatalog.Encounter(ProgramCatalog.Footsteps), false) }, Deck("110003"))
+	d = TensionDirector.new(program, 3, 0, rng(1))
+	d:SetUnavoidable(U("S5xH3"))
+	d:Observe(JudgeSignal.OfSpace(K.SpaceEntered, Space.Corridor))
+	for i = 0, 199 do
+		d:Observe(JudgeSignal.Pose(Vector3.new(i * 0.2, 0, 0), 90))
+		d:Tick(70, 0.5, 0, 0, false)
+	end
+	eq("디렉터/제 슬롯에서는 걸지 않음", ruleCues(d, FinalCues.Footsteps), 0)
+	check("디렉터/곧장 대면", d:ChainEncounter(ProgramCatalog.Footsteps))
+	eq("디렉터/발소리 1번", ruleCues(d, FinalCues.Footsteps), 1)
+
+	-- 653 K2 단서는 그날 빈 방 채널을 가리킨다
+	program = NightProgram.new(3, nil, Deck("110030"))
+	d = TensionDirector.new(program, 3, 0, rng(1))
+	d.EmptyRoomChannel = "cctv.ch4"
+	d:Observe(JudgeSignal.OfSpace(K.SpaceEntered, Space.SecurityRoom))
+	local got = nil
+	for _ = 1, 40 do
+		if got ~= nil then break end
+		d:Observe(JudgeSignal.CctvView("cctv.ch1", 0.5))
+		d:Tick(70, 0.5, 0, 0, false)
+		while true do
+			local s = d:TryDequeue()
+			if s == nil then break end
+			if s.Kind == K.CueStarted then got = s.TargetId end
+		end
+	end
+	eq("디렉터/K2 빈 방 채널", got, FinalCues.EmptyRoom .. "@cctv.ch4")
+
+	-- 674 진짜 나가라 쌍에서 나가면 그 공간 보고를 받지 않는다(게임 편성 = 고정 편성으로 본다, 씨앗 40 × 2~4일차)
+	local run, def = nil, nil
+	for seed = 0, 39 do
+		for _, day in { 3, 4, 2 } do
+			local r = NightRun.new(nil, seed)
+			r.Axes:Apply(A.Trust, 70, "x", Space.None)
+			r.Paradoxes:MarkUnavoidable()
+			r:BeginNight(day, clock)
+			local x = r.Unavoidable.Def
+			if x ~= nil and x.Real and x.Kind == UnavoidableCatalog.Kind.ExitBeforeInspection then
+				run, def = r, x
+				break
+			end
+		end
+		if run ~= nil then break end
+	end
+	check("연결X5/진짜 나가라 쌍 편성됨(씨앗 40×3일)", run ~= nil)
+	if run == nil then return end
+	check("연결X5/쌍의 수칙 강제 편성", run.Program:Has(def.Rules[1]))
+	check("연결X5/고정 편성 조우 공간 아님", not run:FixedEncounterIn(run.Day, def.Space))
+	local messages = 0
+	run.Bus.MessageSent:Connect(function(m) if m.Text == def.Message then messages += 1 end end)
+	run:Send(JudgeSignal.OfSpace(K.SpaceEntered, def.Space))
+	run:Send(JudgeSignal.Cue(def.Cue))
+	eq("연결X5/점검이 남은 채 단서 → 문자", messages, 1)
+	check("연결X5/회차 회피 불가 기록", run.Paradoxes.UnavoidableInRun)
+	run:Send(JudgeSignal.OfSpace(K.SpaceExited, def.Space))
+	eq("연결X5/재입실 금지", run.Unavoidable.Banned, def.Space)
+	local pending = nil
+	for _, a in run.Board.Plan.Assignments do
+		if Vocabulary.Canonical(a.Item.Space) == def.Space and run.Board:StateOf(a.Id) == Vocabulary.InspectionState.Pending then pending = a end
+	end
+	check("연결X5/남은 점검", pending ~= nil)
+	if pending ~= nil then
+		local report = run:ReportInspection(pending.Id, false)
+		check("연결X5/보고 거절", not report.Accepted)
+		eq("연결X5/거절 사유", report.Rejection, Vocabulary.ReportRejection.SpaceClosed)
+	end
+
+	-- 재시작해도 금지는 남는다(유니티 UnavoidableRun: 걸린 것·재입실 금지는 되돌리지 않는다)
+	run.Axes:Apply(A.Auditory, 100, "x", Space.None)
+	check("연결X5/재시작됨", run:RestartAfterCapture().Kind ~= Vocabulary.RestartKind.None)
+	eq("연결X5/재시작 뒤 금지 유지", run.Unavoidable.Banned, def.Space)
+
+	-- 쌍의 수칙을 걸린 뒤 어기면 근무일지 「불가피」
+	run:_unavoidableSettled({ RuleId = def.Rules[1], Outcome = FinalRuleBook.Outcome.Violated })
+	check("연결X5/불가피 기록", run:UnavoidableBrokeFor(def.Rules[1]))
+	check("연결X5/다른 수칙은 아님", not run:UnavoidableBrokeFor("110034"))
+
+	-- 디버그 걸기: 편성이 있으면 한 번, 이미 걸렸으면 false
+	check("연결X5/이미 걸림이면 디버그 거절", not run:DebugStageUnavoidable())
+end
+
 local ParadoxTests = {}
 
 function ParadoxTests.run()
@@ -489,7 +609,7 @@ function ParadoxTests.run()
 	Planner.CctvAvailable = true -- 유니티와 같은 조건
 	local savedFixed = UnavoidableCatalog.FixedSchedule
 	for _, s in { { "table", suiteTable }, { "catalog", suiteCatalog }, { "cctv", suiteCctvSwitch }, { "golden", suiteGolden }, { "saferead", suiteSafeRead }, { "nightrun", suiteNightRun },
-		{ "unavoidable", suiteUnavoidable, true }, { "unavoidableCctv", suiteUnavoidableCctv } } do
+		{ "unavoidable", suiteUnavoidable, true }, { "unavoidableCctv", suiteUnavoidableCctv }, { "unavoidableNight", suiteUnavoidableNight } } do
 		Planner.CctvAvailable = true
 		UnavoidableCatalog.FixedSchedule = if s[3] then false else savedFixed -- 유니티 LegacyScheduleFixture와 같은 조건
 		local ok, err = pcall(s[2])

@@ -301,6 +301,9 @@ local function onCommand(player, cmd, arg)
 	elseif cmd == "saferead" then
 		local run = NightService.RunOf(player)
 		say(player, run and run:DebugSafeRead() and "안전한 읽기 완료" or "받은 역설 문자 없음")
+	elseif cmd == "unavoidable" then -- 오늘 회피 불가 역설을 지금 건다(유니티 DebugStageUnavoidable)
+		local run = NightService.RunOf(player)
+		say(player, run and run:DebugStageUnavoidable() and ("회피 불가 역설 — " .. tostring(run.Unavoidable.Def)) or "걸 수 없음(밤 없음·편성 없음·이미 걸림)")
 	elseif cmd == "endnight" then
 		say(player, NightService.End(player) and "밤 정산(04:00)" or "정산할 밤이 없음")
 	elseif cmd == "restart" then

@@ -2,7 +2,7 @@
 -- 편성은 밤 시작에 확정(재시작해도 같다), 판정은 언제나 수칙서 원본 — 바뀌는 것은 문자와 태블릿에 보이는 글(DisplayDeck)뿐이다.
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 문자는 Bus.MessageSent, 끝남은 Bus.ParadoxEnded, 안전한 읽기는 Bus.SafeReadConfirmed.
 -- 빈칸 해독(80차)은 DT 390007 기본값(끔)을 따른다 — 꺼져 있어 BlankDecoding 표는 옮기지 않았다(켜면 경고만 한다).
--- 아직 없음(X5 — 표·진행·편성은 X4에서 Core.UnavoidableCatalog·UnavoidableRun·ParadoxPlanner:PlanUnavoidable로 옮김): 밤 연결(_plannedUnavoidable·BeginUnavoidable·UnavoidableSettled)·그날 빈 방 채널(PickEmptyRoomChannel — X5에서 덱 편성 앞에 굴린다).
+-- 회피 불가 역설의 밤 연결(_planUnavoidable·_beginUnavoidable·_unavoidableSettled·그날 빈 방 채널)은 NightRunUnavoidable.luau(X5).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local Deltas = require(Shared.Deltas)
@@ -33,6 +33,7 @@ return function(NightRun)
 		self.DecodedBlanks = {} -- 80차: 해독은 회차 단위
 		self.Paradoxes = ParadoxPlanner.new(if self._paradoxSeed then NetCompat.NetRandom.new(self._paradoxSeed) else nil)
 		self:_disposeParadox()
+		self:_resetUnavoidable() -- 유니티 ResetExtensions: ResetParadox → ResetUnavoidable
 	end
 
 	function NightRun:_disposeParadox()
@@ -41,6 +42,7 @@ return function(NightRun)
 		self._paradoxLive = 0
 		self.Paradox = ParadoxRun.new(nil)
 		self.Reveals = {}
+		self:_disposeUnavoidable()
 	end
 
 	-- 오늘 역설이 끝났는지(받은 문자가 사라졌는지).
@@ -70,15 +72,17 @@ return function(NightRun)
 		self.Reveals = {}
 		if self.Final == nil or self.Program == nil then
 			self.Paradox = ParadoxRun.new(nil)
+			self:_disposeUnavoidable()
 			return
 		end
 		local inspections = self.Board.Plan
 		local trust = self.Bands.Shown:GetBand(A.Trust)
-		local plan = self.Paradoxes:Plan(self.Day, trust, self.Program.Deck, function(s) return spaceHasAnomaly(inspections, s) end, nil, -1)
+		local plan = self.Paradoxes:Plan(self.Day, trust, self.Program.Deck, function(s) return spaceHasAnomaly(inspections, s) end, self._plannedUnavoidable, self.EmptyRoomChannel)
 		self.Paradox = ParadoxRun.new(plan)
 		self._paradoxAcked = false
 		self._paradoxEnded = false
 		self._paradoxLive = 0
+		self:_beginUnavoidable(plan)
 		if plan.Tampered ~= nil then
 			self.Final:SetKeepReward(plan.Tampered, Deltas.TrustVariantKept, "변조본을 보고도 원본대로 지킴")
 		end
@@ -111,6 +115,7 @@ return function(NightRun)
 
 	-- 새 수칙 정산 한 건(위협 대응 성공 = 「멈춰서」 안전한 읽기).
 	function NightRun:_paradoxSettled(result)
+		self:_unavoidableSettled(result)
 		local run = self.Paradox
 		if result.Outcome == FinalRuleBook.Outcome.Violated then
 			-- 51차: 역설 문자를 따라 어기면 짧은 답장 하나(위반 표시는 하지 않는다).
@@ -127,9 +132,10 @@ return function(NightRun)
 	end
 
 	-- 재시작 — 판정 책 스냅샷이 방아쇠를 되돌려도 받은 문자는 남으므로 다시 표시한다.
-	function NightRun:_paradoxAfterRestore()
+	function NightRun:_paradoxAfterRestore(from)
 		local run = self.Paradox
 		run:ResetEpisode()
+		self:_unavoidableAfterRestore(from)
 		if run.Sent and self.Final ~= nil then self.Final:MarkTriggered(run.RuleId) end
 	end
 

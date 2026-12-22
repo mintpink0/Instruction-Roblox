@@ -10,8 +10,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- P5-2: 긴장 디렉터(조우 시점·수칙 단서·가짜 놀람) 연결 — NightRunDirection.luau. 연출(대역·소리·소등)은 아직 없다.
 -- B3: 조우에 맞춘 점검 보정/묶기·차례에 풀기·조우 앞 근무 지시·유도 문자·03:30 붙듦 — NightRunLeads.luau.
 -- 경비실 버티기 · 현관 나무 응시 · 5일차 피날레 판정 — NightRunCamp.luau(피날레 연출은 아직 없어 구동기가 열지 않는다).
--- 아직 없는 것(뒤 단계): 회피 불가 역설.
---   회피 불가 역설의 재입실 금지 공간은 BannedSpace 자리만 두었다(기본 None).
+-- 역설·변조 — NightRunParadox.luau, 회피 불가 역설(재입실 금지 공간 = self.Unavoidable.Banned) — NightRunUnavoidable.luau.
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
 local Vocabulary = require(Shared.Vocabulary)
@@ -61,7 +60,6 @@ function NightRun.new(player, seed)
 		Assigner = InspectionPlan.AnomalyAssigner.new(if seed then NetCompat.NetRandom.new(seed) else nil),
 		Director = ProgramDirector.new(if seed then NetCompat.NetRandom.new(seed + 1000) else nil),
 		Program = nil,               -- 이번 밤의 편성(NightProgram). 재시작해도 그대로
-		ForcedRules = {},            -- 회피 불가 역설이 정한 강제 수칙(뒤 단계)
 		Final = nil,                 -- 이번 밤의 수칙 판정 책(FinalRuleBook). 재시작해도 새로 만들지 않고 스냅샷으로 되돌린다
 		AnchorProvider = nil,        -- function(id) → Vector3?(유니티 m). 씬 기준점(서비스가 붙인다)
 		ViolationMinutes = {},       -- 결과창 위반 시각(게임 분)
@@ -70,7 +68,6 @@ function NightRun.new(player, seed)
 		LastSummary = nil,
 		Outcomes = {},               -- 항목 ID → 받아들여진 마지막 보고의 판정(결과창 장부용)
 		WarnByAxis = {0, 0, 0},      -- 103차(축 균형): 미완료 경고를 그 원인 축별로
-		BannedSpace = Space.None,    -- 회피 불가 역설의 재입실 금지 공간(자리만)
 		JudgingWindowEnabled = true,
 		Sandbox = false,             -- 71차: 개발자 모드 흐름 정지 중에는 늘 판정
 		InspectionDripEnabled = false, -- 점검 순차 지시. 게임 구동기(NightService)가 켠다. 꺼져 있으면 전 항목이 지시된 상태
@@ -153,7 +150,9 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 			self:_resetParadox() -- 역설 편성기(본 수칙·회차 첫 역설)도 회차 단위
 			self.LastFinaleEnding = 0 -- 결말 기록은 회차 단위(FinaleWatch.Ending.None)
 		end
-		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self.ForcedRules})
+		-- 10단계: 회피 불가 역설의 쌍(덱 편성 전에 고른다, 유니티 OnNightPlanned)
+		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self:_planUnavoidable(planned)})
+		self:_confirmUnavoidable()
 		self._directorUsed = true
 		self:_beginFinalRules()
 		-- 51차: 편성된 조우·수칙이 요구하는 점검을 맞춘다(시체 낙하 = 사다리 C-3, T4 = 변기 T-1 차례까지 묶음 …).
@@ -290,7 +289,7 @@ function NightRun:_ordersTick(realSeconds)
 	self:_releaseToiletOrder(minute)
 	self:_releaseLeadOrders(minute) -- 85차: 블라인드(L-2) → 창밖 노란 얼굴 · 104차: 조우 차례의 그 공간 점검
 	local order = self.Orders:Tick(self:_fillDutyInput({
-		Minute = self:NightMinute(), Dt = realSeconds, Banned = self.BannedSpace, DirectorBusy = self:DirectorBusy(), Pacer = self:_pacerView(),
+		Minute = self:NightMinute(), Dt = realSeconds, Banned = self.Unavoidable.Banned, DirectorBusy = self:DirectorBusy(), Pacer = self:_pacerView(),
 	}))
 	if order then self:_announceOrder(order) end
 end
@@ -298,7 +297,7 @@ end
 -- 개발자 모드: 다음 점검 지시를 지금 낸다(조건 무시). 낼 것이 없으면 false.
 function NightRun:DebugIssueOrder()
 	if not self._nightOpen or self.Orders == nil then return false end
-	local order = self.Orders:ForceNext(self:NightMinute(), self.BannedSpace)
+	local order = self.Orders:ForceNext(self:NightMinute(), self.Unavoidable.Banned)
 	if order == nil then return false end
 	self:_announceOrder(order)
 	return true
@@ -338,6 +337,7 @@ function NightRun:Send(signal)
 		if not self:IsCaptured() and self.Final then
 			self.Final:Dispatch(signal, judging)
 			self:_paradoxObserve(signal, judging)
+			self:_unavoidableObserve(signal, judging)
 		end
 		if not self:IsCaptured() then self:_windowGazeObserve(signal) end -- 85차: 창밖 노란 얼굴 2초 응시 → 달아남
 		if self.Tension then self.Tension:Observe(signal) end
@@ -373,6 +373,7 @@ function NightRun:Tick(judgeSeconds)
 		local tick = JudgeSignal.Tick(F32.r(judgeSeconds))
 		if self.Final then self.Final:Dispatch(tick, true) end
 		self:_paradoxObserve(tick, true)
+		self:_unavoidableObserve(tick, true)
 	end)
 	self.Axes:EndFrame()
 	self:_closeIfCaptured()
@@ -384,7 +385,8 @@ end
 function NightRun:_gate(id, item, saysAnomaly)
 	if not self._nightOpen then return InspectionBoard.Reject(id, saysAnomaly, Rej.NoNight) end
 	if self:IsCaptured() then return InspectionBoard.Reject(id, saysAnomaly, Rej.Captured) end
-	if item and self.BannedSpace ~= Space.None and Vocabulary.Canonical(item.Space) == self.BannedSpace then
+	local banned = self.Unavoidable.Banned -- 회피 불가 역설 — 금일 재입실 불가
+	if item and banned ~= Space.None and Vocabulary.Canonical(item.Space) == banned then
 		return InspectionBoard.Reject(id, saysAnomaly, Rej.SpaceClosed)
 	end
 	return nil
@@ -556,7 +558,7 @@ function NightRun:RestartAfterCapture()
 	self.Bands:RestoreReached(from:ReachedCopy())
 	self.Ledger:RestoreFromSnapshot(from)
 	from:RestoreParts(self:_snapshotParts())
-	self:_paradoxAfterRestore()
+	self:_paradoxAfterRestore(from)
 	self:_dutiesAfterRestore()
 
 	self:_beginCore(self.Day, self._clockMinutes, true)
@@ -577,5 +579,6 @@ require(script.Parent.NightRunDirection)(NightRun)
 require(script.Parent.NightRunLeads)(NightRun)
 require(script.Parent.NightRunCamp)(NightRun)
 require(script.Parent.NightRunParadox)(NightRun)
+require(script.Parent.NightRunUnavoidable)(NightRun)
 
 return NightRun
