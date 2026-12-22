@@ -12,6 +12,8 @@ local ProgramCatalog = require(Shared.ProgramCatalog)
 local Loiter = require(Server.GuardRoomLoiter)
 local FinaleWatch = require(Server.FinaleWatch)
 local NightRun = require(Server.NightRun)
+local ParadoxRun = require(Server.ParadoxRun)
+local ParadoxPlanner = require(Server.ParadoxPlanner)
 
 local C, TREE = CoreData.Encounter.Camp, CoreData.Encounter.TreeStare
 local A, Space, K = Vocabulary.FearAxis, Vocabulary.SpaceId, Vocabulary.SignalKind
@@ -165,6 +167,19 @@ local function suiteCamp()
 	run:RestartAfterCapture()
 	near("camp/재시작하면 처음으로", run:CampSeconds(), 0)
 	eq("camp/재시작 뒤 연출 없음", run:CampStage(), Stage.None)
+
+	-- 104차 QA: CCTV 역설이 와 있으면 버티기 면제. K3 판정은 다른 수칙을 겨눈 역설에만 쉰다(K3 역설은 함정)
+	run = night(2, 21)
+	run.Paradox = ParadoxRun.new(ParadoxPlanner.ParadoxPlan.new(1, "110031", false, true, nil, nil, nil, nil, "시험"))
+	eq("camp/K3 역설 패턴", run.Paradox:Pattern(), "Cctv")
+	check("camp/문자 전에는 면제 아님", not run:_campExempt())
+	run.Paradox:ForceSend()
+	check("camp/CCTV 역설 면제", run:_campExempt())
+	check("camp/K3 역설은 K3 판정을 쉬지 않음", not run:_guardRoomDwellPaused(Space.SecurityRoom))
+	run.Paradox.RuleId = "110012"
+	check("camp/다른 수칙의 CCTV 역설은 쉼", run:_guardRoomDwellPaused(Space.SecurityRoom))
+	run.Paradox:ForceRead()
+	check("camp/안전한 읽기 뒤에는 면제 끝", not run:_campExempt() and not run:_guardRoomDwellPaused(Space.SecurityRoom))
 end
 
 local function suiteTree()

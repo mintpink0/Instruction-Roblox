@@ -9,6 +9,7 @@ local Shared, Server = RS.Shared.Core, SSS.Core
 
 local NetCompat = require(Shared.NetCompat)
 local ProgramCatalog = require(Shared.ProgramCatalog)
+local DaySummary = require(Shared.DaySummary)
 local ParadoxCatalog = require(Shared.ParadoxCatalog)
 local Planner = require(Server.ParadoxPlanner)
 local G = require(script.Parent.CoreGolden)
@@ -410,6 +411,7 @@ local function suiteUnavoidable()
 		local plan = q:Plan(3, 4, Deck("110016", "110002", "110034", "110025"), nil, h4)
 		check(`편성/씨앗 {seed} T1 비켜감`, plan.Ambiguous ~= "110016" and plan.Tampered ~= "110016" and plan.Blacked ~= "110016")
 		check(`편성/씨앗 {seed} 쌍 붙음`, plan.Unavoidable == h4)
+		check(`편성/씨앗 {seed} 기록에 가짜 표시`, string.find(plan.Report, "회피 불가 가짜 H4xT1", 1, true) ~= nil)
 	end
 
 	-- 541 나가라 쌍은 점검이 남았을 때만 걸리고 진짜에서 나가면 재입실 금지
@@ -601,6 +603,39 @@ local function suiteUnavoidableNight()
 	check("연결X5/이미 걸림이면 디버그 거절", not run:DebugStageUnavoidable())
 end
 
+-- ── 화면 글·근무일지 표시(유니티 780~797행) · 회차 난수 ──
+local function suiteDisplay()
+	local function mark(verdict, instructed, unavoidable)
+		return DaySummary.MarkOf({ Verdict = verdict, Instructed = instructed, Unavoidable = unavoidable })
+	end
+	eq("표시/불가피가 앞선다", mark("Violated", true, true), "불가피")
+	eq("표시/지시를 따름", mark("Violated", true, false), "지시를 따름")
+	eq("표시/그냥 어김", mark("Violated", false, false), "")
+	eq("표시/지키면 없음", mark("Complied", true, true), "")
+	eq("서식/검은 줄", DaySummary.RichText(ParadoxCatalog.Blacked("가나")), '<font color="' .. ParadoxCatalog.BlackedColor .. '">' .. string.rep("█", 8) .. "</font>")
+	eq("서식/다른 태그는 글자로", DaySummary.RichText("<b>&"), "&lt;b&gt;&amp;")
+
+	for _, id in { "110007", "110009", "110023", "110026", "110029", "110025" } do
+		local e = ParadoxCatalog.Find(id)
+		check("문구/문자 폐기 " .. id, e ~= nil and not e.HasMessage)
+	end
+	eq("문구/S2는 눈으로만", ParadoxCatalog.Find("110012").Pattern, Pattern.EyesOnly)
+	check("문구/110013 변조본 없음", not ParadoxCatalog.Find("110013").HasVariant)
+	check("문구/110025 변조본 있음", ParadoxCatalog.Find("110025").HasVariant)
+
+	-- 같은 씨앗의 첫 회차는 같고, 새 회차는 되감지 않는다
+	local function rolls(run)
+		local t = {}
+		for i = 1, 20 do t[i] = run.Paradoxes:PickEmptyRoomChannel() end
+		return table.concat(t)
+	end
+	local a, b = NightRun.new(nil, 5), NightRun.new(nil, 5)
+	local first = rolls(a)
+	eq("회차/같은 씨앗은 같다", rolls(b), first)
+	a:_resetParadox()
+	check("회차/새 회차는 다르게 굴린다", rolls(a) ~= first)
+end
+
 local ParadoxTests = {}
 
 function ParadoxTests.run()
@@ -609,7 +644,7 @@ function ParadoxTests.run()
 	Planner.CctvAvailable = true -- 유니티와 같은 조건
 	local savedFixed = UnavoidableCatalog.FixedSchedule
 	for _, s in { { "table", suiteTable }, { "catalog", suiteCatalog }, { "cctv", suiteCctvSwitch }, { "golden", suiteGolden }, { "saferead", suiteSafeRead }, { "nightrun", suiteNightRun },
-		{ "unavoidable", suiteUnavoidable, true }, { "unavoidableCctv", suiteUnavoidableCctv }, { "unavoidableNight", suiteUnavoidableNight } } do
+		{ "unavoidable", suiteUnavoidable, true }, { "unavoidableCctv", suiteUnavoidableCctv }, { "unavoidableNight", suiteUnavoidableNight }, { "display", suiteDisplay } } do
 		Planner.CctvAvailable = true
 		UnavoidableCatalog.FixedSchedule = if s[3] then false else savedFixed -- 유니티 LegacyScheduleFixture와 같은 조건
 		local ok, err = pcall(s[2])

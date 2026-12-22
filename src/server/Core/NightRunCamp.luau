@@ -1,11 +1,12 @@
 -- NightRun에 붙이는 부분: 경비실 버티기(유니티 NightRun.Camp.cs) · 현관 나무 응시(NightRun.Stare.cs의 AddLobbyTreeStare) · 5일차 피날레 판정(NightRun.Ending.cs).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 연출은 서비스 쪽이 맡는다(DirectionService).
--- 아직 없음: CCTV 역설 면제(CctvParadoxPending — 역설 단계) · 고정 몹 응시(FixedMobStare — 유니티도 축을 올리지 않고 모형 목 꺾임만 읽는다).
+-- 아직 없음: 고정 몹 응시(FixedMobStare — 유니티도 축을 올리지 않고 모형 목 꺾임만 읽는다).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local ProgramCatalog = require(Shared.ProgramCatalog)
 local Bands = require(Shared.Bands)
 local CoreData = require(Shared.CoreData)
+local ParadoxCatalog = require(Shared.ParadoxCatalog)
 local GuardRoomLoiter = require(script.Parent.GuardRoomLoiter)
 local FinaleWatch = require(script.Parent.FinaleWatch)
 
@@ -48,12 +49,20 @@ return function(NightRun)
 		return false
 	end
 
-	-- 경비실에서 할 일이 있는지(서명 시간 · 경비실 지시 · 경비실 점검 · 경비실 수칙 단서).
-	function NightRun:_campExempt()
+	-- 104차 QA: CCTV로 확인하라는 역설이 와서 아직 안전하게 읽지 않았다(경비실 모니터를 봐야 한다).
+	function NightRun:_cctvParadoxPending()
+		local p = self.Paradox
+		return p.Sent and not p.SafeRead and not self._paradoxEnded and p:Pattern() == ParadoxCatalog.SafeReadPattern.Cctv
+	end
+
+	-- 경비실에서 할 일이 있는지(서명 시간 · 경비실 지시 · 경비실 점검 · CCTV 역설 · 경비실 수칙 단서).
+	-- forCamp 거짓이면 K3 판정용 — K3를 겨눈 CCTV 역설은 남아 버티게 만드는 함정이라 빼고 본다(유니티 ExemptFor).
+	function NightRun:_exemptFor(forCamp)
 		if self:CanSignCheckpointNow() then return true end
 		local duty = self.Duties and self.Duties.Active
 		if duty and Vocabulary.Canonical(duty.Space) == Space.SecurityRoom then return true end
 		if self.Board:IssuedPendingCount() > self.Board:IssuedPendingCountExcept(Space.SecurityRoom) then return true end
+		if self:_cctvParadoxPending() and (forCamp or self.Paradox.RuleId ~= ProgramCatalog.CampRule) then return true end
 		if self.Tension then
 			for _, r in self.Tension:RuleRuns() do
 				if r.Running and Vocabulary.Canonical(r.Script.Space) == Space.SecurityRoom then return true end
@@ -62,9 +71,11 @@ return function(NightRun)
 		return false
 	end
 
+	function NightRun:_campExempt() return self:_exemptFor(true) end
+
 	-- 104차 QA: K3 머문 시간 판정을 쉬는지 — 경비실에서 할 일이 있는 동안. 버티기 장치와 달리 한도가 없다.
 	function NightRun:_guardRoomDwellPaused(space)
-		return Vocabulary.Canonical(space) == Space.SecurityRoom and (self:_campExempt() or self:_guardRoomEncounterLive())
+		return Vocabulary.Canonical(space) == Space.SecurityRoom and (self:_exemptFor(false) or self:_guardRoomEncounterLive())
 	end
 
 	function NightRun:_campHasWork()

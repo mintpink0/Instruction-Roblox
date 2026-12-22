@@ -1,7 +1,7 @@
 -- NightRun에 붙이는 부분(유니티 NightRun.Direction.cs): 긴장 디렉터를 밤에 잇는다.
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 연출 알림은 Bus.DirectionEmitted로 나가고 판정 단서는 NightRun:Send로 들어간다.
 -- 유도 문자·03:30 붙듦·앞선 지시 문(EncounterGate)·조우에 맞춘 점검 묶기는 NightRunLeads.luau.
--- 아직 없음(그 시스템이 생기는 단계에서): CCTV 자리 채널 · 회피 불가 역설.
+-- 아직 없음(그 시스템이 생기는 단계에서): CCTV 자리 채널.
 --   놓친 조우의 수칙 거두기(Missed)는 고정 편성 밤에는 일어나지 않아 옮기지 않았다.
 -- 연출 쪽이 켜는 것(기본 끔 — 유니티 코어 시험 흐름): EncounterSightGating · DeepInSpaceProbe · CorpseOnReport(+보고 키 알림 NoteReportHold).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core

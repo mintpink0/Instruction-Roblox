@@ -148,7 +148,7 @@ function ParadoxPlanner:Plan(day, trustBand, deck, spaceHasAnomaly, unavoidable,
 	if deck == nil or #deck == 0 then return ParadoxPlan.None end
 	local band = trustBand
 	local note = {`신뢰 구간 {band}: `}
-	if unavoidable ~= nil then table.insert(note, `회피 불가 {unavoidable.Id} `) end
+	if unavoidable ~= nil then table.insert(note, `회피 불가 {unavoidable} `) end
 	local emptySpace = ParadoxCatalog.SpaceOfChannel(emptyRoomChannel)
 
 	-- 1) 변조 — 모호 역설과 같은 수칙에 걸지 않으므로 먼저 고른다.

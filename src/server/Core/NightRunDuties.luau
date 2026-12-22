@@ -314,7 +314,7 @@ return function(NightRun)
 		return list
 	end
 
-	-- 근무일지 줄(유니티 BuildDutyLog): 덱 순서대로 어김/준수/해당 없음 · 역설 「지시를 따름」(+「확인함 → …」). 「불가피」는 X5.
+	-- 근무일지 줄(유니티 BuildDutyLog): 덱 순서대로 어김/준수/해당 없음 · 역설 「지시를 따름」(+「확인함 → …」). 「불가피」는 NightRunUnavoidable.
 	function NightRun:_buildDutyLog()
 		local log = {}
 		if self.Program == nil then return log end

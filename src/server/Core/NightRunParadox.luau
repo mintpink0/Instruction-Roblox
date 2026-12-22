@@ -21,17 +21,18 @@ return function(NightRun)
 	NightRun.ParadoxLingerSeconds = P.LingerSeconds -- DT 390088 역설 문자 자동 종료
 	NightRun.ParadoxAck = P.Ack -- Msg 140020 역설 문자를 따라 어겼을 때 오는 답장(51차)
 
-	-- seed가 있으면 회차마다 그 씨앗으로 편성기를 만든다(유니티 ParadoxSeed). 편성기 난수는 seed + 5000.
+	-- 편성기 난수는 seed + 5000. 다른 편성기처럼 회차가 바뀌어도 이어서 굴린다
+	-- (NightService가 늘 씨앗을 넘기므로, 회차마다 되감으면 같은 플레이어의 역설 추첨이 매 회차 똑같아진다).
 	function NightRun:_initParadox(seed)
 		self.BlankDecodingEnabled = P.BlankDecodingEnabled -- DT 390007 빈칸 해독 — 기본값만 DT
-		self._paradoxSeed = if seed then seed + 5000 else nil
+		self._paradoxRng = if seed then NetCompat.NetRandom.new(seed + 5000) else nil
 		self:_resetParadox()
 	end
 
 	-- 회차 시작(유니티 ResetParadox): 편성기를 새로 만들고 오늘 진행을 비운다.
 	function NightRun:_resetParadox()
 		self.DecodedBlanks = {} -- 80차: 해독은 회차 단위
-		self.Paradoxes = ParadoxPlanner.new(if self._paradoxSeed then NetCompat.NetRandom.new(self._paradoxSeed) else nil)
+		self.Paradoxes = ParadoxPlanner.new(self._paradoxRng)
 		self:_disposeParadox()
 		self:_resetUnavoidable() -- 유니티 ResetExtensions: ResetParadox → ResetUnavoidable
 	end

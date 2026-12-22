@@ -83,7 +83,8 @@ local function pushSummary(player, summary)
 	local times, lines = {}, {}
 	for _, m in summary.ViolationMinutes do table.insert(times, DaySummary.FormatMinutes(m)) end
 	for _, row in summary.DutyLog do
-		table.insert(lines, { text = row.Text, struck = row.Verdict == "Violated" }) -- 유니티 결과창: 어긴 수칙은 빨간 줄, 나머지는 표시 없음
+		-- 유니티 결과창(NightDutyResultMapper): 어긴 수칙은 빨간 줄 + 「지시를 따름」·「불가피」, 안전한 읽기를 마쳤으면 「확인함 → …」
+		table.insert(lines, { text = row.Text, struck = row.Verdict == "Violated", mark = DaySummary.MarkOf(row), note = row.Note })
 	end
 	hudRemote:FireClient(player, "summary", {
 		day = summary.Day,
@@ -130,13 +131,10 @@ function NightService.Begin(player, day, seed)
 			pushLog(player, entry)
 		end)
 		run.Bus.ParadoxEnded:Connect(function(ruleId)
-			for i, m in entry.log do
-				if m.paradoxId == "paradox." .. ruleId then
-					table.remove(entry.log, i)
-					pushLog(player, entry)
-					break
-				end
+			for i = #entry.log, 1, -1 do -- 그 역설의 문자는 모두 지운다(답장 paradox.ack.*은 남는다)
+				if entry.log[i].paradoxId == "paradox." .. ruleId then table.remove(entry.log, i) end
 			end
+			pushLog(player, entry)
 		end)
 		-- 재시작: 되돌린 스냅샷에서 끝난 지시의 문자만 남긴다(퇴근 알림은 다시 온다).
 		run.Bus.NightRestarted:Connect(function()

@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClientState = require(ReplicatedStorage.Shared.ClientState)
 local SensingRules = require(ReplicatedStorage.Shared.Core.SensingRules)
+local DaySummary = require(ReplicatedStorage.Shared.Core.DaySummary)
 
 local NORMAL_KEY, ANOMALY_KEY = Enum.KeyCode.Z, Enum.KeyCode.X
 local WHITE = Color3.new(1, 1, 1)
@@ -140,6 +141,8 @@ local function summaryRows(s)
 	for i, line in s.lines do
 		local text = escape(line.text)
 		if line.struck then text = '<font color="#E06464"><s>' .. text .. "</s></font>" end
+		if line.mark ~= "" then text ..= '  <font color="#9AA5AB">— ' .. line.mark .. "</font>" end
+		if line.note ~= "" then text ..= '  <font color="#7FA6B8">(' .. escape(line.note) .. ")</font>" end
 		table.insert(rows, ("%d. %s"):format(i, text))
 	end
 	return rows
@@ -176,7 +179,7 @@ function InspectionController.Start()
 			for i = math.max(1, #payload - 3), #payload do table.insert(rows, escape(payload[i])) end
 			setBlock(hud.log, rows)
 		elseif kind == "rules" then
-			for i, text in payload do table.insert(rows, ("%d. %s"):format(i, escape(text))) end
+			for i, text in payload do table.insert(rows, ("%d. %s"):format(i, DaySummary.RichText(text))) end
 			setBlock(hud.rules, rows)
 		elseif kind == "summary" then
 			setBlock(hud.summary, payload and summaryRows(payload) or {})
