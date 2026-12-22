@@ -500,6 +500,51 @@ local function suiteNightRun()
 		check("run/낙하 중 보고 중단", run:ReportInterrupted())
 		check("run/끄면 옛 방식", not newRun(2).Tension.GazeTargetReportMode)
 	end
+
+	-- 104차 그날의 빈 칸(유니티 NightRun.Direction.cs PlanWildcard): 1일차 없음 · 고정 편성 밤 01:00 + 0~390174분 · 최고 감각 축 후보 · 재시작 유지.
+	do
+		local W = require(Shared.CoreData).Encounter.Wildcard
+		local call1 = require(Shared.NightClock).Call1
+		local function inPool(id, axis)
+			for _, f in NightRun.WildcardPool(axis) do if f == id then return true end end
+			return false
+		end
+		for day = 1, 5 do
+			local t = newRun(day).Tension
+			if t == nil then continue end
+			local want = W.ByDay[day] and t.Sequential
+			eq(`wildcard/{day}일차 걸림`, t.Wildcard ~= "", want)
+			if want then
+				check(`wildcard/{day}일차 후보(동점 → 청각)`, inPool(t.Wildcard, A.Auditory), t.Wildcard)
+				check(`wildcard/{day}일차 시각`, t._wildcardAt >= call1 and t._wildcardAt <= call1 + W.Window, tostring(t._wildcardAt))
+			end
+		end
+		check("wildcard/1일차 DT 없음", W.ByDay[1] == false)
+		eq("wildcard/조도 후보", NightRun.WildcardPool(A.Illuminance)[1], "fake.flashlight.flicker")
+
+		local run = newRun(2)
+		eq("wildcard/동점은 청각", run:HighestSensory(), A.Auditory)
+		run.Axes:Apply(A.Layout, 20, "test", Space.None)
+		run.Axes:Apply(A.Illuminance, 20, "test", Space.None)
+		eq("wildcard/동점은 조도 > 배치", run:HighestSensory(), A.Illuminance)
+		run.Axes:Apply(A.Layout, 10, "test", Space.None)
+		eq("wildcard/최고 축 배치", run:HighestSensory(), A.Layout)
+		for i = 1, 8 do
+			run:_planWildcard()
+			check(`wildcard/배치 후보 {i}`, inPool(run.Tension.Wildcard, A.Layout), run.Tension.Wildcard)
+		end
+
+		local run2 = newRun(2)
+		local t2 = run2.Tension
+		local id, at = t2.Wildcard, t2._wildcardAt
+		check("wildcard/재시작 전 걸림", t2.Sequential and id ~= "")
+		run2.Axes:Apply(A.Auditory, 100, "test", Space.None)
+		run2:_closeIfCaptured()
+		local r = run2:RestartAfterCapture()
+		check("wildcard/재시작함", r.Restarts == 1, tostring(r.Restarts))
+		check("wildcard/재시작해도 같은 디렉터", run2.Tension == t2)
+		check("wildcard/재시작해도 빈 칸 유지", t2.Wildcard == id and t2._wildcardAt == at and not t2:WildcardDone(), `{t2.Wildcard} {t2._wildcardAt}`)
+	end
 end
 
 -- ── 4. 층 규칙 ─────────────────────────────────────────

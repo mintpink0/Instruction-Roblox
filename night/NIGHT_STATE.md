@@ -32,7 +32,7 @@
 > **CCTV(사용자 결정):** Roblox에 CCTV가 없어 풀 수 없는 역설은 코드는 그대로 옮기고 추첨 후보에서만 뺀다. 스위치 하나(예: `ParadoxPlanner.CctvAvailable = false`)로 모으고, 테스트는 켠 상태(유니티와 같음)와 끈 상태를 둘 다 본다. 대상: 패턴이 「CCTV로」인 수칙, 빈 방 채널을 쓰는 K2(110030), 단서나 점검이 CCTV를 요구하는 회피 불가 쌍(K1xK-1·K2xK-1은 단서를 확인하고 정한다).
 > **데이터:** 문구·확률·초는 손으로 적지 않는다. `nightduty_rbx_coredump.cs` → `core_payload.py` → `CoreData.luau`(regen-data 절차). 난수가 드는 편성은 `nightduty_rbx_coregolden.cs`에 연산을 더해 유니티와 같은 시드로 비교한다.
 > 유니티 경로는 `Assets/_Game/Scripts/` 기준. 범위 밖: 태블릿 화면(P4)·변조 글자 효과·소리·CCTV. 문자와 수칙 글은 지금의 임시 HUD(`NightHud` "log"·"rules")로만 보인다.
-- [ ] X1 그날의 빈 칸 — 유니티 `Direction/NightRun.Direction.cs` 61~90행(`WildcardPool`·`PlanWildcard`)을 `NightRunDirection:_beginDirection`에 연결. 받는 쪽 `TensionDirector:SetWildcard`는 이미 있음. DT `Day_Table.Wildcard`와 설정 390174가 CoreData에 없으면 덤프에 추가. 테스트: 후보가 최고 축을 따르는지, 1일차에는 없는지, 재시작해도 유지되는지.
+- [x] X1 그날의 빈 칸 — 유니티 `Direction/NightRun.Direction.cs` 61~90행(`WildcardPool`·`PlanWildcard`)을 `NightRunDirection:_beginDirection`에 연결. 받는 쪽 `TensionDirector:SetWildcard`는 이미 있음. DT `Day_Table.Wildcard`와 설정 390174가 CoreData에 없으면 덤프에 추가. 테스트: 후보가 최고 축을 따르는지, 1일차에는 없는지, 재시작해도 유지되는지.
 - [ ] X2 역설 데이터와 편성(Core만, 게임에 연결 안 함) — 유니티 `Paradox/ParadoxCatalog.cs`·`Paradox/ParadoxPlanner.cs`(회피 불가 `PlanUnavoidable`은 X4). 덤프에 수칙별 역설 칸(문자·안전 방식·단서·대상·CCTV 공간·변조본)과 설정 390073~390082 추가. 테스트: `Tests/EditMode/ParadoxTests.cs` 45~148행 이식 + 편성 골든. 새 `ParadoxTests`를 `RunAllTests`의 `SUITES`에 넣는다.
 - [ ] X3 역설 진행과 밤 연결 — 유니티 `Paradox/ParadoxRun.cs` + `Direction/NightRun.Paradox.cs`(빈칸 해독은 DT 390007 기본값을 따름). `NightRun`의 Tick·Send·`_onFinalSettled`(「뒤 단계: ParadoxSettled」 자리)·재시작 복원·「지시를 따름」 기록·`DisplayDeck`의 변조본/검은 줄에 연결. 서버 판정은 언제나 수칙 원본. 테스트: `ParadoxTests.cs` 169~477행 중 태블릿 화면을 보지 않는 것. DevMode에 역설 강제 발송(`DebugSendParadox`) 추가.
 - [ ] X4 회피 불가 역설(Core만) — 유니티 `Paradox/UnavoidableCatalog.cs`·`UnavoidableRun.cs` + `ParadoxPlanner.PlanUnavoidable`. 덤프에 수칙 함정 칸과 설정 390079·390080 추가, 표에 없는 쌍 2개(S5xH3·H4xT1)도 덤프로 뽑는다. 테스트: `ParadoxTests.cs` 493~591행.
@@ -56,6 +56,11 @@
 - **2026-12-22 중단 시점(N5 코드 포함, 저장 안 됨):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play 10종 실패 0(Core 170·Camp 79·Body 45, 나머지는 시작 기준과 같음).
 
 ## 인계 메모
+- **X1 완료(2026-12-22 야간, 복사본 v6) → 다음 X2:** `NightRunDirection`에 `HighestSensory`·`WildcardPool`·`_planWildcard`(`_beginDirection` 끝에서 호출) 추가. 재시작은 `_beginDirection`을 안 불러 빈 칸이 유지됨.
+- 덤프 `nightduty_rbx_coredump.cs` encounter 절에 `Wildcard{ByDay,Window,Pool}` 추가 → CoreData `Encounter.Wildcard`(추가만). X2도 같은 파일에 절을 더하면 된다(`eval_file`로 그 파일 경로를 바로 넘기면 됨, 결과는 `export/core_data.json`).
+- 생성기 출력은 `export/_scratch/`가 없어 실패 → `export/CoreData_x1.luau`로 뽑아 diff 후 `cp`. X2는 `export/CoreData_x2.luau` 식으로.
+- Bash에서 `$TEMP`·`$(...)` 변수 쓰면 권한에 막힘 → 경로를 문자 그대로 쓰고 명령은 하나씩.
+- Unity 콘솔 경고 1·에러 0(시작 시점). TensionTests 기준 2536 → 2566.
 - **N5 완료(2026-12-22 야간, 복사본 v5) → 다음 X1:** 정기 깜빡임은 미확인(무인 실행 중 Studio 화면 5fps). 사람이 Studio 창을 앞에 두고 30fps 이상에서 다시 볼 것.
 - 조도 축은 밤 안에서 `Apply` 음수로 내려가지 않았다(92 유지) → 층 변화를 다시 보려면 새 Play에서 처음부터 올릴 것. `night 4` Dev 명령도 축을 0으로 돌리지 않았음(관찰).
 - 클라 `SetAttribute`는 서버로 안 넘어간다 → 서버 임시 Script는 `task.wait` 지연으로 시점을 맞출 것.
@@ -207,6 +212,9 @@
 - **N5 마무리 (2026-12-22 16~17시, 야간 실행):** 코드 수정 없음. Play 서버 임시 Script로 조도 축 0→92(층 4) → 클라에서 `BodyBlink.Lid` 투명도 변화를 70초 기록: 깜빡임 0회, Heartbeat·Render 모두 **5.0fps** → 0.12초 깜빡임이 한 프레임(0.2초) 안에 시작·끝나 덮개가 한 번도 안 그려짐 → 정기 깜빡임 **미확인(fps 낮음)**.
   - 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 10종 실패 0(Sensor 57·Core 170·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2536·DirectionFx 59·Camp 79·Body 45 = 중단 시점 기준선과 같음).
   - 저장: 복사본 v5(save_place 결과 version 5, 내용 변경 없음).
+- **X1 (2026-12-22 17시, 야간 실행):** 유니티 `NightRun.Direction.cs` 61~86행(`WildcardPool`·`PlanWildcard`)과 `NightRun.HighestSensory`를 `NightRunDirection`에 이식. 덤프에 DT `Day_Table.Wildcard`·390174·축별 후보 추가 → CoreData `Encounter.Wildcard`. TensionTests +30(1일차 없음·후보·시각 창·동점 순서·최고 축 배치·재시작 유지).
+  - 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 10종 실패 0(Tension 2536→2566, 나머지 Sensor 57·Core 170·Inspection 233·Program 372·FinalRule 169·Duty 99·DirectionFx 59·Camp 79·Body 45 기준과 같음).
+  - 저장: 복사본 v6.
 
 ## 결정 기록
 - N1~N5: 단계를 먼저 등록하지 않고 구현부터 한 뒤 이 기록을 나중에 적었다(절차와 어긋남). 단계별 `COMMIT_MSG.txt`도 쓰지 않음.
@@ -214,6 +222,7 @@
 - N3: 축을 올리는 것은 서버가 하고(0.9초 간격 제한), 바라보는지는 클라이언트가 판단. 대면이 먼저 왔을 때 바로 옮기도록 고쳤다가, 유니티 `DirectionStage.Confront`가 안 보일 때까지 기다리는 것을 확인하고 되돌림. 나무가 이미 복도면 그 자리에서 이어 쓴다.
 - N5 마무리: 스크린샷은 찍지 않음(12-10 Play 스크린샷이 모두 빈 화면, 0.12초 깜빡임은 정지 화면으로도 안 보임). 깜빡임은 덮개 속성 변화로 판정.
 - N5: 축 수치는 클라이언트에 보내지 않고 층과 신호만 보냄. 심박 소리가 없는 동안 박동 흔들림은 심박수 시계로 냄(유니티는 소리가 없으면 흔들지 않음). 먼 숨·한숨은 유니티에서도 꺼져 있어 옮기지 않음.
+- X1: 유니티 `s_wildcardRoll`(시드 없는 별도 난수)을 따라 `_wildcardRng`를 따로 두고 시드는 `seed + 4000`(기존 `_directionRng` 순서를 건드리지 않으려고). 표에 없는 일차는 유니티 `DesignData.Day`처럼 마지막 행으로 맞춤. 스크린샷은 Core 단계라 찍지 않음.
 - B4c: 코드 대조만으로도 결론이 났지만, 「남음」이 실제로 투명한 대역인지 확인하려고 Play로 한 번 재 봤음(임시 스크립트 없이 클라 execute_luau의 카메라·루트 고정만 씀). 변경이 없어 `save_place`는 하지 않음(B4b와 같음).
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
