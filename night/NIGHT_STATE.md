@@ -46,7 +46,7 @@
 - [x] B4b Play 검증(코드 수정 없음): B5r에서 못 본 S3a1 시야 밖 사라지기(`mob.boy`·`mob.corpse` 대역 — 조건 맞춰 세운 뒤 등 돌리면 `UnseenAwaySeconds` 뒤 지워지는지·중단 시 시체 즉시 지움)·S3c1 창밖 얼굴 2초 응시 달아나기를 DevMode로 확인해 「결과」에 기록.
 - [x] B4c 조사 메모(코드 수정 없음): 120008 급습 뒤 모형이 플레이어 지난 자리(x≈-83)에 남는 것 — 유니티 `HallFigure.cs`·`DirectionStage.cs` 급습 끝 처리(제자리 복귀/지움/남김)를 줄 범위로 읽고 Roblox `DirectionService`·클라 대역과 비교해 `night/notes/B4c.md`에 차이·고칠 곳 후보만 적기.
 - [x] B4d 조사 메모(코드 수정 없음): X6 버그 「110006 자연 응시 안전한 읽기 안 끝남(`JudgeId=rule.C2.boy` 0개)」 — 변경기록 §4는 `C2.boy`를 12-08 Play 확인으로 적었으니, 그 뒤 `DirectionService.spawnStandIn`/클라 대역의 판정 대상 붙이기(120001 `mob.boy`)와 유니티 `DirectionStage` 소년 세움(667·692)·`ParadoxRun` 안전한 읽기 대상 찾기를 줄 범위로 대조해 `night/notes/B4d.md`에 원인·고칠 곳 후보만 적기.
-- [ ] B4e Play 검증(코드 수정 없음): X5 회피 불가 역설 — 새 Play `night 3`에서 Dev `unavoidable`(또는 임시 서버 Script로 신뢰 축 올림) → 강제 수칙 표시·빈 방 채널 → 그 공간을 나간 뒤 재입실 금지(`run.Unavoidable.Banned`)·점검 보고 거절(SpaceClosed)·붙잡힘 `restart` 뒤 금지 유지·근무일지 `Unavoidable` 기록을 「결과」에 표로 기록. 버그는 재현·원인 추정만.
+- [x] B4e Play 검증(코드 수정 없음): X5 회피 불가 역설 — 새 Play `night 3`에서 Dev `unavoidable`(또는 임시 서버 Script로 신뢰 축 올림) → 강제 수칙 표시·빈 방 채널 → 그 공간을 나간 뒤 재입실 금지(`run.Unavoidable.Banned`)·점검 보고 거절(SpaceClosed)·붙잡힘 `restart` 뒤 금지 유지·근무일지 `Unavoidable` 기록을 「결과」에 표로 기록. 버그는 재현·원인 추정만.
 - [ ] B4f Play 검증(코드 수정 없음): 변경기록 §4 「조우 때 생기는 판정 대상」 미확인 `rule.S5.figure`·`rule.L3.face`·`rule.C2.legs` — 해당 조우를 `enc`로 세운 뒤 서버에서 `JudgeId` 파트 존재·위치와 응시 판정(SensorService 대상 잡힘)을 재서 「결과」에 표로 기록(B4d와 같은 원인인지 함께 적기).
 
 ## 기준선
@@ -59,6 +59,10 @@
 - **2026-12-22 중단 시점(N5 코드 포함, 저장 안 됨):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play 10종 실패 0(Core 170·Camp 79·Body 45, 나머지는 시작 기준과 같음).
 
 ## 인계 메모
+- **B4e 완료(2026-12-22 21시대, 복사본 v10, 코드 수정 없음):** X5 회피 불가 역설은 Play에서 다 맞게 돈다(표는 「결과」 B4e). 다음은 B4f.
+- 보는 법: 임시 서버 Script로 `night 2`에서 신뢰 축을 올림(구간 3=값 26, 4=값 42) → `Paradoxes:MarkUnavoidable(nil)` → `night 3`면 진짜 `S2xScience`가 걸림. `minute 17` → `order` 4번(과학실 135014·135013 지시) → 과학실 (-95,8,45)에 서 있으면 약 23분에 `cue.glass`가 저절로 울림.
+- 발견: CCTV를 끄면 3일차 **가짜** 후보가 0개다(K1·K2는 CCTV, C2xC-3은 4일차만, H4xT1은 고정 편성이라 빠짐). 「회차 첫 회피 불가는 가짜」 규칙 때문에 실제 게임에서는 4일차 C2xC-3이 걸린 뒤에야 진짜가 나온다(사용자 판단 필요하면 그때).
+- 근무일지: 재시작 뒤 수칙 판정은 「NotTriggered」로 돌아가지만 「불가피」 표시는 남는다 — 유니티 `NightRun.Unavoidable.cs`도 `_unavoidableBroken`을 Begin·Dispose에서만 비워서 동작이 같다.
 - **B4d 완료(2026-12-22 18시대, 복사본 v10, 코드 수정 없음):** X6 버그는 절차 문제 — `enc 120001`은 유니티·Roblox 모두 AnchorId가 없어 `rule.C2.boy`가 안 생김. 편성은 120001→120002로 합침(`ProgramDirector.MergedInto`), `enc 120002`면 대상 1개(@-88,7,26)가 생기고 자연 응시로 안전한 읽기 끝남. 메모 `night/notes/B4d.md`(고칠 곳 후보 3: 절차·Dev `enc` 합치기·rbx_check 경고 오경보). B4f는 `enc`로 세울 때 합쳐진 조우·AnchorId 있는 조우인지 먼저 볼 것.
 - **X6 완료(2026-12-22 야간 시도 3, 복사본 v10, 코드 수정 없음):** 표는 「결과」 X6. 버그 1건: 110006 안전한 읽기(EyesOnly, 대상 `rule.C2.boy`)가 자연 응시로 끝나지 않음 — 맵·클라 대역 어디에도 `JudgeId=rule.C2.boy` 파트가 없음(rbx_check 경고의 MapData 기준점 누락과 같은 원인 추정). 볼 곳: MapData 기준점·`spawnStandIn`이 120001 `mob.boy`에 응시 대상을 붙이는지.
 - 역설 문자는 판정 구간(16분~)에서만 나감 — 00:05 `enc 120001`은 문자 없음(정상), `minute 17` 뒤 Confront에서 발송.
@@ -272,7 +276,24 @@
   - 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 183·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 482).
   - Play `night 4`→`minute 17`→`enc 120002`→응시: 「역설 문자 110006」→「안전한 읽기 110006」→「역설 끝」 ✅(같은 응시로 C2 머리 박기 위반도 나옴, 기록만). 저장 v10(새 버전 없음).
 
+- **B4e (2026-12-22 20~21시, 야간 시도 1):** 코드 수정 없음. 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 183·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 482 = X5 기준). 새 Play에서 Dev와 임시 서버 Script(`B4eProbe`)로 확인. 저장 복사본 v10(새 버전 없음).
+
+  | 항목 | 방법 | 결과 |
+  |---|---|---|
+  | 가짜 편성(구간 3) | `night 2` 신뢰 26 → `night 3` | 편성 없음 — 가짜 후보 0개(CCTV 끔 제외 K1·K2, C2xC-3 4일차만, H4xT1 고정 편성) ⚠ 관찰 |
+  | 진짜 편성(구간 4) | `MarkUnavoidable` + 신뢰 42 → `night 3` | 「회피 불가 S2xScience」, 강제 수칙 110012가 덱에 들어감 ✅ |
+  | 강제 수칙 표시 | 클라 HUD 찾기 | 110012 문구가 `InspectionOrderHud`에 보임 ✅ |
+  | 빈 방 채널 | 상태 읽기 | `EmptyRoomChannel=0` → 디렉터 `cctv.ch0` ✅ |
+  | 걸림(문자) | `minute 17` → 과학실 지시 2개 → 과학실 안에 서 있음 | 00:23 자연 `cue.glass` → 「과학실 점검이 끝나지 않았습니다. 금일 재입실은 불가합니다.」, HUD에 표시 ✅ |
+  | 재입실 금지 | 복도 (-80,8,57)로 나감 | `Unavoidable.Banned=ScienceRoom`·「당일 재입실 불가」 ✅ |
+  | 보고 거절 | `ReportInspection("135014")` | Accepted=false, 사유 6(SpaceClosed) ✅ |
+  | 근무일지 | `_buildDutyLog` | 110012 Violated + 「불가피」 ✅ |
+  | 재시작 뒤 유지 | 축 +100 붙잡힘 → `restart` | 횟수 1, 걸림·금지 유지, ExitArmed는 꺼짐(단서가 체크포인트 뒤라 정상), 135013 보고 SpaceClosed ✅ |
+  | 지시 제외 | 재시작 뒤 `minute 17` → `order` 8번 | 경비실 1통만 나가고 과학실 2개는 「낼 지시 없음」 ✅ |
+  | 근무일지(재시작 뒤) | `_buildDutyLog` | 110012 NotTriggered + 「불가피」 남음 — 유니티와 같은 동작(관찰) |
+
 ## 결정 기록
+- B4e: 실제 게임 조건(가짜 먼저)으로는 3일차 진짜를 못 걸어서, 지시대로 임시 Script로 신뢰를 올리고 `MarkUnavoidable(nil)`을 불렀다. Dev `unavoidable` 대신 자연 단서로 걸리는지 봤다(더 실제에 가까움). 스크린샷은 검증 단계라 찍지 않음. 변경이 없지만 지시대로 `save_place`(v10, 새 버전 없음).
 - B4d: 원인 확인을 위해 Play로 `enc 120002`를 실측(조사 범위 안). 고칠 곳 후보는 메모에만 적고 고치지 않음. 스크린샷은 조사 단계라 찍지 않음.
 - X6: 자연 응시 안전한 읽기가 안 돼 `saferead`(Dev)로 끝남 경로를 봤다. 버그는 고치지 않고 원인 추정만 적음. 변경이 없지만 지시대로 `save_place`(결과 v10, 새 버전 없음). 스크린샷은 검증 단계라 찍지 않음.
 - X5: 유니티 시험 674는 옛 편성(LegacyScheduleFixture)·3일차지만 Roblox는 고정 편성만 있어 게임 편성 그대로 씨앗 40×(3·4·2일차)에서 진짜 「나가라」 쌍을 찾게 함. 723(얼룩)·735(태블릿 카드)·780(근무일지 표시 DutyMark — Roblox에 없음)은 화면이라 뺌. 재입실 금지 때 `RaiseTabletTextChanged`는 태블릿(P4) 몫이라 뺌. 테스트에 「재시작 뒤 금지 유지」·「불가피 기록」을 더함. 스크린샷은 Core 단계라 찍지 않음.
@@ -318,6 +339,7 @@
 - N5 마무리 없음 — 보이지 않음: 0.12초 깜빡임이 5fps에서 한 번도 그려지지 않음(덮개 속성 변화 0회).
 
 ## 인스턴스 변경
+- B4e(2026-12-22 야간): Play 중에만 `ServerScriptService.B4eProbe`·`B4eProbe2`(임시 Script+BindableFunction) 생성 → Destroy, 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - X6(2026-12-22 야간): Play 중에만 `ServerScriptService.X6Probe`~`X6Probe3`(임시 Script+BindableFunction) 생성 → Destroy, 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - N5(2026-12-22 야간): Play 중에만 `ServerScriptService.N5Probe`~`N5Probe4`(임시 Script)와 workspace 속성 생성 → Destroy, Play 정지 뒤 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - N1(2026-12-22, 복사본): `Workspace.RespawnRoom.Furniture`의 `CRT_Monitor`·`PC_Tower` 속성 `Enabled = true`. 메인에는 `PlaceSteps`로 옮긴다.
