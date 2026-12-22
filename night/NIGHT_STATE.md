@@ -13,7 +13,7 @@
 > **사슬 없음:** 앞 단계가 `[!]`여도 뒤 단계를 진행한다. 단, V0에서 화면이 안 찍히면 V1~V7은 모두 `[!] 화면 안 찍힘`으로 넘긴다.
 
 - [x] V0 촬영 점검과 기준선(코드 수정 없음) — 편집 rbx_check·Play RunAllTests를 「기준선」과 비교. `STEP_PROMPT.md` 「스크린샷」 절차로 `night 4` → 복도 끝 모형을 (-98,11,62)에서 (-113,8,62)로 찍어 3D 화면이 나오는지 확인한다(2026-12-23 낮에 이 자리에서 검은 상자 대역과 EXIT 표지, 오른쪽 위 수칙 목록이 찍혔다).
-- [ ] V1 사다리 방 기본 빛 이식 — 유니티 `Assets/_Game/Flow/Direction/DirectionStage.cs` 876~908행(`LadderRoom`·`EnsureLadderLight`). Spot 등 하나를 런타임에 세운다(맵은 고치지 않음, 좌표·거리는 `UnityFrame`으로 변환, 그림자 없음, 두 번 세우지 않기). 유니티의 목표는 「소등된 교실과 같은 밝기」다. DevLight **끈** 상태로 사다리 방과 교실을 같은 노출로 전·후 찍어 비교하고, Roblox 밝기 배율은 그 사진으로 정해 「결정 기록」에 적는다. `DirectionService.luau` 19행 「아직 없음」 주석과 변경기록 §4의 「사다리 방 빛」도 고친다.
+- [x] V1 사다리 방 기본 빛 이식(저장한 밝기 0.02의 화면은 못 찍음 — `night/notes/V1.md`) — 유니티 `Assets/_Game/Flow/Direction/DirectionStage.cs` 876~908행(`LadderRoom`·`EnsureLadderLight`). Spot 등 하나를 런타임에 세운다(맵은 고치지 않음, 좌표·거리는 `UnityFrame`으로 변환, 그림자 없음, 두 번 세우지 않기). 유니티의 목표는 「소등된 교실과 같은 밝기」다. DevLight **끈** 상태로 사다리 방과 교실을 같은 노출로 전·후 찍어 비교하고, Roblox 밝기 배율은 그 사진으로 정해 「결정 기록」에 적는다. `DirectionService.luau` 19행 「아직 없음」 주석과 변경기록 §4의 「사다리 방 빛」도 고친다.
 - [ ] V2 근무 물건 보임 — `DutyController`의 biology 책(임시 파트)·출입 카드(자리마다)·열쇠함·근무일지·전화를 각각 플레이어 눈높이 1.5~3 m에서 찍는다. 확인: 가려지거나 떠 있거나 책상에 묻히지 않는지, 조준하면 외곽선과 [E] 안내가 뜨는지. 변경기록 §4의 「열쇠함 카드(가려짐 가능)」를 이번에 확정한다. 자리는 유니티 `DutyStage.cs`와 대조.
 - [ ] V3a 대역 자리(서 있는 것) — 소년(`night 4` → `enc 120002`)·소녀(120003)·노란 얼굴 문(120006)·복도 끝 모형(120007)·창밖 얼굴(`night 3` → 120014)·현관 나무(`night 3`)와 복도로 나온 나무(120011)·없던 문(120013)을 하나씩 찍는다. 확인: 발이 바닥에 닿는지, 벽·가구에 묻히지 않는지, 바라보는 방향, 유니티 기준점(MapData)과 같은 자리인지.
 - [ ] V3b 사건 연출(움직이는 것) — 시체 낙하(120012)·모형 급습(`night 5` → 120008)·소등(120009)·발소리 복도 등(120004·120016)·원거리 힐끗(`night 3` → `enc fake.glimpse`, zone 2나 6)·위반 놀람. 시간이 짧은 것은 서버 로그나 대역 속성으로 시점을 잡아 전·중·후로 찍는다. 화면이 5 fps라 놓칠 수 있다 — 두 번 놓치면 「미확인」으로 적고 넘어간다. 소등·화면 효과는 DevLight를 끄고 찍는다(DevLight가 후처리 효과를 끈다).
@@ -26,10 +26,14 @@
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 
 ## 기준선
+- **복사본 v12(2026-12-23 V1):** 아래 v11과 같고 Sensor만 57→59.
 - **복사본 v11(2026-12-23):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play `RunAllTests` 11종 실패 0(V0 측정: Sensor 57 · Core 183 · Inspection 233 · Program 372 · FinalRule 169 · Duty 99 · Tension 2566 · DirectionFx 59 · Camp 85 · Body 45 · Paradox 529).
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **V1(2026-12-23) → V6에서 먼저 볼 것:** 새 Play에서 교실 등이 `Enabled=true`인데 화면에 비치지 않았다(`Brightness`를 바꾸면 비침, 원인 모름). 사다리 방 빛도 안 보일 수 있다. 자세히 `night/notes/V1.md`.
+- V1: 클라에서 등 값을 바꾼 뒤에는 3~6초 기다렸다 찍는다(1.5초로는 모자랄 수 있다). 사진 밝기는 `uv run --with pillow python`으로 잰다.
+- V1: `RunAllTests`는 서버 `Main`이 시작 중에 죽어도 통과할 수 있다(실제로 한 번 그랬다) → 콘솔 오류 수도 같이 본다.
 - **V0(2026-12-23):** 촬영 절차가 그대로 된다. 순서: 새 Play → 클라 `night` 명령 → 서버 `DevLight.On()`과 `Character:PivotTo` → 클라 `ShotPin` → `screen_capture`(카메라 인자 없이).
 - `execute_luau`는 `return a, b`에서 첫 값만 돌려준다 → 문자열 하나로 이어서 반환한다. `RunAllTests`는 `start()` 뒤 45초쯤 기다렸다 `read()`하니 끝나 있었다.
 - V4용: 오른쪽 위 배터리 그림 옆에 빈 네모 두 개가 V0 사진에도 보인다(예비 배터리 그림인지 깨진 글자인지는 아직 확인 안 함).
@@ -46,12 +50,21 @@
 - **V0:** 촬영 점검. `night 4` 복도 끝에서 3D 화면이 정상으로 찍혔다(모형 대역·EXIT·수칙 목록). 코드·인스턴스 변경 없음.
   - 편집 rbx_check 실패 0/경고 2(기준선과 같음) · Play RunAllTests 11종 실패 0(숫자는 「기준선」).
   - 저장 안 함(바뀐 것 없음, 복사본 v11 그대로).
+- **V1:** `DirectionService`가 시작할 때 사다리 방 천장에 SpotLight 하나를 세운다(유니티 자리·각도·거리·색, 그림자 없음, 밝기 0.02). SensorTests에 개수·자리 검사 2건 추가. 저장한 밝기의 화면은 못 찍음(사진 한도).
+  - 편집 rbx_check 실패 0/경고 2 · Play RunAllTests 11종 실패 0(Sensor 59, 나머지 기준선과 같음) · 콘솔 오류 0. 중간에 데이터 경로를 잘못 써서 서버 시작이 멈춘 것을 고쳤다.
+  - 복사본 v12 저장.
 
 ## 결정 기록
+- V1: 사다리 방 빛 밝기 = 유니티 0.25 × 0.08 = 0.02. 화면 평균이 등 끈 교실 2.0, 빛 없는 사다리 방 1.6, 시험용 빛 0.02에서 3.0. 0.006은 화면에 전혀 나타나지 않아 0.02로 정했다(목표보다 조금 밝음).
 
 ## 스크린샷
 (`- <단계ID> night/shots/<파일> — 무엇이 보이는지`)
 - V0 night/shots/V0_1_corridor_end_dummy.jpg — 복도 끝 모형 대역(검은 상자)·EXIT 표지·수칙 목록, 카메라 (-98,11,62)→(-113,8,62), DevLight 켬
+- V1 night/shots/V1_1_ladder_before.jpg — 사다리 방, 빛 추가 전, 새 Play, DevLight 끔
+- V1 night/shots/V1_2_classroom_lights_off.jpg — 1-3 교실, 등 끔(비교 기준), DevLight 끔
+- V1 night/shots/V1_5_classroom_lights_on.jpg — 1-3 교실, 등이 비칠 때(`Brightness`를 바꿨다 되돌린 뒤), DevLight 끔
+- V1 night/shots/V1_6_ladder_classroom_light_leak.jpg — 같은 상태의 사다리 방: 교실 등이 벽을 뚫고 비춤, DevLight 끔
+- V1 night/shots/V1_7_ladder_test_light_002.jpg — 사다리 방, 교실 등 끔 + 같은 설정의 시험용 빛 0.02(저장한 코드의 빛은 아님), DevLight 끔
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)

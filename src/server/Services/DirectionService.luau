@@ -16,7 +16,8 @@
 	  응시(103차): 클라이언트가 바라본 1초마다 "treeStare" → 여기서 간격·나무가 선 것을 확인하고 감각 축 하나를 올린다(onTreeStare). 끌림·알아봄 소리는 클라이언트 HumanTree. 고개 돌림은 아직 없음.
 	  Remotes.Direction 추가: 서버→클라 tree·treeOut·treeIdle·treeHome·camp·jolt(몸 계기 body·bodySignal은 BodyService) / 클라→서버 "treePlaced"(id, {floor, look, height}) · "treeStare".
 	경비실 버티기(GuardRoomCamp, sampleCamp): 자리를 코어에 알리고 단계("camp")를 보낸다 · 끝까지 남으면 조도 축으로 붙잡는다. CCTV 얼굴 화면·처형 장면은 아직 없음.
-아직 없음(날짜별 연출 단계): CCTV 사람, 시체 바퀴벌레·사다리 방 빛.
+사다리 방 기본 빛(ensureLadderLight): Start에서 서버가 하나만 세운다(모두에게 같다).
+아직 없음(날짜별 연출 단계): CCTV 사람, 시체 바퀴벌레.
 ]]
 
 local Players = game:GetService("Players")
@@ -69,6 +70,10 @@ local BOY_EXIT_GRACE_SECONDS = 1.0 -- 머리 박기를 붙인 직후 이만큼(�
 local CAMP_FAR_METERS = 1.2 -- 경비실 상자에서 이만큼(m) 떨어져야 「문에서 떨어진 밖」(GuardRoomCamp.FarOutsideMeters)
 local TREE_STARE_GAP = 0.9 -- 나무 응시 1초 알림을 받는 최소 간격(초) — 클라이언트가 더 자주 보내도 거른다
 local TREE_STARE_JOLT = 0.35 -- 축이 오를 때 화면이 툭(°, HumanTreeGrowth.GazeTick)
+local LADDER_LIGHT_NAME = "사다리 방 기본 빛" -- DirectionStage.LadderLightName
+local LADDER_LIGHT_INTENSITY = 0.25 -- DirectionStage.LadderLightIntensity
+local LADDER_LIGHT_SCALE = 0.08 -- 유니티 세기 → Roblox Brightness(0.02). 화면 평균: 등 끈 교실 2.0 · 이 방 3.0, 0.006이면 빛이 안 보임(1.6) — 2026-12-23 V1 사진 측정
+local LADDER_LIGHT_RANGE = 7 -- m
 local BOY_STARE_RULE = "110006" -- C2: 앉은 소년을 바라보면 어김 → 머리 박기(DirectionStage.OnRuleSettled)
 
 local DirectionService = {}
@@ -1428,8 +1433,34 @@ function DirectionService.Describe(player)
 	return table.concat(rows, " / ")
 end
 
+-- 사다리 방(창고) 천장에서 아래로 비추는 약한 빛 하나(EnsureLadderLight). 이미 있으면 그대로.
+local function ensureLadderLight()
+	if workspace:FindFirstChild(LADDER_LIGHT_NAME) then
+		return
+	end
+	local c, size = E.Corpse.LadderRoomCenter, E.Corpse.LadderRoomSize
+	local holder = Instance.new("Part")
+	holder.Name = LADDER_LIGHT_NAME
+	holder.Anchored = true
+	holder.CanCollide, holder.CanQuery, holder.CanTouch = false, false, false
+	holder.CastShadow = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one * 0.2
+	holder.Position = UnityFrame.PointToRoblox(Vector3.new(c[1], c[2] + size[2] / 2 + 1, c[3]))
+	local light = Instance.new("SpotLight")
+	light.Face = Enum.NormalId.Bottom
+	light.Angle = 120
+	light.Range = S(LADDER_LIGHT_RANGE)
+	light.Brightness = LADDER_LIGHT_INTENSITY * LADDER_LIGHT_SCALE
+	light.Color = Color3.new(0.899, 0.870, 0.941) -- 교실 천장 등과 같은 빛깔
+	light.Shadows = false
+	light.Parent = holder
+	holder.Parent = workspace
+end
+
 function DirectionService.Start()
 	remote = Shared.Remotes:WaitForChild("Direction")
+	ensureLadderLight()
 	local spot = E.Stage.RushHallSpot
 	StagePoints.Set(EncounterScripts.RushHallAnchor, Vector3.new(spot[1], spot[2], spot[3]))
 	NightService.RunCreated:Connect(attach)

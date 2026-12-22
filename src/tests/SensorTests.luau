@@ -65,6 +65,16 @@ function M.run()
 	local phone = UnityFrame.PointToRoblox(Vector3.new(31.292, 2.11, 47.475))
 	check(near(phone, MapData.ShiftEndPhone, 0.01), "ShiftEndPhone 오프셋 대조", tostring(phone) .. " vs " .. tostring(MapData.ShiftEndPhone))
 
+	-- 2b. 사다리 방 기본 빛(DirectionService.Start): 하나만, 유니티 자리(52.3, 5.0, 33.9). 서버 시작이 중간에 멈추면 여기서 걸린다.
+	local lamps = {}
+	for _, c in workspace:GetChildren() do
+		if c.Name == "사다리 방 기본 빛" then
+			table.insert(lamps, c)
+		end
+	end
+	check(#lamps == 1, "사다리 방 빛 하나", tostring(#lamps))
+	check(lamps[1] and near(UnityFrame.PointToUnity(lamps[1].Position), Vector3.new(52.3, 5, 33.9), 0.01), "사다리 방 빛 자리")
+
 	-- 3. yaw 부호: Roblox 방향 → 유니티 동서남북(북=+Z 0°, 동=+X 90°)
 	local function yawIs(look, want, name)
 		local got = UnityFrame.YawDegrees(look)
