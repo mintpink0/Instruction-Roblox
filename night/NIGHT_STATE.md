@@ -47,7 +47,7 @@
 - [x] B4c 조사 메모(코드 수정 없음): 120008 급습 뒤 모형이 플레이어 지난 자리(x≈-83)에 남는 것 — 유니티 `HallFigure.cs`·`DirectionStage.cs` 급습 끝 처리(제자리 복귀/지움/남김)를 줄 범위로 읽고 Roblox `DirectionService`·클라 대역과 비교해 `night/notes/B4c.md`에 차이·고칠 곳 후보만 적기.
 - [x] B4d 조사 메모(코드 수정 없음): X6 버그 「110006 자연 응시 안전한 읽기 안 끝남(`JudgeId=rule.C2.boy` 0개)」 — 변경기록 §4는 `C2.boy`를 12-08 Play 확인으로 적었으니, 그 뒤 `DirectionService.spawnStandIn`/클라 대역의 판정 대상 붙이기(120001 `mob.boy`)와 유니티 `DirectionStage` 소년 세움(667·692)·`ParadoxRun` 안전한 읽기 대상 찾기를 줄 범위로 대조해 `night/notes/B4d.md`에 원인·고칠 곳 후보만 적기.
 - [x] B4e Play 검증(코드 수정 없음): X5 회피 불가 역설 — 새 Play `night 3`에서 Dev `unavoidable`(또는 임시 서버 Script로 신뢰 축 올림) → 강제 수칙 표시·빈 방 채널 → 그 공간을 나간 뒤 재입실 금지(`run.Unavoidable.Banned`)·점검 보고 거절(SpaceClosed)·붙잡힘 `restart` 뒤 금지 유지·근무일지 `Unavoidable` 기록을 「결과」에 표로 기록. 버그는 재현·원인 추정만.
-- [ ] B4f Play 검증(코드 수정 없음): 변경기록 §4 「조우 때 생기는 판정 대상」 미확인 `rule.S5.figure`·`rule.L3.face`·`rule.C2.legs` — 해당 조우를 `enc`로 세운 뒤 서버에서 `JudgeId` 파트 존재·위치와 응시 판정(SensorService 대상 잡힘)을 재서 「결과」에 표로 기록(B4d와 같은 원인인지 함께 적기).
+- [x] B4f Play 검증(코드 수정 없음): 변경기록 §4 「조우 때 생기는 판정 대상」 미확인 `rule.S5.figure`·`rule.L3.face`·`rule.C2.legs` — 해당 조우를 `enc`로 세운 뒤 서버에서 `JudgeId` 파트 존재·위치와 응시 판정(SensorService 대상 잡힘)을 재서 「결과」에 표로 기록(B4d와 같은 원인인지 함께 적기).
 
 ## 기준선
 - 지난 측정: 2026-12-09 06:21경, 플레이스 v121 — 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0. S0에서 다시 재서 갱신한다.
@@ -59,6 +59,9 @@
 - **2026-12-22 중단 시점(N5 코드 포함, 저장 안 됨):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play 10종 실패 0(Core 170·Camp 79·Body 45, 나머지는 시작 기준과 같음).
 
 ## 인계 메모
+- **B4f 완료(2026-12-22 21시대, 복사본 v10, 코드 수정 없음):** 표는 「결과」 B4f. L3.face·S5.figure는 생기고 비춤에 잡힘, C2.legs는 유니티도 안 만듦(52차 뒤 AnchorId 쓰는 조우 없음) → rbx_check 경고의 C2.legs·S5.figure도 C2.boy처럼 오경보.
+- 차이 1건(고치지 않음): 복도 끝 모형 `rule.S5.figure`는 유니티 `HallFigure.Place` 190행이 `Dress(_figure, true, …)`로 **몸 응시 상자**를 붙이는데, Roblox `DirectionService.sampleHall`은 `spawnStandIn`이 `StandInShapes`(`mob.dummy.stand` Gaze=false)를 따라 0.2스터드 Point로 만든다 → 응시 신호에 안 잡힘. 지금은 응시를 쓰는 곳(FixedMobStare 목 꺾임)이 미이식이라 판정 영향 없음. 목 꺾임을 옮길 때 `spawnStandIn`에 gaze 인자를 더할 것.
+- 응시·비춤 실측법: Play 중 임시 서버 Script로 `SensorService.Emitted`를 듣고 `GazeSample`/`BeamSample`의 TargetId를 셈(execute_luau의 require는 별도 사본).
 - **B4e 완료(2026-12-22 21시대, 복사본 v10, 코드 수정 없음):** X5 회피 불가 역설은 Play에서 다 맞게 돈다(표는 「결과」 B4e). 다음은 B4f.
 - 보는 법: 임시 서버 Script로 `night 2`에서 신뢰 축을 올림(구간 3=값 26, 4=값 42) → `Paradoxes:MarkUnavoidable(nil)` → `night 3`면 진짜 `S2xScience`가 걸림. `minute 17` → `order` 4번(과학실 135014·135013 지시) → 과학실 (-95,8,45)에 서 있으면 약 23분에 `cue.glass`가 저절로 울림.
 - 발견: CCTV를 끄면 3일차 **가짜** 후보가 0개다(K1·K2는 CCTV, C2xC-3은 4일차만, H4xT1은 고정 편성이라 빠짐). 「회차 첫 회피 불가는 가짜」 규칙 때문에 실제 게임에서는 4일차 C2xC-3이 걸린 뒤에야 진짜가 나온다(사용자 판단 필요하면 그때).
@@ -292,7 +295,17 @@
   | 지시 제외 | 재시작 뒤 `minute 17` → `order` 8번 | 경비실 1통만 나가고 과학실 2개는 「낼 지시 없음」 ✅ |
   | 근무일지(재시작 뒤) | `_buildDutyLog` | 110012 NotTriggered + 「불가피」 남음 — 유니티와 같은 동작(관찰) |
 
+- **B4f (2026-12-22 21시대, 야간 시도 1):** 코드 수정 없음. 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 183·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 482 = X5 기준). 새 Play에서 Dev와 임시 서버 Script(`B4fProbe`~`3`, `SensorService.Emitted` 2초 집계)로 확인, 클라 오류 0. 저장 복사본 v10(새 버전 없음).
+
+  | 대상 | 방법 | 파트 | 응시(GazeSample) | 비춤(BeamSample) | 유니티 대조 |
+  |---|---|---|---|---|---|
+  | `rule.S5.figure` | `night 4`, (-106,8,62)에서 모형 쪽 | 1개 @-113,11,63 Point 0.2 | 0/20 ❌ | 20/20 ✅ | 유니티는 몸 응시 상자(Dress true) — **차이**, 응시 쓰는 목 꺾임 미이식이라 영향 없음 |
+  | `rule.L3.face` | `night 2` → `enc 120006`, (38,8,50)에서 노란 얼굴 쪽+손전등 | 1개 @27,11,48 Point 0.2(조우 창 끝나면 거둠) | 0 | 20/20 ✅ | `mob.duck`은 유니티도 응시 상자 없음·110024는 비춤 판정 → 같음 |
+  | `rule.C2.legs` | `night 1` → `enc 120012`(교실 시체) | 0개(전체 workspace) | — | — | 유니티도 52차 뒤 AnchorId·ExtraAnchorId로 넘기는 조우 없음 → 같음 |
+  | B4d와 같은 원인? | — | — | — | — | 아님. C2.legs만 「대상이 원래 없음」이고 S5는 상자 종류 차이 |
+
 ## 결정 기록
+- B4f: L3.face는 수칙 110024가 손전등 판정이라 응시 대신 비춤을 재서 「응시 판정」 칸을 채움. S5 응시 차이는 지시대로 고치지 않고 기록만. 스크린샷은 검증 단계라 찍지 않음. 변경이 없지만 지시대로 `save_place`(v10, 새 버전 없음).
 - B4e: 실제 게임 조건(가짜 먼저)으로는 3일차 진짜를 못 걸어서, 지시대로 임시 Script로 신뢰를 올리고 `MarkUnavoidable(nil)`을 불렀다. Dev `unavoidable` 대신 자연 단서로 걸리는지 봤다(더 실제에 가까움). 스크린샷은 검증 단계라 찍지 않음. 변경이 없지만 지시대로 `save_place`(v10, 새 버전 없음).
 - B4d: 원인 확인을 위해 Play로 `enc 120002`를 실측(조사 범위 안). 고칠 곳 후보는 메모에만 적고 고치지 않음. 스크린샷은 조사 단계라 찍지 않음.
 - X6: 자연 응시 안전한 읽기가 안 돼 `saferead`(Dev)로 끝남 경로를 봤다. 버그는 고치지 않고 원인 추정만 적음. 변경이 없지만 지시대로 `save_place`(결과 v10, 새 버전 없음). 스크린샷은 검증 단계라 찍지 않음.
@@ -339,6 +352,7 @@
 - N5 마무리 없음 — 보이지 않음: 0.12초 깜빡임이 5fps에서 한 번도 그려지지 않음(덮개 속성 변화 0회).
 
 ## 인스턴스 변경
+- B4f(2026-12-22 야간): Play 중에만 `ServerScriptService.B4fProbe`~`B4fProbe3`(임시 Script+BindableFunction) 생성 → Destroy, 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - B4e(2026-12-22 야간): Play 중에만 `ServerScriptService.B4eProbe`·`B4eProbe2`(임시 Script+BindableFunction) 생성 → Destroy, 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - X6(2026-12-22 야간): Play 중에만 `ServerScriptService.X6Probe`~`X6Probe3`(임시 Script+BindableFunction) 생성 → Destroy, 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - N5(2026-12-22 야간): Play 중에만 `ServerScriptService.N5Probe`~`N5Probe4`(임시 Script)와 workspace 속성 생성 → Destroy, Play 정지 뒤 편집 모드 잔여 0 확인. 저장본 변경 없음.
