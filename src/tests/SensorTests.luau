@@ -75,6 +75,15 @@ function M.run()
 	check(#lamps == 1, "사다리 방 빛 하나", tostring(#lamps))
 	check(lamps[1] and near(UnityFrame.PointToUnity(lamps[1].Position), Vector3.new(52.3, 5, 33.9), 0.01), "사다리 방 빛 자리")
 
+	-- 2c. 무대 자리마다 방향(Look)이 있어야 대역이 플레이어가 아니라 씬이 정한 쪽을 본다(DirectionService.spawnStandIn)
+	local noLook = {}
+	for _, a in MapData.StageAnchors do
+		if typeof(a.Look) ~= "Vector3" or math.abs(a.Look.Magnitude - 1) > 0.001 then
+			table.insert(noLook, a.Id)
+		end
+	end
+	check(#MapData.StageAnchors > 0 and #noLook == 0, "무대 자리 방향", table.concat(noLook, ", "))
+
 	-- 3. yaw 부호: Roblox 방향 → 유니티 동서남북(북=+Z 0°, 동=+X 90°)
 	local function yawIs(look, want, name)
 		local got = UnityFrame.YawDegrees(look)

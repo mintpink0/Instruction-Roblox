@@ -393,7 +393,7 @@ local function spawnStandIn(player, entry, id, standIn, stageAnchor, ceiling, po
 	local at, look, proxy
 	if a then
 		at = a.Position
-		look = (a.WalkTo and a.WalkTo.Position or p.root) - at
+		look = a.WalkTo and a.WalkTo.Position - at or a.Look -- 고정 자리의 방향(소년은 책상 쪽), 걷는 자리는 걸을 쪽
 		proxy = a.GazeProxy and a.GazeProxy.Position
 		if a.RevealDoor then
 			revealDoor(player, entry, a.RevealDoor)
