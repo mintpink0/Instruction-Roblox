@@ -45,7 +45,7 @@
 - [x] B4a Play 검증(코드 수정 없음): 붙잡힘 재시작 경로 — 실제 붙잡힘(Dev로 판정 위반 등)을 일으킨 뒤 `restart` → P2 「재시작 땐 문 유지」(`enc 110002` 자동문 열림 유지)·연출 clearAll(모형·창밖 얼굴·사람 나무 거둠)·재시작 이동을 확인해 「결과」에 표로 기록. 버그는 재현·원인 추정만.
 - [x] B4b Play 검증(코드 수정 없음): B5r에서 못 본 S3a1 시야 밖 사라지기(`mob.boy`·`mob.corpse` 대역 — 조건 맞춰 세운 뒤 등 돌리면 `UnseenAwaySeconds` 뒤 지워지는지·중단 시 시체 즉시 지움)·S3c1 창밖 얼굴 2초 응시 달아나기를 DevMode로 확인해 「결과」에 기록.
 - [x] B4c 조사 메모(코드 수정 없음): 120008 급습 뒤 모형이 플레이어 지난 자리(x≈-83)에 남는 것 — 유니티 `HallFigure.cs`·`DirectionStage.cs` 급습 끝 처리(제자리 복귀/지움/남김)를 줄 범위로 읽고 Roblox `DirectionService`·클라 대역과 비교해 `night/notes/B4c.md`에 차이·고칠 곳 후보만 적기.
-- [ ] B4d 조사 메모(코드 수정 없음): X6 버그 「110006 자연 응시 안전한 읽기 안 끝남(`JudgeId=rule.C2.boy` 0개)」 — 변경기록 §4는 `C2.boy`를 12-08 Play 확인으로 적었으니, 그 뒤 `DirectionService.spawnStandIn`/클라 대역의 판정 대상 붙이기(120001 `mob.boy`)와 유니티 `DirectionStage` 소년 세움(667·692)·`ParadoxRun` 안전한 읽기 대상 찾기를 줄 범위로 대조해 `night/notes/B4d.md`에 원인·고칠 곳 후보만 적기.
+- [x] B4d 조사 메모(코드 수정 없음): X6 버그 「110006 자연 응시 안전한 읽기 안 끝남(`JudgeId=rule.C2.boy` 0개)」 — 변경기록 §4는 `C2.boy`를 12-08 Play 확인으로 적었으니, 그 뒤 `DirectionService.spawnStandIn`/클라 대역의 판정 대상 붙이기(120001 `mob.boy`)와 유니티 `DirectionStage` 소년 세움(667·692)·`ParadoxRun` 안전한 읽기 대상 찾기를 줄 범위로 대조해 `night/notes/B4d.md`에 원인·고칠 곳 후보만 적기.
 - [ ] B4e Play 검증(코드 수정 없음): X5 회피 불가 역설 — 새 Play `night 3`에서 Dev `unavoidable`(또는 임시 서버 Script로 신뢰 축 올림) → 강제 수칙 표시·빈 방 채널 → 그 공간을 나간 뒤 재입실 금지(`run.Unavoidable.Banned`)·점검 보고 거절(SpaceClosed)·붙잡힘 `restart` 뒤 금지 유지·근무일지 `Unavoidable` 기록을 「결과」에 표로 기록. 버그는 재현·원인 추정만.
 - [ ] B4f Play 검증(코드 수정 없음): 변경기록 §4 「조우 때 생기는 판정 대상」 미확인 `rule.S5.figure`·`rule.L3.face`·`rule.C2.legs` — 해당 조우를 `enc`로 세운 뒤 서버에서 `JudgeId` 파트 존재·위치와 응시 판정(SensorService 대상 잡힘)을 재서 「결과」에 표로 기록(B4d와 같은 원인인지 함께 적기).
 
@@ -59,6 +59,7 @@
 - **2026-12-22 중단 시점(N5 코드 포함, 저장 안 됨):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play 10종 실패 0(Core 170·Camp 79·Body 45, 나머지는 시작 기준과 같음).
 
 ## 인계 메모
+- **B4d 완료(2026-12-22 18시대, 복사본 v10, 코드 수정 없음):** X6 버그는 절차 문제 — `enc 120001`은 유니티·Roblox 모두 AnchorId가 없어 `rule.C2.boy`가 안 생김. 편성은 120001→120002로 합침(`ProgramDirector.MergedInto`), `enc 120002`면 대상 1개(@-88,7,26)가 생기고 자연 응시로 안전한 읽기 끝남. 메모 `night/notes/B4d.md`(고칠 곳 후보 3: 절차·Dev `enc` 합치기·rbx_check 경고 오경보). B4f는 `enc`로 세울 때 합쳐진 조우·AnchorId 있는 조우인지 먼저 볼 것.
 - **X6 완료(2026-12-22 야간 시도 3, 복사본 v10, 코드 수정 없음):** 표는 「결과」 X6. 버그 1건: 110006 안전한 읽기(EyesOnly, 대상 `rule.C2.boy`)가 자연 응시로 끝나지 않음 — 맵·클라 대역 어디에도 `JudgeId=rule.C2.boy` 파트가 없음(rbx_check 경고의 MapData 기준점 누락과 같은 원인 추정). 볼 곳: MapData 기준점·`spawnStandIn`이 120001 `mob.boy`에 응시 대상을 붙이는지.
 - 역설 문자는 판정 구간(16분~)에서만 나감 — 00:05 `enc 120001`은 문자 없음(정상), `minute 17` 뒤 Confront에서 발송.
 - 실행 중 NightRun 상태는 Play 중 임시 서버 Script(`require(ServerScriptService.Services.NightService).RunOf(p)`)+BindableFunction으로 읽음. 유도·붙듦은 `Tension:Head()`·`HeadOpen`·`run._guides`·`ClockHeld()`.
@@ -267,7 +268,12 @@
   | 유도 문자 | 120011 차례(휴식 구간 136분 뒤 열림) | 열린 지 45.2초 뒤 「조우 유도 — 120011 · 복도를 순찰해주십시오.」·HUD 표시, 한 번만 ✅ |
   | 03:30 붙듦 | `minute 209`, 조우 남음 | 210분에서 25초 동안 멈춤(`ClockHeld`=true) ✅ |
 
+- **B4d (2026-12-22 18시대):** 코드 수정 없음. 줄 범위 대조(유니티 EncounterScripts 224~241·DirectionStage 690/1210~1223·StandInFactory 94~134 ↔ CoreData·DirectionService 385~437·891~901·ParadoxRun 141~147).
+  - 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 183·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 482).
+  - Play `night 4`→`minute 17`→`enc 120002`→응시: 「역설 문자 110006」→「안전한 읽기 110006」→「역설 끝」 ✅(같은 응시로 C2 머리 박기 위반도 나옴, 기록만). 저장 v10(새 버전 없음).
+
 ## 결정 기록
+- B4d: 원인 확인을 위해 Play로 `enc 120002`를 실측(조사 범위 안). 고칠 곳 후보는 메모에만 적고 고치지 않음. 스크린샷은 조사 단계라 찍지 않음.
 - X6: 자연 응시 안전한 읽기가 안 돼 `saferead`(Dev)로 끝남 경로를 봤다. 버그는 고치지 않고 원인 추정만 적음. 변경이 없지만 지시대로 `save_place`(결과 v10, 새 버전 없음). 스크린샷은 검증 단계라 찍지 않음.
 - X5: 유니티 시험 674는 옛 편성(LegacyScheduleFixture)·3일차지만 Roblox는 고정 편성만 있어 게임 편성 그대로 씨앗 40×(3·4·2일차)에서 진짜 「나가라」 쌍을 찾게 함. 723(얼룩)·735(태블릿 카드)·780(근무일지 표시 DutyMark — Roblox에 없음)은 화면이라 뺌. 재입실 금지 때 `RaiseTabletTextChanged`는 태블릿(P4) 몫이라 뺌. 테스트에 「재시작 뒤 금지 유지」·「불가피 기록」을 더함. 스크린샷은 Core 단계라 찍지 않음.
 - X4: 유니티 `ChainWindowSeconds`(코드 상수 15)는 1회차가 덤프로 CoreData에 넣은 값을 그대로 씀. 유니티 테스트 파일 경로는 이번에 못 찾아(EditMode 경로 없음) 1회차 이식본을 줄 번호 주석 기준으로 둠. 스크린샷은 Core 단계라 찍지 않음.
