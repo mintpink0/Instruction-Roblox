@@ -48,7 +48,7 @@ ParadoxPlan.None = ParadoxPlan.new(0, nil, false, false, nil, nil, nil, nil, "�
 
 -- ── ParadoxPlanner ──
 local ParadoxPlanner = {
-	Plan = ParadoxPlan,
+	ParadoxPlan = ParadoxPlan, -- 편성 클래스(.new·.None). `Plan`은 아래 편성 메서드 이름이라 쓰지 않는다
 	SendPercentAnomaly = P.SendAnomaly, -- DT 390073 그 공간에 오늘 이상 있음 → 역설 발송 확률
 	SendPercentClear = P.SendClear, -- DT 390074 이상 없음 → 발송 확률
 	TamperMinBand = P.TamperMinBand, -- DT 390075 미세 변조 개방 구간

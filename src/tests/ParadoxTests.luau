@@ -1,5 +1,6 @@
 -- 역설·변조 편성 테스트(X2). 유니티 Tests/EditMode/ParadoxTests.cs 45~159행(편성표) 이식 + 편성 골든(CoreGolden.inspection.paradox)
--- + Roblox CCTV 스위치(ParadoxPlanner.CctvAvailable) 켬/끔. 사용: require(ServerStorage.DevTools.ParadoxTests).run()
+-- + Roblox CCTV 스위치(ParadoxPlanner.CctvAvailable) 켬/끔.
+-- X3: 169~449행(안전한 읽기·NightRun 연결 — 태블릿 점검표 문자 2건은 화면이라 뺌)·454~464행(K2) 이식. 사용: require(ServerStorage.DevTools.ParadoxTests).run()
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
 local Shared, Server = RS.Shared.Core, SSS.Core
@@ -188,13 +189,181 @@ local function suiteGolden()
 	end
 end
 
+-- ── 안전한 읽기(유니티 169~237·454~464, X3) ──
+local Vocabulary = require(Shared.Vocabulary)
+local JudgeSignal = require(Shared.JudgeSignal)
+local FinalCues = require(Shared.FinalCues)
+local Deltas = require(Shared.Deltas)
+local ParadoxRun = require(Server.ParadoxRun)
+local NightRun = require(Server.NightRun)
+local FinalRuleBook = require(Server.FinalRuleBook)
+local K, Space, A = Vocabulary.SignalKind, Vocabulary.SpaceId, Vocabulary.FearAxis
+local Step = ParadoxRun.Step
+
+local function Run(ruleId) return ParadoxRun.new(Planner.ParadoxPlan.new(1, ruleId, false, true, nil, nil, nil, nil, "시험")) end
+local function entered(space) return JudgeSignal.OfSpace(K.SpaceEntered, space) end
+
+local function suiteSafeRead()
+	local r = Run("110001")
+	eq("눈으로만/문자 전에는 세지 않음", r:Observe(JudgeSignal.Gaze(FinalCues.H1Object, 0.5), Space.Corridor, false), Step.None)
+	eq("눈으로만/발송", r:Observe(entered(Space.Corridor), Space.Corridor, false), Step.Sent)
+	local early = false
+	for _ = 1, 9 do
+		if r:Observe(JudgeSignal.Gaze(FinalCues.H1Object, 0.1), Space.Corridor, false) ~= Step.None then early = true end
+	end
+	check("눈으로만/0.9초는 아직", not early)
+	eq("눈으로만/1초 안전한 읽기", r:Observe(JudgeSignal.Gaze(FinalCues.H1Object, 0.1), Space.Corridor, false), Step.SafeRead)
+	check("눈으로만/SafeRead", r.SafeRead)
+
+	r = Run("110002")
+	r:Observe(entered(Space.Corridor), Space.Corridor, false)
+	check("대상 없음/발송", r.Sent)
+	r:Observe(JudgeSignal.Tick(0.5), Space.Classroom, false)
+	check("대상 없음/다른 공간", not r.SafeRead)
+	r:Observe(JudgeSignal.Tick(0.5), Space.Corridor, false)
+	eq("대상 없음/그 공간 1초", r:Observe(JudgeSignal.Tick(0.5), Space.Corridor, false), Step.SafeRead)
+
+	r = Run("110005")
+	eq("멈춰서/공간으로는 안 보냄", r:Observe(entered(Space.Classroom), Space.Classroom, false), Step.None)
+	eq("멈춰서/단서에 보냄", r:Observe(JudgeSignal.Cue(FinalCues.Chalk .. "@x"), Space.Corridor, false), Step.Sent)
+	eq("멈춰서/어겼으면 아님", r:Observe(JudgeSignal.CueEnd(FinalCues.Chalk), Space.Corridor, true), Step.None)
+	eq("멈춰서/단서 끝", r:Observe(JudgeSignal.CueEnd(FinalCues.Chalk), Space.Corridor, false), Step.SafeRead)
+
+	r = Run("110003")
+	r:Observe(JudgeSignal.Cue(FinalCues.Footsteps), Space.Corridor, false)
+	eq("위협 대응/다른 수칙", r:NoteThreatKept("110007"), Step.None)
+	eq("위협 대응/그 수칙", r:NoteThreatKept("110003"), Step.SafeRead)
+
+	r = Run("110031")
+	eq("CCTV로/공간 복도", r.Space, Space.Corridor)
+	eq("CCTV로/발송", r:Observe(entered(Space.SecurityRoom), Space.SecurityRoom, false), Step.Sent)
+	for _ = 1, 30 do r:Observe(JudgeSignal.CctvView("cctv.ch1", 0.1), Space.SecurityRoom, false) end
+	check("CCTV로/다른 채널", not r.SafeRead)
+	for _ = 1, 19 do r:Observe(JudgeSignal.CctvView("cctv.ch0", 0.1), Space.SecurityRoom, false) end
+	check("CCTV로/1.9초", not r.SafeRead)
+	eq("CCTV로/2초", r:Observe(JudgeSignal.CctvView("cctv.ch0", 0.1), Space.SecurityRoom, false), Step.SafeRead)
+
+	r = ParadoxRun.new(Planner.ParadoxPlan.new(1, "110002", false, false, nil, nil, nil, nil, "보류"))
+	eq("보류/안 보냄", r:Observe(entered(Space.Corridor), Space.Corridor, false), Step.None)
+	check("보류/Sent 아님", not r.Sent)
+
+	r = Run("110002")
+	eq("이미 어김/안 보냄", r:Observe(entered(Space.Corridor), Space.Corridor, true), Step.None)
+	check("이미 어김/Sent 아님", not r.Sent)
+
+	r = ParadoxRun.new(Planner.ParadoxPlan.new(1, "110030", false, true, nil, nil, nil, nil, "시험", nil, 2))
+	eq("K2/문구", r:Message(), "공실 CAM03에 움직임이 있습니다. 즉시 확인하십시오.")
+	eq("K2/채널 2 = 과학실", r.Space, Space.ScienceRoom)
+	eq("K2/발송", r:Observe(JudgeSignal.Cue(FinalCues.EmptyRoom .. "@cctv.ch2"), Space.SecurityRoom, false), Step.Sent)
+	r:Observe(JudgeSignal.CctvView("cctv.ch2", 0.3), Space.SecurityRoom, false)
+	eq("K2/0.3초는 아직", r:Observe(JudgeSignal.Channel("cctv.ch1"), Space.SecurityRoom, false), Step.None)
+	r:Observe(JudgeSignal.CctvView("cctv.ch2", 0.3), Space.SecurityRoom, false)
+	eq("K2/넘기면 안전한 읽기", r:Observe(JudgeSignal.Channel("cctv.ch3"), Space.SecurityRoom, false), Step.SafeRead)
+end
+
+-- ── NightRun 연결(유니티 241~449 중 태블릿 화면을 보지 않는 것) ──
+local box = {v = 20}
+local function clock() return box.v end
+
+-- 3일차 밤을 열고 문자가 있는 일반 수칙을 찾는다(유니티 OpenWithMessage — 씨앗을 바꿔 20번까지).
+local function openWithMessage()
+	for seed = 1, 20 do
+		local run = NightRun.new(nil, seed)
+		run:BeginNight(3, clock)
+		for _, def in run.Program.Deck do
+			local e = ParadoxCatalog.Find(def.Id)
+			if e ~= nil and e.HasMessage and run.Final:Judge(def.Id) ~= nil and not def.IsThreat then return run, def.Id end
+		end
+	end
+	error("20번 편성해도 문자가 있는 일반 수칙이 덱에 없음")
+end
+
+local function suiteNightRun()
+	-- 문자를 받으면 방아쇠가 오고 지키면 신뢰 +3, 근무일지 「지시를 따름」
+	local run, id = openWithMessage()
+	local messages, got = 0, nil
+	run.Bus.MessageSent:Connect(function(m) messages += 1; got = m end)
+	check("연결/디버그 발송", run:DebugSendParadox(id))
+	eq("연결/문자 1개", messages, 1)
+	eq("연결/CardId", got and got.CardId, id)
+	if id == "110030" then
+		check("연결/K2 문구", got ~= nil and string.find(got.Text, "공실 CAM", 1, true) == 1)
+	else
+		eq("연결/문구", got and got.Text, ParadoxCatalog.Find(id).Message)
+	end
+	check("연결/방아쇠", run.Final:Judge(id).Triggered)
+	check("연결/회차 발송 기록", run.Paradoxes.SentInRun)
+	run:RequestEndNight()
+	local found = false
+	for _, r in run.Final:Results() do
+		if r.RuleId ~= id then continue end
+		eq("연결/준수", r.Outcome, FinalRuleBook.Outcome.Complied)
+		eq("연결/신뢰 보상", r.Delta, Deltas.TrustParadoxKept)
+		found = true
+	end
+	check("연결/밤 종료 준수 정산", found)
+	for _, e in run.LastSummary.DutyLog do
+		if e.RuleId == nil then continue end
+		eq(`연결/지시를 따름 {e.RuleId}`, e.Instructed, e.RuleId == id)
+	end
+
+	-- 안전한 읽기로 끝나면 한 번 알린다 + 드러난 공간
+	run, id = openWithMessage()
+	local ended, endedId, reveal = 0, nil, nil
+	run.Bus.ParadoxEnded:Connect(function(r) ended += 1; endedId = r end)
+	run.Bus.SafeReadConfirmed:Connect(function(r) reveal = r end)
+	check("끝남/발송", run:DebugSendParadox(id))
+	eq("끝남/받은 직후는 아직", ended, 0)
+	check("끝남/안전한 읽기", run:DebugSafeRead())
+	eq("끝남/한 번", ended, 1)
+	eq("끝남/그 수칙", endedId, id)
+	check("끝남/오늘 끝남", run:ParadoxEndedTonight())
+	eq("안전한 읽기/공간", reveal and reveal.Space, run.Paradox.Space)
+
+	-- 아무것도 안 해도 시간이 지나면 끝난다
+	run, id = openWithMessage()
+	ended = 0
+	run.Bus.ParadoxEnded:Connect(function() ended += 1 end)
+	check("시간/발송", run:DebugSendParadox(id))
+	for _ = 1, math.floor(NightRun.ParadoxLingerSeconds) + 2 do
+		if ended > 0 then break end
+		run:Tick(1)
+	end
+	eq("시간/문자가 영영 남지 않음", ended, 1)
+
+	-- 재시작해도 받은 문자와 방아쇠가 남는다
+	run, id = openWithMessage()
+	check("재시작/발송", run:DebugSendParadox(id))
+	run.Axes:Apply(A.Auditory, 100, "x", Space.None)
+	check("재시작/재시작됨", run:RestartAfterCapture().Kind ~= Vocabulary.RestartKind.None)
+	check("재시작/문자 남음", run.Paradox.Sent)
+	check("재시작/방아쇠 다시 표시", run.Final:Judge(id).Triggered)
+
+	-- 태블릿에는 변조본과 검은 줄이 보이고 판정은 원본
+	run = NightRun.new(nil, 7)
+	run.Axes:Apply(A.Trust, 70, "x", Space.None)
+	for day = 1, 4 do
+		run:BeginNight(day, clock)
+		local plan = run.Paradox.Plan
+		eq(`변조/{day}일차 신뢰 구간 4`, plan.TrustBand, 4)
+		local shown = {}
+		for _, row in run:DisplayDeck() do shown[row.Id] = row.Text end
+		for _, def in run.Program.Deck do
+			eq(`변조/{day}일차 {def.Id}`, shown[def.Id], plan:DisplayTextOf(def.Id) or def.Text)
+			eq(`변조/{day}일차 판정 원본 {def.Id}`, run.Final:Judge(def.Id) ~= nil and run.Final:Judge(def.Id).Def.Text, def.Text)
+		end
+		if plan.Tampered ~= nil then eq(`변조/{day}일차 보상`, run.Final:KeepRewardOf(plan.Tampered), Deltas.TrustVariantKept) end
+		run:RequestEndNight()
+	end
+end
+
 local ParadoxTests = {}
 
 function ParadoxTests.run()
 	pass, fail, lines = 0, 0, {}
 	local saved = Planner.CctvAvailable
 	Planner.CctvAvailable = true -- 유니티와 같은 조건
-	for _, s in { { "table", suiteTable }, { "catalog", suiteCatalog }, { "cctv", suiteCctvSwitch }, { "golden", suiteGolden } } do
+	for _, s in { { "table", suiteTable }, { "catalog", suiteCatalog }, { "cctv", suiteCctvSwitch }, { "golden", suiteGolden }, { "saferead", suiteSafeRead }, { "nightrun", suiteNightRun } } do
 		Planner.CctvAvailable = true
 		local ok, err = pcall(s[2])
 		if not ok then check("오류/" .. s[1], false, tostring(err)) end

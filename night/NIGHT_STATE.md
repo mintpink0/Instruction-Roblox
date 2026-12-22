@@ -34,7 +34,7 @@
 > 유니티 경로는 `Assets/_Game/Scripts/` 기준. 범위 밖: 태블릿 화면(P4)·변조 글자 효과·소리·CCTV. 문자와 수칙 글은 지금의 임시 HUD(`NightHud` "log"·"rules")로만 보인다.
 - [x] X1 그날의 빈 칸 — 유니티 `Direction/NightRun.Direction.cs` 61~90행(`WildcardPool`·`PlanWildcard`)을 `NightRunDirection:_beginDirection`에 연결. 받는 쪽 `TensionDirector:SetWildcard`는 이미 있음. DT `Day_Table.Wildcard`와 설정 390174가 CoreData에 없으면 덤프에 추가. 테스트: 후보가 최고 축을 따르는지, 1일차에는 없는지, 재시작해도 유지되는지.
 - [x] X2 역설 데이터와 편성(Core만, 게임에 연결 안 함) — 유니티 `Paradox/ParadoxCatalog.cs`·`Paradox/ParadoxPlanner.cs`(회피 불가 `PlanUnavoidable`은 X4). 덤프에 수칙별 역설 칸(문자·안전 방식·단서·대상·CCTV 공간·변조본)과 설정 390073~390082 추가. 테스트: `Tests/EditMode/ParadoxTests.cs` 45~148행 이식 + 편성 골든. 새 `ParadoxTests`를 `RunAllTests`의 `SUITES`에 넣는다.
-- [ ] X3 역설 진행과 밤 연결 — 유니티 `Paradox/ParadoxRun.cs` + `Direction/NightRun.Paradox.cs`(빈칸 해독은 DT 390007 기본값을 따름). `NightRun`의 Tick·Send·`_onFinalSettled`(「뒤 단계: ParadoxSettled」 자리)·재시작 복원·「지시를 따름」 기록·`DisplayDeck`의 변조본/검은 줄에 연결. 서버 판정은 언제나 수칙 원본. 테스트: `ParadoxTests.cs` 169~477행 중 태블릿 화면을 보지 않는 것. DevMode에 역설 강제 발송(`DebugSendParadox`) 추가.
+- [x] X3 역설 진행과 밤 연결 — 유니티 `Paradox/ParadoxRun.cs` + `Direction/NightRun.Paradox.cs`(빈칸 해독은 DT 390007 기본값을 따름). `NightRun`의 Tick·Send·`_onFinalSettled`(「뒤 단계: ParadoxSettled」 자리)·재시작 복원·「지시를 따름」 기록·`DisplayDeck`의 변조본/검은 줄에 연결. 서버 판정은 언제나 수칙 원본. 테스트: `ParadoxTests.cs` 169~477행 중 태블릿 화면을 보지 않는 것. DevMode에 역설 강제 발송(`DebugSendParadox`) 추가.
 - [ ] X4 회피 불가 역설(Core만) — 유니티 `Paradox/UnavoidableCatalog.cs`·`UnavoidableRun.cs` + `ParadoxPlanner.PlanUnavoidable`. 덤프에 수칙 함정 칸과 설정 390079·390080 추가, 표에 없는 쌍 2개(S5xH3·H4xT1)도 덤프로 뽑는다. 테스트: `ParadoxTests.cs` 493~591행.
 - [ ] X5 회피 불가 역설 밤 연결 — 유니티 `Direction/NightRun.Unavoidable.cs` + `NightRun.Program.cs` 50~75행(`ForcedRules`·`ConfirmUnavoidable`). Roblox `NightRun.ForcedRules`와 `TensionDirector:SetUnavoidable`·`EmptyRoomChannel`은 자리가 있음. 재입실 금지가 점검 보고·지시에 주는 영향까지 옮긴다. 위반 얼룩은 표시라서 뺀다. 테스트: `ParadoxTests.cs` 619~780행 중 화면을 보지 않는 것.
 - [ ] X6 Play 검증(코드 수정 없음) — ① X1~X5: `night 4`에서 첫 역설(110006) 문자 도착 → 안전한 읽기 → 끝남, 붙잡힘 재시작 뒤 문자 유지. ② 12-10 B3에서 Play로 못 본 것: 조우 앞 지시 대기·유도 문자·03:30 시계 붙듦. 「결과」에 표로 적고, 버그는 재현 방법과 원인 추정만.
@@ -56,6 +56,10 @@
 - **2026-12-22 중단 시점(N5 코드 포함, 저장 안 됨):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play 10종 실패 0(Core 170·Camp 79·Body 45, 나머지는 시작 기준과 같음).
 
 ## 인계 메모
+- **X3 완료(2026-12-22 야간 2회차, 복사본 v8) → 다음 X4:** `Core.ParadoxRun`(순수 상태기계)·`Core.NightRunParadox`(NightRun 확장: `_planParadox`·`_paradoxObserve/Tick/Settled/AfterRestore`·`DebugSendParadox/DebugSafeRead`) + Bus `MessageSent`·`ParadoxEnded`·`SafeReadConfirmed`, `NightService`가 문자를 "log"에 넣고 끝나면 뺌. Dev `paradox <id>`·`saferead`.
+- **고친 버그:** `ParadoxPlanner.Plan`(클래스)이 같은 이름의 편성 메서드 `:Plan`에 덮여 있었다 → 클래스는 `ParadoxPlanner.ParadoxPlan`(.new·.None)으로 바꿈. X4는 이 이름을 쓸 것.
+- X4 자리: `NightRunParadox` 머리 주석의 「아직 없음」(회피 불가·`PickEmptyRoomChannel`), `_planParadox`는 지금 `unavoidable=nil, emptyRoomChannel=-1`로 부른다.
+- 기준: Paradox 197→305, Core 177(1회차 변경 포함). RunAllTests 11종 실패 0.
 - **X2 완료(2026-12-22 야간, 복사본 v7) → 다음 X3:** 문구표 `Shared.Core.ParadoxCatalog`(Find·Subtle·Blacked + 유니티 `ParadoxRun.SpaceOf/SpaceOfChannel`을 여기 둠 — X3 ParadoxRun은 이걸 쓸 것), 편성기 `Core.ParadoxPlanner`(`.Plan` = ParadoxPlan 클래스, `.None`).
 - CCTV 스위치 `ParadoxPlanner.CctvAvailable`(기본 false): 모호 역설 추첨에서 「CCTV로」(110031)·K2(110030)만 뺀다. X4 회피 불가 쌍도 이 스위치로 거를 것. 테스트는 run() 안에서 true로 두고 끝나면 되돌림.
 - 덤프: coredump 끝에 최상위 `paradox` 절 → CoreData `Paradox`(추가만). 골든: coregolden 14절 `paradox`(시드 40×1~5일차, 몰이 난수 `seed+500`) → `CoreGolden.inspection.paradox`. X4는 이 절에 390079·390080이 이미 있음(`UnavoidableFakeMinBand`·`UnavoidableRealMinBand`).
@@ -223,8 +227,12 @@
 - **X2 (2026-12-22 17~18시, 야간 실행):** 유니티 `ParadoxCatalog`·`ParadoxPlanner`(PlanUnavoidable 제외)를 `Shared.Core.ParadoxCatalog`·`Core.ParadoxPlanner`로 이식, 게임에는 연결 안 함. 덤프 `paradox` 절(수칙별 역설 칸·DT 390073~390084·390339·390340) → CoreData `Paradox`, 골든 14절 → CoreGolden. 새 `ParadoxTests`(편성표 45~159행·문구표·CCTV 켬/끔·골든 40시드) 197건.
   - 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 173·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 197).
   - 저장: 복사본 v7.
+- **X3 (2026-12-22 야간, 시도 2):** 1회차가 남긴 `ParadoxRun`·`NightRunParadox`·NightRun/Duties/NightService/DevService 연결을 이어받아 `ParadoxPlanner.Plan` 이름 충돌(클래스가 메서드에 덮임 → `ParadoxRun.new` 오류) 수정, ParadoxTests에 유니티 169~449·454~464행(태블릿 점검표 2건 제외) 108건 추가.
+  - 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 177·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 305). Play Dev `night 4`→`paradox 110006`→`saferead`: 문자·「안전한 읽기 → Classroom 확인 필요」·「역설 끝」 확인.
+  - 저장: 복사본 v8.
 
 ## 결정 기록
+- X3: 유니티 「점검표는 수칙 탭이 아니라 점검 지시 문자로」·SafeRead의 ChecklistMessage 검사는 태블릿 화면이라 뺌. 변조 테스트는 판정 원본(`Judge(id).Def.Text`)도 함께 봄. 스크린샷은 Core 단계라 찍지 않음(X1·X2와 같음). 1회차 변경은 diff 없이 유니티와 대조해 그대로 둠(git 실행 금지).
 - X2: 유니티 테스트 「이일차_회차_첫_역설은_C2」(56행)는 2일차로 부르지만 지금 데이터는 `FirstParadoxDay = 4`라 Roblox에서는 4일차로 바꿔 이식함(유니티 테스트가 지금 통과하는지는 안 봄 — 테스트 실행 금지). `SafeReadPattern`은 덤프 열거형에 없어 문자열 이름("EyesOnly" 등)으로 둠. `ParadoxPlan.AmbiguousEntry`는 속성 대신 만들 때 채우는 필드. Loc(다른 언어)은 옮기지 않음. CCTV 스위치 기본값은 false(Roblox에 CCTV 없음). 스크린샷은 Core 단계라 찍지 않음.
 - N1~N5: 단계를 먼저 등록하지 않고 구현부터 한 뒤 이 기록을 나중에 적었다(절차와 어긋남). 단계별 `COMMIT_MSG.txt`도 쓰지 않음.
 - N2: CCTV 화면이 없어 얼굴 단계는 더 잦은 깜빡임과 소리 키만. 넘어짐 연출 중인지는 서버가 몰라 그동안에도 시간이 쌓인다(유니티는 멈춤).

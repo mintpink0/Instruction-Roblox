@@ -2424,5 +2424,13 @@ return table.freeze({
 		BlackedColor = "#262D31",
 		CommonRunRule = "110034",
 		CctvPersonRule = "110029",
+		EyesOnlySeconds = 1,
+		CctvSeconds = 2,
+		EmptyRoomGlanceSeconds = 0.5,
+		LingerSeconds = 120,
+		BlankDecodingEnabled = false,
+		RevealAnomaly = "확인 필요",
+		RevealClear = "이상 없음",
+		Ack = "확인되었습니다.",
 	},
 })

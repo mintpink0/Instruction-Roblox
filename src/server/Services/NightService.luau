@@ -124,11 +124,25 @@ function NightService.Begin(player, day, seed)
 			table.insert(entry.log, { dutyId = m.DutyId, text = m.Text })
 			pushLog(player, entry)
 		end)
+		-- 역설 문자·답장: 재시작해도 남고, 역설이 끝나면 그 문자를 지운다(태블릿 P4에서는 지지직거리며 사라짐).
+		run.Bus.MessageSent:Connect(function(m)
+			table.insert(entry.log, { paradoxId = m.Id, text = m.Text })
+			pushLog(player, entry)
+		end)
+		run.Bus.ParadoxEnded:Connect(function(ruleId)
+			for i, m in entry.log do
+				if m.paradoxId == "paradox." .. ruleId then
+					table.remove(entry.log, i)
+					pushLog(player, entry)
+					break
+				end
+			end
+		end)
 		-- 재시작: 되돌린 스냅샷에서 끝난 지시의 문자만 남긴다(퇴근 알림은 다시 온다).
 		run.Bus.NightRestarted:Connect(function()
 			local kept = {}
 			for _, m in entry.log do
-				if m.dutyId ~= DutyCatalog.D.ShiftReadyId and run:DutyRecordStands(m.dutyId) then table.insert(kept, m) end
+				if m.paradoxId ~= nil or (m.dutyId ~= DutyCatalog.D.ShiftReadyId and run:DutyRecordStands(m.dutyId)) then table.insert(kept, m) end
 			end
 			entry.log = kept
 			pushLog(player, entry)

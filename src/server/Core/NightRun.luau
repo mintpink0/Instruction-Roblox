@@ -89,6 +89,7 @@ function NightRun.new(player, seed)
 	self:_initDirection(seed)
 	self:_initLeads(seed)
 	self:_initCamp()
+	self:_initParadox(seed)
 	return self
 end
 
@@ -149,6 +150,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 		if self.Day == 1 and self._directorUsed then
 			self.Director:Reset()
 			self:_newRunDuties()
+			self:_resetParadox() -- 역설 편성기(본 수칙·회차 첫 역설)도 회차 단위
 			self.LastFinaleEnding = 0 -- 결말 기록은 회차 단위(FinaleWatch.Ending.None)
 		end
 		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self.ForcedRules})
@@ -219,6 +221,7 @@ function NightRun:_beginFinalRules()
 	book.EncounterRequested:Connect(function(encounterId) self.Bus.EncounterRequested:Fire(encounterId) end)
 	self.Final = book
 	self:_beginDirection()
+	self:_planParadox() -- 10단계 역설·변조(유니티 BeginFinalRules: BeginDirection → PlanParadox → BuildDisplayDeck)
 end
 
 function NightRun:_onFinalSettled(result)
@@ -226,9 +229,9 @@ function NightRun:_onFinalSettled(result)
 		table.insert(self.ViolationMinutes, self:NightMinute()) -- 결과창 위반 시각
 	end
 	self.Bus.FinalRuleSettled:Fire(result)
+	self:_paradoxSettled(result)
 	-- 지시는 수칙 위반을 면책하지 않는다.
 	if self.Duties and result.Outcome == FinalRuleBook.Outcome.Violated then self.Duties:NoteViolation() end
-	-- 뒤 단계: ParadoxSettled
 end
 
 -- T4: 목격한 칸의 변기는 그때 처음 점검에 오른다 — 순차 지시면 3초 뒤 단독 지시, 아니면 바로 푼다.
@@ -332,7 +335,10 @@ function NightRun:Send(signal)
 		self:_dutiesObserve(signal)
 		self:_campObserve(signal) -- 104차: 다른 공간에 가면 경비실 체류 0으로
 		self.Finale:Process(signal)
-		if not self:IsCaptured() and self.Final then self.Final:Dispatch(signal, judging) end
+		if not self:IsCaptured() and self.Final then
+			self.Final:Dispatch(signal, judging)
+			self:_paradoxObserve(signal, judging)
+		end
 		if not self:IsCaptured() then self:_windowGazeObserve(signal) end -- 85차: 창밖 노란 얼굴 2초 응시 → 달아남
 		if self.Tension then self.Tension:Observe(signal) end
 	end)
@@ -348,6 +354,7 @@ function NightRun:Tick(judgeSeconds)
 	if not self._nightOpen or judgeSeconds <= 0 then return end
 	self:_startHoldTick(judgeSeconds)
 	self:_campTick(judgeSeconds) -- 104차: 경비실 버티기
+	self:_paradoxTick(judgeSeconds) -- 104차: 역설 문자가 끝나면 태블릿에서 사라진다
 	-- 긴장 디렉터는 판정 정지 구간에도 흐른다.
 	self:_directionTick(judgeSeconds)
 	if not self._nightOpen then return end
@@ -363,7 +370,9 @@ function NightRun:Tick(judgeSeconds)
 	self.Axes.SoftCap = nil
 	self.Axes:BeginFrame()
 	local ok, err = pcall(function()
-		if self.Final then self.Final:Dispatch(JudgeSignal.Tick(F32.r(judgeSeconds)), true) end
+		local tick = JudgeSignal.Tick(F32.r(judgeSeconds))
+		if self.Final then self.Final:Dispatch(tick, true) end
+		self:_paradoxObserve(tick, true)
 	end)
 	self.Axes:EndFrame()
 	self:_closeIfCaptured()
@@ -547,6 +556,7 @@ function NightRun:RestartAfterCapture()
 	self.Bands:RestoreReached(from:ReachedCopy())
 	self.Ledger:RestoreFromSnapshot(from)
 	from:RestoreParts(self:_snapshotParts())
+	self:_paradoxAfterRestore()
 	self:_dutiesAfterRestore()
 
 	self:_beginCore(self.Day, self._clockMinutes, true)
@@ -566,5 +576,6 @@ require(script.Parent.NightRunDuties)(NightRun)
 require(script.Parent.NightRunDirection)(NightRun)
 require(script.Parent.NightRunLeads)(NightRun)
 require(script.Parent.NightRunCamp)(NightRun)
+require(script.Parent.NightRunParadox)(NightRun)
 
 return NightRun

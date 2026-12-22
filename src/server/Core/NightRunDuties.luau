@@ -2,7 +2,7 @@
 -- 근무 지시(문자·완료 보상·점검 지시와 번갈아) · 조기 퇴근 조건 · 태블릿 수칙 목록(가짜 줄 포함).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 지시 문자는 Bus.DutySent({Id, DutyId, Space, Text, Minute})로 나간다.
 -- 조우 앞 지시(W15·W2 예약)는 NightRunLeads.luau.
--- 아직 없음(그 시스템이 생기는 단계에서): 역설 문자 뒤 쉼.
+-- 역설 문자 뒤 쉼(NoteMessage)은 NightRunParadox.luau가 건다.
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local DutyCatalog = require(Shared.DutyCatalog)
@@ -296,8 +296,10 @@ return function(NightRun)
 	function NightRun:DisplayDeck()
 		local list = {}
 		if self.Program == nil then return list end
+		-- 변조·검은 줄(10단계)은 태블릿에 보이는 글만 바꾼다 — 판정은 원본(def.Text)으로 한다(유니티 RuleCardText).
+		local paradox = self.Paradox.Plan
 		for _, def in self.Program.Deck do
-			table.insert(list, {Id = def.Id, Space = def.Space, Text = def.Text, Fake = false})
+			table.insert(list, {Id = def.Id, Space = def.Space, Text = self:ShownRuleText(def.Id, paradox:DisplayTextOf(def.Id) or def.Text), Fake = false})
 		end
 		for k = 0, FakeRuleCatalog.CountFor(self.Day) - 1 do
 			local text = FakeRuleCatalog.ForDay(self.Day, k, self.FakeRunOffset)
@@ -312,16 +314,16 @@ return function(NightRun)
 		return list
 	end
 
-	-- 근무일지 줄(유니티 BuildDutyLog): 덱 순서대로 어김/준수/해당 없음. 역설 「지시를 따름」·「불가피」는 역설 단계에서.
+	-- 근무일지 줄(유니티 BuildDutyLog): 덱 순서대로 어김/준수/해당 없음 · 역설 「지시를 따름」(+「확인함 → …」). 「불가피」는 X5.
 	function NightRun:_buildDutyLog()
 		local log = {}
 		if self.Program == nil then return log end
 		for i, def in self.Program.Deck do
 			local judge = self.Final and self.Final:Judge(def.Id)
 			table.insert(log, {
-				Number = i, RuleId = def.Id, Space = def.Space, Text = def.Text,
+				Number = i, RuleId = def.Id, Space = def.Space, Text = self:ShownRuleText(def.Id, def.Text),
 				Verdict = if judge == nil or not judge.Triggered then "NotTriggered" elseif judge.Violated then "Violated" else "Complied",
-				Instructed = false, Note = "", Unavoidable = false,
+				Instructed = self:ParadoxSentFor(def.Id), Note = self:ParadoxNoteFor(def.Id), Unavoidable = false,
 			})
 		end
 		return log

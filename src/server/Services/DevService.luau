@@ -295,6 +295,12 @@ local function onCommand(player, cmd, arg)
 	elseif cmd == "duty" then
 		say(player, NightService.ForceDuty(player) and "근무 지시 발송" or "낼 근무 지시 없음(밤이 없거나 진행 중인 지시가 있음)")
 		print("[Dev] " .. NightService.Describe(player))
+	elseif cmd == "paradox" and type(arg) == "string" then -- 오늘 모호 역설을 그 수칙(예 "110006")으로 바꿔 곧바로 문자(유니티 DebugSendParadox)
+		local run = NightService.RunOf(player)
+		say(player, run and run:DebugSendParadox(arg) and ("역설 문자 발송 — " .. arg) or "보낼 수 없음(밤 없음·덱에 없음·문구 없음)")
+	elseif cmd == "saferead" then
+		local run = NightService.RunOf(player)
+		say(player, run and run:DebugSafeRead() and "안전한 읽기 완료" or "받은 역설 문자 없음")
 	elseif cmd == "endnight" then
 		say(player, NightService.End(player) and "밤 정산(04:00)" or "정산할 밤이 없음")
 	elseif cmd == "restart" then
