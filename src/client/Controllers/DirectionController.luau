@@ -30,6 +30,8 @@ local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
 local DistantGlimpse = require(script.Parent.DistantGlimpse)
 local HumanTree = require(script.Parent.HumanTree)
+local GuardRoomCamp = require(script.Parent.GuardRoomCamp)
+local BodyMeter = require(script.Parent.BodyMeter)
 local CameraController = require(script.Parent.CameraController)
 
 local Sight = CoreData.Encounter.Sight
@@ -117,6 +119,7 @@ local function clearAll()
 	MannequinRush.Clear()
 	DistantGlimpse.Clear()
 	HumanTree.Clear()
+	GuardRoomCamp.Clear()
 	ScreenFx.ClearAll()
 	EncounterImpact.ResetNight()
 end
@@ -548,6 +551,8 @@ local function onFrame(dt)
 	MannequinRush.Update(camera, dt)
 	DistantGlimpse.Update(camera, dt)
 	HumanTree.Update(camera, dt)
+	GuardRoomCamp.Update(dt)
+	BodyMeter.Update(dt)
 	for id, w in boyWaits do
 		w.acc += dt
 		if w.acc >= BOY_WAIT_SEND and boySeatHidden(camera, w.seat) then
@@ -585,7 +590,14 @@ local handlers = {
 	end,
 	tree = HumanTree.Set,
 	treeOut = HumanTree.Out,
+	treeIdle = HumanTree.Idle,
 	treeHome = HumanTree.Home,
+	camp = GuardRoomCamp.Set,
+	body = BodyMeter.Set,
+	bodySignal = BodyMeter.Signal,
+	jolt = function(data)
+		BodyMeter.Jolt(data.degrees)
+	end,
 	corpseForeshadow = function(data)
 		local floor, top = CorpseScene.Spot()
 		if floor then
@@ -651,6 +663,7 @@ local handlers = {
 		MannequinRush.Begin(data.id, model, data.at, function(through)
 			if through then
 				EncounterImpact.Hit(data.id)
+				BodyMeter.Jolt(3) -- 몸을 뚫는 순간(DirectionStage 708)
 				ViolationScare.Knockdown(data.id, true)
 			elseif model.Parent then
 				playNow({ name = data.id .. ".release", position = model:GetPivot().Position })
@@ -686,12 +699,18 @@ function DirectionController.Start()
 		playNow({ name = name, position = position })
 	end
 	ScreenFx.Init(Lighting)
-	EncounterImpact.Init(play2D)
+	BodyMeter.Init(folder, play2D)
+	EncounterImpact.Init(play2D, BodyMeter.Startle)
 	ViolationScare.Init(buildStandIn, playAt)
 	MannequinRush.Init(folder, playAt)
 	DistantGlimpse.Init(folder, buildStandIn)
 	HumanTree.Init(folder, buildStandIn, function(id, data)
 		remote:FireServer("treePlaced", id, data)
+	end, function()
+		remote:FireServer("treeStare")
+	end, playAt)
+	GuardRoomCamp.Init(folder, lightsIn, playNow, function(room)
+		darkRooms["guardroom.camp"] = room and { center = room.center, size = room.size } or nil
 	end)
 	BoyHeadBang.Init(playAt)
 	darken = Instance.new("ColorCorrectionEffect")

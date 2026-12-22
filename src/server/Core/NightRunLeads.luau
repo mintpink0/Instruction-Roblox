@@ -2,7 +2,7 @@
 -- 조우에 맞춘 점검 보정(PatchPlanForProgram)·묶기(HoldForProgram)·차례에 풀기 · 조우 앞 [근무 지시] · 앞선 지시 문(EncounterGate) ·
 -- 고정 편성 밤의 유도 문자(GuideTick)와 03:30 시계 붙듦(ClockHeld).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 수치·문구는 CoreData.Encounter.Guide(유니티 덤프).
--- 아직 없음: PatchPlanForProgram의 무작위 편성 슬롯 분기(Orders.cs 100-134 — Roblox는 BuildRegular가 없어 도달하지 않음, 무작위 편성 이식 때 함께) · 피날레 중 거절(_finale).
+-- 아직 없음: PatchPlanForProgram의 무작위 편성 슬롯 분기(Orders.cs 100-134 — Roblox는 BuildRegular가 없어 도달하지 않음, 무작위 편성 이식 때 함께).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local InspectionCatalog = require(Shared.InspectionCatalog)
@@ -367,7 +367,7 @@ return function(NightRun)
 
 	-- 조우 앞 [근무 지시]를 차례에 낸다(진행 중인 다른 지시가 있으면 끝날 때까지 기다린다).
 	function NightRun:_releaseLeadDuty(minute)
-		if not self:_leadDutyDue(minute) or self.Duties.Active ~= nil then return end
+		if not self:_leadDutyDue(minute) or self.Finale.Active or self.Duties.Active ~= nil then return end
 		self:_announceDuty(self.Duties:Force(self.LeadDuty))
 	end
 
@@ -389,8 +389,8 @@ return function(NightRun)
 		if self:StartHeld() then return true end
 		local t = self.Tension
 		if t == nil or not t.Sequential then return false end
-		-- 자동 연출을 끈 개발자 모드·샌드박스에서는 조우가 새로 시작하지 않는다 — 붙들면 영영 안 풀린다.
-		if not self.DirectorAutoRun or self.Sandbox then return false end
+		-- 자동 연출을 끈 개발자 모드·샌드박스·피날레에서는 조우가 새로 시작하지 않는다 — 붙들면 영영 안 풀린다.
+		if not self.DirectorAutoRun or self.Sandbox or self.Finale.Active then return false end
 		return self:NightMinute() >= G.HoldMinute and self:EncountersPending()
 	end
 

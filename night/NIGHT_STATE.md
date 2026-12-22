@@ -1,4 +1,4 @@
-# 야간 작업 상태 (2026-12-10 밤 실행용, 2026-12-10 작성)
+# 야간 작업 상태 (다음 실행: N5 → X1~X6, 2026-12-22 작성)
 
 > night-run.ps1과 Claude가 함께 쓰는 파일이다. 단계 줄의 앞부분 `- [ ] ID `는 형식을 바꾸지 않는다(스크립트가 읽는다).
 > 표시: `[ ]` 할 일 · `[x]` 완료(스크립트가 커밋) · `[!]` 막힘(뒤에 사유 1줄)
@@ -20,6 +20,25 @@
 - [x] S3c2 연출④ 사람 나무 자리 고르기·자라기 — 유니티 `Flow/Direction/HumanTreeGrowth.cs`(736줄)·`TreeSpots` + `DirectionStage.cs` 275~376·567·607·2093행. 크면 「자리 고르기+현관 복귀」까지만 하고 나머지는 「인계 메모」에 남긴 뒤 [x](남은 부분은 §4 미이식에 1줄).
 - [x] P2 새 밤 시작 때 전체 문 초기 상태로 되돌리기(사용자 결정) — 유니티는 날마다 근무 씬을 새로 열어 문이 씬 초기 상태로 돌아감. Roblox: 서버 시작 때 Openable 문의 초기 열림/잠김 상태를 기억 → 새 밤 시작(`night`/다음 날)에 복원. **붙잡힘 재시작(`NightRestarted`)에서는 되돌리지 않음**(유니티 `NightRunDriver.OnNightRestarted` 295행과 1:1). Play: `enc 110002` → `endnight` → `night 2`에서 `corridor.door.auto` 닫힘 확인.
 
+### 2026-12-22 (대화 세션, 복사본 placeId 82882057791080에서 작업)
+- [x] N1 메인 이관 기반: `DevTools.PlaceSteps`·`PlaceManifest`, 장부 `docs/복사본_메인_이관.md`, 기준 `docs/place_manifest_copy.txt`.
+- [x] N2 경비실 버티기: 유니티 `GuardRoomLoiter`·`NightRun.Camp`·`GuardRoomCamp`(CCTV 얼굴 화면 제외).
+- [x] N3 현관 인체 나무 응시(울렁임·감각 축)·끌림·알아봄/떠남 소리 키: 유니티 `HumanTreeGrowth`.
+- [x] N4 5일차 피날레 판정 Core만(`FinaleWatch`). 구동기·연출은 연결하지 않음(태블릿 P4 필요).
+- [ ] N5 몸 계기(`BodyMeter`): 코드·테스트는 있음. v5에 저장됨(2026-12-22). 정기 눈 깜빡임 Play 확인만 남음. 확인할 때 화면 fps를 같이 잰다. fps가 낮아 안 보이면 「미확인」으로 적고, 편집 rbx_check·RunAllTests 실패 0이면 저장하고 [x](사용자 결정 2026-12-22).
+
+### 다음 실행: 역설·변조 이식 (사용자 결정 2026-12-22)
+> **사슬:** X1→X5는 같은 파일(`NightRun`·`NightRunDirection`)을 이어 고친다. 앞 X가 `[!]`이면 뒤 X는 착수하지 말고 `[!] 선행 X 막힘`으로 넘긴다. 예외: X6은 앞 단계가 막혀도 된 것까지만 확인한다.
+> **CCTV(사용자 결정):** Roblox에 CCTV가 없어 풀 수 없는 역설은 코드는 그대로 옮기고 추첨 후보에서만 뺀다. 스위치 하나(예: `ParadoxPlanner.CctvAvailable = false`)로 모으고, 테스트는 켠 상태(유니티와 같음)와 끈 상태를 둘 다 본다. 대상: 패턴이 「CCTV로」인 수칙, 빈 방 채널을 쓰는 K2(110030), 단서나 점검이 CCTV를 요구하는 회피 불가 쌍(K1xK-1·K2xK-1은 단서를 확인하고 정한다).
+> **데이터:** 문구·확률·초는 손으로 적지 않는다. `nightduty_rbx_coredump.cs` → `core_payload.py` → `CoreData.luau`(regen-data 절차). 난수가 드는 편성은 `nightduty_rbx_coregolden.cs`에 연산을 더해 유니티와 같은 시드로 비교한다.
+> 유니티 경로는 `Assets/_Game/Scripts/` 기준. 범위 밖: 태블릿 화면(P4)·변조 글자 효과·소리·CCTV. 문자와 수칙 글은 지금의 임시 HUD(`NightHud` "log"·"rules")로만 보인다.
+- [ ] X1 그날의 빈 칸 — 유니티 `Direction/NightRun.Direction.cs` 61~90행(`WildcardPool`·`PlanWildcard`)을 `NightRunDirection:_beginDirection`에 연결. 받는 쪽 `TensionDirector:SetWildcard`는 이미 있음. DT `Day_Table.Wildcard`와 설정 390174가 CoreData에 없으면 덤프에 추가. 테스트: 후보가 최고 축을 따르는지, 1일차에는 없는지, 재시작해도 유지되는지.
+- [ ] X2 역설 데이터와 편성(Core만, 게임에 연결 안 함) — 유니티 `Paradox/ParadoxCatalog.cs`·`Paradox/ParadoxPlanner.cs`(회피 불가 `PlanUnavoidable`은 X4). 덤프에 수칙별 역설 칸(문자·안전 방식·단서·대상·CCTV 공간·변조본)과 설정 390073~390082 추가. 테스트: `Tests/EditMode/ParadoxTests.cs` 45~148행 이식 + 편성 골든. 새 `ParadoxTests`를 `RunAllTests`의 `SUITES`에 넣는다.
+- [ ] X3 역설 진행과 밤 연결 — 유니티 `Paradox/ParadoxRun.cs` + `Direction/NightRun.Paradox.cs`(빈칸 해독은 DT 390007 기본값을 따름). `NightRun`의 Tick·Send·`_onFinalSettled`(「뒤 단계: ParadoxSettled」 자리)·재시작 복원·「지시를 따름」 기록·`DisplayDeck`의 변조본/검은 줄에 연결. 서버 판정은 언제나 수칙 원본. 테스트: `ParadoxTests.cs` 169~477행 중 태블릿 화면을 보지 않는 것. DevMode에 역설 강제 발송(`DebugSendParadox`) 추가.
+- [ ] X4 회피 불가 역설(Core만) — 유니티 `Paradox/UnavoidableCatalog.cs`·`UnavoidableRun.cs` + `ParadoxPlanner.PlanUnavoidable`. 덤프에 수칙 함정 칸과 설정 390079·390080 추가, 표에 없는 쌍 2개(S5xH3·H4xT1)도 덤프로 뽑는다. 테스트: `ParadoxTests.cs` 493~591행.
+- [ ] X5 회피 불가 역설 밤 연결 — 유니티 `Direction/NightRun.Unavoidable.cs` + `NightRun.Program.cs` 50~75행(`ForcedRules`·`ConfirmUnavoidable`). Roblox `NightRun.ForcedRules`와 `TensionDirector:SetUnavoidable`·`EmptyRoomChannel`은 자리가 있음. 재입실 금지가 점검 보고·지시에 주는 영향까지 옮긴다. 위반 얼룩은 표시라서 뺀다. 테스트: `ParadoxTests.cs` 619~780행 중 화면을 보지 않는 것.
+- [ ] X6 Play 검증(코드 수정 없음) — ① X1~X5: `night 4`에서 첫 역설(110006) 문자 도착 → 안전한 읽기 → 끝남, 붙잡힘 재시작 뒤 문자 유지. ② 12-10 B3에서 Play로 못 본 것: 조우 앞 지시 대기·유도 문자·03:30 시계 붙듦. 「결과」에 표로 적고, 버그는 재현 방법과 원인 추정만.
+
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 - [x] B1 연출 ②~④ 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — 후보: S1a `BatteryService` 소등(끔·켜기 막힘·R 거부·교체 취소)·화장실 잠금, S3 새 순수 계산.
 - [x] B5r Play 재검증(지난밤 B5는 Studio에 S3a 미검토 코드가 남았을 수 있어 무효 처리): 120008 모형 급습(비춤/시야 밖 → 달려옴 → 켜짐 점프스케어·넘어짐 / 꺼짐 스침)·120009 소등 중 손전등 끔·R 거부·120003 화장실 잠금 + S3 새 연출(완료된 것만) + P2 문 초기화를 DevMode로 확인해 「결과」에 표로 기록. 버그는 재현 방법·원인 추정만, 고치지 않음.
@@ -33,7 +52,14 @@
 - **오늘 밤 비교 기준(P1 뒤, v128):** 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 44·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0.
 - 실행 팁(2026-12-09 변경): 편집 rbx_check는 맵·구조만 본다(단위 테스트 안 돌림 → Studio 재시작 불필요, RbxCheck Clone require → 함수 호출, 2~3초). 단위 테스트 8종은 새 Play 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(「테스트: 실패 n (8/8종)」이 나올 때까지).
 
+- **2026-12-22 시작 기준(복사본, 변경 전):** 편집 rbx_check 실패 1(Interactable `Enabled` 누락 2개)/경고 2 · Play 8종 실패 0(Sensor 57·Core 162·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2536·DirectionFx 59).
+- **2026-12-22 중단 시점(N5 코드 포함, 저장 안 됨):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play 10종 실패 0(Core 170·Camp 79·Body 45, 나머지는 시작 기준과 같음).
+
 ## 인계 메모
+- **2026-12-22 중단 → 다음은 N5 마무리:** 정기 깜빡임을 Play에서 보지 못했다. 층 4 간격은 10~20초인데 45~50초 동안 경계 신호의 느린 깜빡임만 1번 보임. 그때 화면이 초당 약 5프레임이라 0.12초 깜빡임이 한 프레임(0.2초) 안에 끝나 안 그려진 것으로 추정(미확인). Studio 창을 앞에 두고 다시 잴 것. 볼 곳: 클라 `BodyMeter.luau`의 `blink`(시간을 먼저 더하고 그린다).
+- Play 화면의 Esc 메뉴가 열려 있으면 `Paused`라 깜빡임·끌림이 멈춘다. 시험 전에 메뉴가 닫혔는지 볼 것.
+- N5 코드는 편집 rbx_check 실패 0/경고 2·RunAllTests 10종 실패 0을 다시 확인하고 복사본 v5로 저장했다(2026-12-22).
+- `STEP_PROMPT.md`의 Studio 선택 줄을 복사본(82882057791080)으로 바꿨다(2026-12-22). 메인은 열거나 저장하지 않는다.
 - **B4c 완료(2026-12-10, v148, 코드 수정 없음):** x≈-83에 남는 것은 급습 대역(120008 id)이 vanish로 투명해진 것 → 조우 Result(Confront 16s 창 끝)에 Destroy. 유니티 `MannequinRush.Vanish`+`DirectionStage` 2151 `Destroy`와 같음 → 버그 아님. 메모 `night/notes/B4c.md`.
 - 검증 때 대역 「남음」은 위치만이 아니라 `PrimaryPart.Transparency`를 같이 볼 것.
 - 남은 조사 후보: B4a·B4b 관찰(붙잡힘 때 lingering 시체가 restart까지 남음) — 유니티 `_lingering` 정리·밤 닫힘 Cleanup 경로.
@@ -169,7 +195,17 @@
   - 편집 rbx_check 실패 0/경고 1(같은 경고) · Play RunAllTests 8종 실패 0(Sensor 57·Core 160·Inspection 233·Program 328·FinalRule 169·Duty 99·Tension 2536·DirectionFx 59 = 기준선 v148). Play `night 5`→`enc 120008`: 4.8초 (-80,8,65) 투명 → 17.8초(Result) 지워짐. 클라 오류 0.
   - 저장 v148(새 버전 없음).
 
+- **N1 (2026-12-22):** 복사본에서 `PlaceSteps.apply()`로 `CRT_Monitor`·`PC_Tower`에 `Enabled` 추가 → 빠진 것 0개, rbx_check 실패 1 → 0. 매니페스트는 적용 전과 `Workspace.RespawnRoom` 한 줄만 다름. 메인에서는 아직 돌려 보지 않음.
+- **N2 (2026-12-22, 복사본 v3):** Play `night 2`에서 깜빡임 → 얼굴 단계 → 정전(등 0/2) → 붙잡힘 → 재시작 뒤 등 2/2 복구. CampTests 79.
+- **N3 (2026-12-22, 복사본 v3 응시 · v4 끌림):** `night 3`에서 약 5초 응시에 감각 축 합 +8, 등지면 멈춤. 끌림은 현관 0.90 m·복도 1.50 m에서 멈추고, 벽 너머와 붙잡힌 동안에는 없음. 사람 나무 조우는 안 볼 때 7.9 m 자리로 나옴.
+- **N4 (2026-12-22, 복사본 v3):** Core와 테스트만(CampTests에 포함).
+- **N5 (2026-12-22, 저장 안 됨):** 층·경계 신호 전달과 층 4 박동 흔들림(0.55도)은 Play 확인. 정기 깜빡임은 미확인.
+
 ## 결정 기록
+- N1~N5: 단계를 먼저 등록하지 않고 구현부터 한 뒤 이 기록을 나중에 적었다(절차와 어긋남). 단계별 `COMMIT_MSG.txt`도 쓰지 않음.
+- N2: CCTV 화면이 없어 얼굴 단계는 더 잦은 깜빡임과 소리 키만. 넘어짐 연출 중인지는 서버가 몰라 그동안에도 시간이 쌓인다(유니티는 멈춤).
+- N3: 축을 올리는 것은 서버가 하고(0.9초 간격 제한), 바라보는지는 클라이언트가 판단. 대면이 먼저 왔을 때 바로 옮기도록 고쳤다가, 유니티 `DirectionStage.Confront`가 안 보일 때까지 기다리는 것을 확인하고 되돌림. 나무가 이미 복도면 그 자리에서 이어 쓴다.
+- N5: 축 수치는 클라이언트에 보내지 않고 층과 신호만 보냄. 심박 소리가 없는 동안 박동 흔들림은 심박수 시계로 냄(유니티는 소리가 없으면 흔들지 않음). 먼 숨·한숨은 유니티에서도 꺼져 있어 옮기지 않음.
 - B4c: 코드 대조만으로도 결론이 났지만, 「남음」이 실제로 투명한 대역인지 확인하려고 Play로 한 번 재 봤음(임시 스크립트 없이 클라 execute_luau의 카메라·루트 고정만 씀). 변경이 없어 `save_place`는 하지 않음(B4b와 같음).
 (사람이 없어서 Claude가 고른 것: 무엇을, 왜 — 아침에 사용자가 확인)
 - S3a1: 유니티 `JudgeTarget` 끄기(Arm)는 Roblox 클라 대역에 판정 대상이 없고 `clear`가 probe를 거두므로 따로 이식하지 않음. 천장 구멍 시체는 Roblox에선 정지 상자 대역 그대로(물리 낙하는 이번 범위 밖).
@@ -199,7 +235,10 @@
 - B5r 없음(1장 촬영, 복사 안 함) — 보이지 않음: 카메라 인자 없이 클라 카메라를 (63,11,62)→창밖 얼굴(74,9,63)로 고정·DevLight On으로 찍었으나 회색 빈 화면+HUD만(Play 중 screen_capture가 3D 뷰를 못 담는 것으로 추정).
 - P2 없음(1장 촬영, 복사 안 함) — 보이지 않음: `night 2` 뒤 닫힌 자동문(-88,-7,79)을 (-88,0,70)에서 DevLight On으로 찍었으나 HUD만 보이고 화면이 검음(같은 Play 중 screen_capture 증상).
 
+- N1~N5 없음 — 찍지 않음(12-10에 Play 스크린샷이 모두 빈 화면이었음).
+
 ## 인스턴스 변경
+- N1(2026-12-22, 복사본): `Workspace.RespawnRoom.Furniture`의 `CRT_Monitor`·`PC_Tower` 속성 `Enabled = true`. 메인에는 `PlaceSteps`로 옮긴다.
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
 - B4a: Play 중에만 `ServerScriptService.B4aProbe`(임시 Script+BindableFunction) 생성 → 검증 끝에 Destroy, 편집 모드에 없음 확인. 저장본 변경 없음.
 - B4b: Play 중에만 `ServerScriptService.B4bProbe`·`B4bProbe2`·`B4bProbe3`(임시 Script)와 workspace 속성 `B4bArm` 생성 → 끝에 Destroy·nil, Play 정지 뒤 편집 모드에 잔여 0 확인. 저장본 변경 없음.

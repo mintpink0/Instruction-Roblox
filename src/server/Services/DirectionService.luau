@@ -13,8 +13,9 @@
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
 	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림(DoorDuck)·사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 	사람 나무 = 현관 인체 나무(HumanTreeGrowth, sampleTree → 클라 HumanTree): 안 보는 사이 복도로("treeOut" → "treePlaced") · 조우가 끝나면 현관으로("treeHome").
-	  응시 울렁임·감각 축·끌림·알아봄 소리·고개 돌림은 아직 없음.
-	  Remotes.Direction 추가: 서버→클라 tree·treeOut·treeHome / 클라→서버 "treePlaced"(id, {floor, look, height}).
+	  응시(103차): 클라이언트가 바라본 1초마다 "treeStare" → 여기서 간격·나무가 선 것을 확인하고 감각 축 하나를 올린다(onTreeStare). 끌림·알아봄 소리는 클라이언트 HumanTree. 고개 돌림은 아직 없음.
+	  Remotes.Direction 추가: 서버→클라 tree·treeOut·treeIdle·treeHome·camp·jolt(몸 계기 body·bodySignal은 BodyService) / 클라→서버 "treePlaced"(id, {floor, look, height}) · "treeStare".
+	경비실 버티기(GuardRoomCamp, sampleCamp): 자리를 코어에 알리고 단계("camp")를 보낸다 · 끝까지 남으면 조도 축으로 붙잡는다. CCTV 얼굴 화면·처형 장면은 아직 없음.
 아직 없음(날짜별 연출 단계): CCTV 사람, 시체 바퀴벌레·사다리 방 빛.
 ]]
 
@@ -39,6 +40,7 @@ local StandInShapes = require(Shared.StandInShapes)
 local StagePoints = require(ServerScriptService.Core.StagePoints)
 local TensionDirector = require(ServerScriptService.Core.TensionDirector)
 local FinalRuleBook = require(ServerScriptService.Core.FinalRuleBook)
+local GuardRoomLoiter = require(ServerScriptService.Core.GuardRoomLoiter)
 local SensorService = require(script.Parent.SensorService)
 local DoorService = require(script.Parent.DoorService)
 local BatteryService = require(script.Parent.BatteryService)
@@ -64,6 +66,9 @@ local TOILET_LOCK_DEPTH = 1.4 -- 화장실 출입문에서 이만큼(m, 수평) 
 local GIRL_SCARE_RADIUS = 1.6 -- 걷는 소녀에게 이만큼(m, 수평) 다가가면 위반 놀람(DirectionStage.GirlScareRadius)
 local GIRL_FLEE_HURRY = 4 -- 놀람 뒤 소녀가 칸 안으로 이만큼 빠르게(ViolationScare.GirlFlee)
 local BOY_EXIT_GRACE_SECONDS = 1.0 -- 머리 박기를 붙인 직후 이만큼(초)은 교실을 나가도 덮치지 않는다(BoyExitScare.GraceSeconds)
+local CAMP_FAR_METERS = 1.2 -- 경비실 상자에서 이만큼(m) 떨어져야 「문에서 떨어진 밖」(GuardRoomCamp.FarOutsideMeters)
+local TREE_STARE_GAP = 0.9 -- 나무 응시 1초 알림을 받는 최소 간격(초) — 클라이언트가 더 자주 보내도 거른다
+local TREE_STARE_JOLT = 0.35 -- 축이 오를 때 화면이 툭(°, HumanTreeGrowth.GazeTick)
 local BOY_STARE_RULE = "110006" -- C2: 앉은 소년을 바라보면 어김 → 머리 박기(DirectionStage.OnRuleSettled)
 
 local DirectionService = {}
@@ -300,6 +305,7 @@ local function clearAll(player, st)
 		st.window = nil
 	end
 	st.windowFled = false
+	st.campShown, st.campCapturing = GuardRoomLoiter.Stage.None, false -- 클라이언트 clearAll이 경비실 등·잡음을 되돌린다
 	send(player, "clearAll")
 end
 
@@ -677,6 +683,7 @@ end
 -- ── 사람 나무 = 현관 인체 나무(HumanTreeGrowth.cs · DirectionStage 275·607·567·2093) ─────
 -- 현관에 서는지·키(배치 축)는 여기서, 심기·자라기·복도 자리 고르기(TreeSpots)·돌아가기는 클라이언트(HumanTree, 대역 id TREE_ID).
 local TREE = E.Tree
+local SENSES = { Vocabulary.FearAxis.Auditory, Vocabulary.FearAxis.Illuminance, Vocabulary.FearAxis.Layout }
 local TREE_ID = "lobby.tree"
 local TREE_SHAPE = StandInShapes.Of("mob.tree")
 
@@ -700,6 +707,10 @@ end
 -- 센서 샘플마다: 밤 동안 현관에 서는지·키가 바뀌면 알린다.
 local function sampleTree(player, st)
 	if not st.run:IsNightActive() then
+		if st.treeStands ~= nil then
+			st.treeStands = nil
+			send(player, "treeIdle", {}) -- 붙잡힘: 재시작까지 울렁임·끌림을 멈춘다
+		end
 		return
 	end
 	local stands = treeStands(st)
@@ -707,6 +718,49 @@ local function sampleTree(player, st)
 	if stands ~= st.treeStands or length ~= st.treeLen then
 		st.treeStands, st.treeLen = stands, length
 		send(player, "tree", { stands = stands, length = length })
+	end
+end
+
+-- 클라이언트: 나무를 1초 이어 바라봤다(HumanTreeGrowth.GazeTick) — 감각 축 하나에 Min~Max.
+local function onTreeStare(player, st)
+	local now = os.clock()
+	if now - (st.treeStareAt or 0) < TREE_STARE_GAP or not (st.treeStands or st.treeOut) then
+		return
+	end
+	st.treeStareAt = now
+	local stare = E.TreeStare
+	if st.run:AddLobbyTreeStare(SENSES[random:NextInteger(1, #SENSES)], random:NextInteger(stare.Min, stare.Max)) then
+		send(player, "jolt", { degrees = TREE_STARE_JOLT }) -- 오를 때마다 툭
+	end
+end
+
+-- GuardRoomCamp.Update: 자리를 알리고, 단계가 바뀌면 보내고, 끝까지 남으면 붙잡는다.
+-- 임시: 유니티의 「붙잡힘·넘어짐 연출 중」(CaptureDirector.IsPlaying)은 서버가 모른다 — 넘어진 동안에도 시간이 쌓인다.
+local function sampleCamp(player, st, feet)
+	local run, box = st.run, spaceBox(Space.SecurityRoom)
+	if not box then
+		return
+	end
+	local point = feet + UP * S(0.5)
+	local d, h = point - box.Center, box.Size / 2
+	local gap = Vector3.new(math.max(0, math.abs(d.X) - h.X), math.max(0, math.abs(d.Y) - h.Y), math.max(0, math.abs(d.Z) - h.Z))
+	run:SetCampPresence(gap.Magnitude == 0, UnityFrame.ToMeters(gap.Magnitude) >= CAMP_FAR_METERS)
+	if run:ConsumeCampCapture() then
+		if run:IsCaptured() then
+			run:DeferCampCapture()
+		else
+			print("[연출] 경비실에 너무 오래 — 붙잡힘")
+			st.campCapturing = true -- 붙잡힌 동안 정전을 그대로 둔다(재시작의 clearAll이 되돌린다)
+			run:CaptureByEncounter(Vocabulary.FearAxis.Illuminance, E.Camp.CaptureSource)
+		end
+	end
+	if st.campCapturing then
+		return
+	end
+	local want = run:IsCaptured() and GuardRoomLoiter.Stage.None or run:CampStage()
+	if want ~= (st.campShown or GuardRoomLoiter.Stage.None) then
+		st.campShown = want
+		send(player, "camp", { stage = want, center = box.Center, size = box.Size })
 	end
 end
 
@@ -912,7 +966,7 @@ local function confront(player, st, e, p)
 	if id == ProgramCatalog.PeopleTree and not st.treeOut then
 		-- 104차: 「있음」 조우라 세워 두기 없이 곧장 대면이 온다 — 현관 나무가 안 보는 사이 복도로 나온 뒤에 대면을 잇는다(그동안 H1 기준점이 없어 판정도 없다).
 		st.treeWait = { e = e, confront = true }
-		send(player, "treeOut", { id = id })
+		send(player, "treeOut", { id = id, confront = true })
 		return
 	end
 	local entry = st.presented[id]
@@ -1268,6 +1322,7 @@ local function onTreePlaced(player, st, id, data)
 		return
 	end
 	st.treeWait = nil
+
 	st.treeOut = { at = data.floor, height = tonumber(data.height) or TREE.MinLength }
 	if w.confront then
 		print("[연출] 사람 나무 — 현관 나무가 안 보는 사이 복도로, 대면")
@@ -1387,11 +1442,16 @@ function DirectionService.Start()
 			sampleHall(player, st)
 			sampleWindow(player, st)
 			sampleTree(player, st)
+			sampleCamp(player, st, feet)
 		end
 	end)
 
 	remote.OnServerEvent:Connect(function(player, cmd, id, data)
 		local st = states[player]
+		if st and cmd == "treeStare" then
+			onTreeStare(player, st)
+			return
+		end
 		if st and cmd == "treePlaced" then
 			onTreePlaced(player, st, id, data)
 			return

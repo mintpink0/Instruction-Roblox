@@ -1,7 +1,7 @@
 --[[
 	EncounterImpact — 조우 순간의 점프스케어 소리(내 화면에만). 정본: EncounterImpact.cs.
 	대면 갈래(덮치기·스며들기·암전·소리)별 스팅어. 강(stinger.strong)은 밤당 한 번 — 두 번째부터 중으로 낮춘다.
-	미이식: 엠비언트 덕킹(AmbiencePlayer)·믹서 강조(NightDutyMixer)·몸 계기(BodyMeter) — Roblox에 아직 없다.
+	덮치기·암전에는 심박 급등(BodyMeter.Startle)이 같이 난다. 미이식: 엠비언트 덕킹(AmbiencePlayer)·믹서 강조(NightDutyMixer) — Roblox에 아직 없다.
 	갈래·세기 고르기는 순수 — 서버 시험(DirectionFxTests)이 require한다. 소리는 Init에서 받은 play2D(key, 배율)로 낸다.
 ]]
 
@@ -32,10 +32,12 @@ local OWN = { -- 그 조우 전용 점프스케어 소리
 local TIER_KEY = { [T.Weak] = "stinger.weak", [T.Mid] = "stinger.mid", [T.Strong] = "stinger.strong" }
 
 local play2D = function() return false end
+local startle = function() end
 local strongUsed = false
 
-function EncounterImpact.Init(play)
+function EncounterImpact.Init(play, onStartle)
 	play2D = play
+	startle = onStartle or startle
 end
 
 function EncounterImpact.TierOf(id)
@@ -82,6 +84,7 @@ function EncounterImpact.Hit(id)
 	if not (own and play2D(own, 1)) then
 		EncounterImpact.PlayTier(EncounterImpact.TierOf(id), 1)
 	end
+	startle()
 end
 
 -- 대면 — 갈래별 스팅어.
@@ -95,6 +98,7 @@ function EncounterImpact.Confront(id)
 		EncounterImpact.PlayTier(EncounterImpact.TierOf(id), 0.85)
 	elseif kind == K.Dark then
 		EncounterImpact.PlayTier(EncounterImpact.TierOf(id), 0.8)
+		startle()
 	end
 end
 

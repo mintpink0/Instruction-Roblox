@@ -4,7 +4,7 @@
 	      그 자리로 물러나 원래 몹으로 바뀌어 도망(onFlee) → 플레이어가 넘어졌다 일어난다.
 	Knockdown: 얼굴 없이 넘어졌다 일어나기만(모형 급습이 몸을 뚫고 지나감 — 뒤로 나자빠짐).
 	한 번에 하나만. 판정·축에는 아무것도 하지 않는다.
-	임시: 놀람 모델 = 상자 대역 · 몸 계기(BodyMeter)·손전등 죽이기·빛·심도는 미이식.
+	임시: 놀람 모델 = 상자 대역 · 손전등 죽이기·빛·심도는 미이식.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UnityFrame = require(Shared.UnityFrame)
 local ClientState = require(Shared.ClientState)
 local CameraController = require(script.Parent.CameraController)
+local BodyMeter = require(script.Parent.BodyMeter)
 
 local S = UnityFrame.ToStuds
 
@@ -42,6 +43,7 @@ local FOV_PUNCH, FOV_HOLD = 16, 7 -- ScareFace.FovPunch · FovHold
 local STINGER_SOUND = "stinger.strong" -- StingerSound
 local GASP_SOUND = "capture.gasp"
 local FALL_BREATH_SOUND = "scare.breath" -- FallBreathSound
+local FALL_JOLT_DEGREES = 3 -- 바닥에 닿는 순간 툭(BodyMeter.Jolt)
 local OFFSET = "ViolationScare"
 
 local player = Players.LocalPlayer
@@ -131,6 +133,7 @@ local function fallAndRise(blackout, backward, onBlack)
 			setBlack((k - 0.4) / 0.6)
 		end
 	end
+	BodyMeter.Jolt(FALL_JOLT_DEGREES)
 	playAt(GASP_SOUND, camera.CFrame.Position)
 	playAt(FALL_BREATH_SOUND, camera.CFrame.Position)
 	if blackout then
@@ -234,6 +237,7 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 		face.Name = "놀람 얼굴 · " .. faceStandIn
 		local faceHome = face:GetPivot()
 		playAt(STINGER_SOUND, camera.CFrame.Position + camera.CFrame.LookVector * S(0.4))
+		BodyMeter.Startle()
 
 		local ok, err = pcall(function()
 			local hold0 = math.max(0.1, FACE_SECONDS - LUNGE_SECONDS - SETTLE_SECONDS)

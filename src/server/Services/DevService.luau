@@ -315,6 +315,24 @@ local function onCommand(player, cmd, arg)
 			run:Send(cmd == "cue" and JudgeSignal.Cue(arg, nil) or JudgeSignal.CueEnd(arg))
 			say(player, ("%s %s"):format(cmd == "cue" and "연출 시작" or "연출 끝", arg))
 		end
+	elseif cmd == "axis" and type(arg) == "string" then
+		-- 몸 계기 시험: 감각 축 하나를 25 올린다(붙잡히지 않게 99까지).
+		local run, axis = NightService.RunOf(player), Vocabulary.FearAxis[arg]
+		if not run or not run:IsNightActive() or run:IsCaptured() or not axis or axis == Vocabulary.FearAxis.Trust then
+			say(player, "진행 중인 밤 없음")
+		else
+			local now = run.Axes:GetValue(axis)
+			run.Axes:Apply(axis, math.min(25, 99 - now), "dev.axis", run:CurrentSpace())
+			say(player, ("%s %d → %d"):format(arg, now, run.Axes:GetValue(axis)))
+		end
+	elseif cmd == "camp" and type(arg) == "number" then
+		local run = NightService.RunOf(player)
+		if not run or not run:IsNightActive() then
+			say(player, "진행 중인 밤 없음")
+		else
+			run:DebugAddCampSeconds(math.clamp(arg, 0, 300))
+			say(player, ("경비실 버티기 %.0f초 · 단계 %d · 세는 중 %s"):format(run:CampSeconds(), run:CampStage(), tostring(run:CampCounting())))
+		end
 	elseif cmd == "enc" and type(arg) == "string" then
 		encounterCommand(player, arg)
 	elseif cmd == "log" then

@@ -3,7 +3,10 @@
 	나무는 하나다. 서버(DirectionService)가 "tree"{stands, length}로 현관에 서는지·키(배치 축)를 알리면, 안 보는 사이에 심고(밤 도중) 안 보는 사이 한 번에 자란다.
 	"treeOut"이면 나무가 안 보일 때 복도 자리(화면 밖)를 골라 옮기고 서버에 "treePlaced"(뿌리·앞·키)를 보낸다 — H1 기준점은 서버가 붙인다.
 	"treeHome"이면 나무도 현관 자리도 안 보일 때 현관으로 돌아간다(서지 않는 밤이면 거둔다).
-	아직 없음(인계 메모·§4): 응시 울렁임·감각 축 오름(AddLobbyTreeStare) · 끌림 · 알아봄 소리 · 떠날 때 먼 가지 소리 · 얼굴 고개 돌림 · 줄기 충돌체 · 대면이 먼저 왔을 때 곧바로 고르기(TreeNow).
+	바라보는 동안 화면이 울렁이고 1초마다 서버에 "treeStare"를 보낸다(GazeTick — 감각 축은 서버가 올린다). 시선 판정은 내 화면 카메라로 한다.
+	가까이 가면 나무 쪽으로 천천히 끌린다(PullTick — 내 몸만, 걸어서 벗어날 수 있다) · 현관에서 처음 알아보면 가지 삐걱(NoticeTick) · 멀리 있을 때 현관을 떠나면 먼 가지 소리(LeaveTick).
+	대면이 왔을 때("treeOut".confront) 나무가 아직 복도에 있으면(돌아가던 참) 그 자리에서 이어 쓴다(DirectionStage.TreeNow). 현관이면 안 보일 때까지 기다린다.
+	아직 없음(인계 메모·§4): 얼굴 고개 돌림 · 줄기 충돌체.
 ]]
 
 local Players = game:GetService("Players")
@@ -13,16 +16,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CoreData = require(Shared.Core.CoreData)
 local FinalCues = require(Shared.Core.FinalCues)
+local ProgramCatalog = require(Shared.Core.ProgramCatalog)
 local MapData = require(Shared.MapData)
+local ClientState = require(Shared.ClientState)
 local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local ViolationScare = require(script.Parent.ViolationScare)
+local ScreenFx = require(script.Parent.ScreenFx)
 
 local T = CoreData.Encounter.Tree
+local STARE = CoreData.Encounter.TreeStare
+local GAZE_KEY = "tree.lobby.gaze" -- HumanTreeGrowth.FxKey
 local S = UnityFrame.ToStuds
 local M = UnityFrame.ToMeters
 local UP = Vector3.yAxis
 local STAND_IN = "mob.tree" -- HumanTreeGrowth.PrefabPath
+local PULL_MIN = 0.12 -- 끌리기 시작하는 빠르기(m/s, HumanTreeGrowth.PullTick의 Lerp 시작값 — 유니티도 상수가 아니라 덤프에 없다)
+local ROOT_METERS = 0.85 -- 유니티 플레이어 루트의 바닥 높이(DirectionService와 같다)
 local POLL = 0.25 -- 자리를 다시 고르는 간격(초, DirectionStage.TreePollSeconds)
 local ROOMS = { "Classroom_1_1", "Classroom_1_3", "ScienceRoom", "Toilet", "Library", "SecurityRoom" } -- TreeSpots.InCorridor
 
@@ -30,7 +40,10 @@ local HumanTree = {}
 HumanTree.ID = "lobby.tree" -- 대역 id(조우 120011은 이 나무를 borrow로 빌려 쓴다)
 
 local player = Players.LocalPlayer
-local folder, build, report
+local folder, build, report, reportStare, playAt
+local gazing, gaze = false, 0
+local noticed, idle = false, false -- 현관에서 알아봤는지 · 붙잡혀 멈췄는지(재시작의 clearAll이 푼다)
+local pull = 0
 local shape = StandInShapes.Of(STAND_IN)
 
 local stands, serverLength = nil, T.MinLength -- 서버가 알린 값(nil = 아직 밤이 아님)
@@ -128,6 +141,51 @@ local function treeSeen(camera)
 	return model ~= nil and not hiddenAt(camera, pivot, length)
 end
 
+-- HumanTreeGrowth.LookedAt: 시선이 몸통을 향하고(가까우면 몸통 어디든) 거리 안 · 가림 없음. 나무(folder)와 내 몸은 rayParams가 뺀다.
+local function lookedAt(camera, degrees, range)
+	if not model then
+		return false
+	end
+	local eye = camera.CFrame.Position
+	local to = pivot.Position + UP * S(math.max(0.3, length * 0.6)) - eye
+	local dist = M(to.Magnitude)
+	if dist > range or dist < 0.05 then
+		return false
+	end
+	local tolerance = math.rad(degrees) + math.atan2(length * 0.25, dist)
+	if camera.CFrame.LookVector:Angle(to) > tolerance then
+		return false
+	end
+	return dist <= 0.2 or cast(eye, to.Unit, dist - 0.2) == nil
+end
+
+local function setGazing(on)
+	if on == gazing then
+		return
+	end
+	gazing = on
+	if on then
+		ScreenFx.Push(GAZE_KEY, ScreenFx.Kind.Wobble, STARE.Wobble, 0.6, -1, 1.2)
+	else
+		ScreenFx.Release(GAZE_KEY)
+	end
+end
+
+-- HumanTreeGrowth.GazeTick
+local function gazeTick(camera, dt)
+	if idle or not lookedAt(camera, STARE.Degrees, STARE.Range) then
+		gaze = 0
+		setGazing(false)
+		return
+	end
+	setGazing(true)
+	gaze += dt
+	if gaze >= 1 then
+		gaze -= 1
+		reportStare()
+	end
+end
+
 -- ── 현관 ─────────────────────────────────────────────
 local function lobbyFloor() -- HumanTreeGrowth.LobbyFloor
 	local spot = UnityFrame.PointToRoblox(Vector3.new(T.FloorSpot[1], T.FloorSpot[2], T.FloorSpot[3]))
@@ -152,6 +210,54 @@ local function lobbySpotSeen(camera)
 	return not workspace:Raycast(eye, d.Unit * math.max(0, d.Magnitude - S(0.3)), rayParams)
 end
 
+-- HumanTreeGrowth.NoticeTick: 현관에서 처음 알아볼 때 한 번.
+local function noticeTick(camera)
+	if noticed or idle or where ~= "lobby" or not lookedAt(camera, T.NoticeDegrees, T.NoticeRange) then
+		return
+	end
+	noticed = true
+	playAt(ProgramCatalog.PeopleTree .. ".confront", pivot.Position + UP * S(math.max(1, length * 0.6)))
+end
+
+-- HumanTreeGrowth.LeaveTick
+local function leaveTick()
+	local feet, home = feetOf(), lobbyFloor()
+	if feet and M(flat(feet - home).Magnitude) >= T.LeaveSoundDistance then
+		playAt(T.LeaveSound, home + UP * S(2))
+	end
+end
+
+-- HumanTreeGrowth.PullTick: 가까울수록 세게. 경비실 안 · 벽 너머 · 놀람 연출 중에는 끌지 않는다.
+local function pullTick(dt)
+	pull = 0
+	if not model or idle or ViolationScare.Busy or ClientState.Get("Paused") or ClientState.Get("Caught") or ClientState.Get("Cutscene") then
+		return
+	end
+	local feet = feetOf()
+	if not feet then
+		return
+	end
+	local to = flat(pivot.Position - feet)
+	local dist = M(to.Magnitude)
+	local stop = where == "corridor" and T.CorridorPullStop or T.PullStop
+	if dist >= T.PullRadius or dist <= stop then
+		return
+	end
+	local room = zoneBox("SecurityRoom")
+	if room and math.abs(feet.X - room.Center.X) <= room.Size.X / 2 and math.abs(feet.Z - room.Center.Z) <= room.Size.Z / 2 then
+		return
+	end
+	local from = feet + UP * S(ROOT_METERS + 1)
+	local body = pivot.Position + UP * S(math.clamp(length * 0.5, 0.25, 1)) - from
+	if workspace:Raycast(from, body, rayParams) then
+		return
+	end
+	local k = 1 - (dist - stop) / (T.PullRadius - stop)
+	pull = PULL_MIN + (T.PullSpeed - PULL_MIN) * k * k
+	local root = player.Character.HumanoidRootPart
+	root.CFrame += to.Unit * S(math.min(pull * dt, dist - stop))
+end
+
 local function applyLength()
 	if not model then
 		return
@@ -167,6 +273,9 @@ local function clearModel()
 		model:Destroy()
 	end
 	model = nil
+	noticed = false
+	gaze = 0
+	setGazing(false)
 	where, returning = "lobby", false
 	maxLength = T.MaxLength
 end
@@ -191,10 +300,14 @@ local function tick(camera, dt)
 		length = math.max(want, length - T.ShrinkSpeed * dt)
 	end
 	applyLength()
+	gazeTick(camera, dt)
+	pullTick(dt)
+	noticeTick(camera)
 end
 
 local function returnHome()
 	where, returning = "lobby", false
+	noticed = false
 	maxLength = T.MaxLength
 	if not stands then
 		clearModel()
@@ -455,7 +568,11 @@ end
 local function comeOut(spot)
 	if not model then
 		plant()
+	elseif where == "lobby" then
+		leaveTick()
 	end
+	gaze = 0
+	setGazing(false)
 	where, returning = "corridor", false
 	maxLength = math.max(0.5, spot.height)
 	length = math.min(length, maxLength)
@@ -463,9 +580,24 @@ local function comeOut(spot)
 	applyLength()
 end
 
+
 -- ── 바깥 ─────────────────────────────────────────────
-function HumanTree.Init(parent, buildStandIn, onPlaced)
-	folder, build, report = parent, buildStandIn, onPlaced
+function HumanTree.Init(parent, buildStandIn, onPlaced, onStare, play)
+	folder, build, report, reportStare, playAt = parent, buildStandIn, onPlaced, onStare, play
+end
+
+-- 지금 끌려가는 빠르기(m/s, 검수용).
+function HumanTree.Pull()
+	return pull
+end
+
+-- 붙잡힘: 재시작까지 울렁임·끌림을 멈춘다.
+function HumanTree.Idle()
+	idle = true
+end
+
+function HumanTree.Gazing()
+	return gazing
 end
 
 function HumanTree.Model()
@@ -477,6 +609,11 @@ function HumanTree.Set(data)
 end
 
 function HumanTree.Out(data)
+	if data.confront and where == "corridor" and model then
+		pending, returning = nil, false
+		report(data.id, { floor = pivot.Position, look = pivot.LookVector, height = length })
+		return
+	end
 	pending = { id = data.id, waited = 0, acc = POLL }
 	if not sites and not scanning then
 		task.spawn(scan)
@@ -495,6 +632,9 @@ function HumanTree.Clear()
 	pending = nil
 	stands = nil
 	rebuild = true
+	idle, pull = false, 0
+	gaze = 0
+	setGazing(false)
 end
 
 function HumanTree.Update(camera, dt)

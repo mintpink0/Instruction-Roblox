@@ -2,13 +2,14 @@
 -- 근무 지시(문자·완료 보상·점검 지시와 번갈아) · 조기 퇴근 조건 · 태블릿 수칙 목록(가짜 줄 포함).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 지시 문자는 Bus.DutySent({Id, DutyId, Space, Text, Minute})로 나간다.
 -- 조우 앞 지시(W15·W2 예약)는 NightRunLeads.luau.
--- 아직 없음(그 시스템이 생기는 단계에서): 경비실 버티기 · 역설 문자 뒤 쉼.
+-- 아직 없음(그 시스템이 생기는 단계에서): 역설 문자 뒤 쉼.
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local DutyCatalog = require(Shared.DutyCatalog)
 local FakeRuleCatalog = require(Shared.FakeRuleCatalog)
 local ProgramCatalog = require(Shared.ProgramCatalog)
 local NetCompat = require(Shared.NetCompat)
+local CoreData = require(Shared.CoreData)
 local F32 = require(Shared.F32)
 local DutyDispatcher = require(script.Parent.DutyDispatcher)
 local InspectionDispatcher = require(script.Parent.InspectionDispatcher)
@@ -17,7 +18,7 @@ local F = F32.r
 local D = DutyCatalog.D
 local A, Space = Vocabulary.FearAxis, Vocabulary.SpaceId
 local Outcome = DutyDispatcher.Outcome
-local FINALE_DAY = 5 -- 유니티 FinaleWatch.Day
+local FINALE_DAY = CoreData.Encounter.Finale.Day
 
 return function(NightRun)
 	-- ── 상태 ────────────────────────────────────────────────
@@ -171,6 +172,7 @@ return function(NightRun)
 			if def.Kind ~= "LogSign" then self:_noteInstruction(true) end
 			self:_pacerImpulse(Vocabulary.PacerImpulse.Order)
 		elseif ev.Outcome == Outcome.Done then
+			self:_campNoteDone() -- 104차: 지시를 하나 끝내면 경비실 체류 0으로
 			if not ev.Tainted then self:_lowerByDuty(def) end
 			text = DutyCatalog.DoneText(def, minute)
 			if not ev.Tainted and self:_grantDutyTrust(def) > 0 and self:_takeTrustLine() then text ..= "\n" .. D.TrustLine end
@@ -187,7 +189,7 @@ return function(NightRun)
 		if self.Duties == nil or self:IsCaptured() or self.Sandbox then return end
 		local backlog = self.Board:IssuedPendingCountExcept(self.BannedSpace)
 		-- 지시받은 점검을 너무 미루면 기다리지 않고 다음 근무 지시를 낸다(독촉 문자는 유니티에서 꺼져 있다).
-		local stalled = backlog > 0 and self.Orders ~= nil and self.Orders:OldestPendingSeconds(self.BannedSpace) >= D.InspectionStallSeconds
+		local stalled = backlog > 0 and not self.Finale.Active and self.Orders ~= nil and self.Orders:OldestPendingSeconds(self.BannedSpace) >= D.InspectionStallSeconds
 		if self._sinceStallNag < math.huge then self._sinceStallNag = F(self._sinceStallNag + F(realSeconds)) end
 		if D.StallNagEnabled and stalled and self._sinceStallNag >= D.StallNagRepeatSeconds then
 			self._sinceStallNag = 0
@@ -203,7 +205,7 @@ return function(NightRun)
 			DirectorBusy = self:DirectorBusy(),
 			InspectionBacklog = if stalled then 0 else backlog,
 			SinceInspection = if stalled or self.Orders == nil then math.huge else self.Orders:SinceActivity(),
-			Finale = false,
+			Finale = self.Finale.Active,
 			InspectionTurn = not stalled and self:_inspectionTurnNow(),
 			HoldNew = self:_leadDutyDue(minute) or (not stalled and self.Orders ~= nil and self.Orders:SpaceUnfinished()), -- 85차: 조우 앞 지시를 낼 때는 새 평소 지시를 쉰다
 		}))
@@ -305,7 +307,7 @@ return function(NightRun)
 		end
 		if self.Day >= FINALE_DAY then
 			local blank = ProgramCatalog.Rule(ProgramCatalog.FinaleBlankRule)
-			if blank then table.insert(list, {Id = blank.Id, Space = blank.Space, Text = blank.Text, Fake = false}) end
+			if blank then table.insert(list, {Id = blank.Id, Space = blank.Space, Text = if self.FinaleBlankFilled then CoreData.Encounter.Finale.BlankFilledText else blank.Text, Fake = false}) end
 		end
 		return list
 	end

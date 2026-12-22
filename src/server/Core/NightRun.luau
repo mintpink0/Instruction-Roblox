@@ -9,7 +9,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- P3-4: 근무 지시(DutyDispatcher)·점검 지시와 번갈아·조기 퇴근 조건·가짜 수칙 표시 덱·근무일지(DaySummary) — NightRunDuties.luau.
 -- P5-2: 긴장 디렉터(조우 시점·수칙 단서·가짜 놀람) 연결 — NightRunDirection.luau. 연출(대역·소리·소등)은 아직 없다.
 -- B3: 조우에 맞춘 점검 보정/묶기·차례에 풀기·조우 앞 근무 지시·유도 문자·03:30 붙듦 — NightRunLeads.luau.
--- 아직 없는 것(뒤 단계): 피날레 · 회피 불가 역설.
+-- 경비실 버티기 · 현관 나무 응시 · 5일차 피날레 판정 — NightRunCamp.luau(피날레 연출은 아직 없어 구동기가 열지 않는다).
+-- 아직 없는 것(뒤 단계): 회피 불가 역설.
 --   회피 불가 역설의 재입실 금지 공간은 BannedSpace 자리만 두었다(기본 None).
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
@@ -87,6 +88,7 @@ function NightRun.new(player, seed)
 	self:_initDuties(seed)
 	self:_initDirection(seed)
 	self:_initLeads(seed)
+	self:_initCamp()
 	return self
 end
 
@@ -107,8 +109,9 @@ function NightRun:NightMinute()
 	return m
 end
 
--- 지금 수칙을 판정하는 시각인지(피날레 중 예외는 피날레 단계에서).
+-- 지금 수칙을 판정하는 시각인지. 피날레 중에는 판정하지 않는다(K4는 FinaleWatch가 따로 본다).
 function NightRun:IsJudgingNow()
+	if self.Finale.Active then return false end
 	if not self.JudgingWindowEnabled or self.Sandbox then return true end
 	local minute = self:NightMinute()
 	return minute < 0 or NightClock.IsJudging(minute)
@@ -146,6 +149,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 		if self.Day == 1 and self._directorUsed then
 			self.Director:Reset()
 			self:_newRunDuties()
+			self.LastFinaleEnding = 0 -- 결말 기록은 회차 단위(FinaleWatch.Ending.None)
 		end
 		self.Program = self.Director:Build({Day = self.Day, Shown = self.Bands.Shown, Inspections = planned, ForcedRules = self.ForcedRules})
 		self._directorUsed = true
@@ -168,6 +172,9 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 	self._standingFired = {} -- 104차: 밤새 서 있던 것(모형 급습)도 다시(ResetStanding)
 	self:_resetWindowGaze() -- 85차: 재시작하면 창밖 노란 얼굴도 다시
 	self:_resetGuides() -- 104차: 조우 유도 문자도 다시
+	self:_resetCamp() -- 104차: 경비실 체류 시간도 처음으로
+	self.Finale:Reset()
+	self.FinaleBlankFilled = false
 
 	self._currentSpace = Space.None
 	self._nightOpen = true
@@ -245,16 +252,6 @@ function NightRun:_onFinalInspectionReported(report)
 	end
 end
 
--- 104차 QA: K3 머문 시간 판정을 쉬는지 — 경비실에서 할 일이 있는 동안(유니티 GuardRoomDwellPaused → ExemptFor(false) · 경비실 조우).
--- 근사: CCTV 역설은 그 시스템이 생기는 단계에서 더한다.
-function NightRun:_guardRoomDwellPaused(space)
-	if Vocabulary.Canonical(space) ~= Space.SecurityRoom then return false end
-	if self:CanSignCheckpointNow() then return true end
-	local duty = self.Duties and self.Duties.Active
-	if duty and Vocabulary.Canonical(duty.Space) == Space.SecurityRoom then return true end
-	if self.Board:IssuedPendingCount() > self.Board:IssuedPendingCountExcept(Space.SecurityRoom) then return true end
-	return self:_guardRoomDirectionLive()
-end
 
 -- ── 밤 시작 붙듦 ────────────────────────────────────────
 -- 00:00에 경비실을 아직 나서지 않았다 — 구동기가 밤 시계를 붙든다(수칙을 읽을 시간).
@@ -333,6 +330,8 @@ function NightRun:Send(signal)
 		self:_observeShiftStart(signal)
 		if self.Orders then self.Orders:Observe(signal) end
 		self:_dutiesObserve(signal)
+		self:_campObserve(signal) -- 104차: 다른 공간에 가면 경비실 체류 0으로
+		self.Finale:Process(signal)
 		if not self:IsCaptured() and self.Final then self.Final:Dispatch(signal, judging) end
 		if not self:IsCaptured() then self:_windowGazeObserve(signal) end -- 85차: 창밖 노란 얼굴 2초 응시 → 달아남
 		if self.Tension then self.Tension:Observe(signal) end
@@ -348,11 +347,12 @@ end
 function NightRun:Tick(judgeSeconds)
 	if not self._nightOpen or judgeSeconds <= 0 then return end
 	self:_startHoldTick(judgeSeconds)
+	self:_campTick(judgeSeconds) -- 104차: 경비실 버티기
 	-- 긴장 디렉터는 판정 정지 구간에도 흐른다.
 	self:_directionTick(judgeSeconds)
 	if not self._nightOpen then return end
-	-- 경비실에서 수칙을 읽는 동안(붙듦)은 지시를 내지 않는다.
-	if not (self.JudgingWindowEnabled and self:StartHeld()) then
+	-- 경비실에서 수칙을 읽는 동안(붙듦)과 피날레 중에는 지시를 내지 않는다.
+	if not self.Finale.Active and not (self.JudgingWindowEnabled and self:StartHeld()) then
 		self:_ordersTick(judgeSeconds)
 		self:_dutiesTick(judgeSeconds)
 		self:_guideTick() -- 104차: 고정 편성 밤 — 차례가 온 조우 유도
@@ -412,6 +412,7 @@ function NightRun:ReportInspection(itemId, saysAnomaly)
 		self:_onFinalInspectionReported(report)
 		self.Bus.InspectionReported:Fire(report)
 		if self.Tension then self.Tension:NoteReported(id) end
+		self:_campNoteDone() -- 104차: 점검을 하나 끝내면 경비실 체류 0으로
 	end
 	self:_closeIfCaptured()
 	return report
@@ -564,5 +565,6 @@ end
 require(script.Parent.NightRunDuties)(NightRun)
 require(script.Parent.NightRunDirection)(NightRun)
 require(script.Parent.NightRunLeads)(NightRun)
+require(script.Parent.NightRunCamp)(NightRun)
 
 return NightRun
