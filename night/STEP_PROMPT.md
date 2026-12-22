@@ -15,23 +15,34 @@
 - **질문으로 끝내지 않는다.** 작게 애매한 것은 무난한 쪽을 골라 「결정 기록」에 1줄 남기고 진행한다.
 
 ## 금지
-Open Cloud 업로드·게시, `generate_*`·`insert_asset`·이미지 업로드, 서브에이전트, `/advisor`, 웹 검색, Studio 종료·재시작, rojo 실행, 파일 삭제, 유니티 씬·프리팹·에셋 수정, `recompile`·테스트 실행·설정 변경, 유니티 모달을 띄울 수 있는 동작, 스크린샷 남발(아래 「스크린샷」 절의 단계당 최대 2장만, 빈 화면이면 더 찍지 않는다).
+Open Cloud 업로드·게시, `generate_*`·`insert_asset`·이미지 업로드, 서브에이전트, `/advisor`, 웹 검색, Studio 종료·재시작, rojo 실행, 파일 삭제, 유니티 씬·프리팹·에셋 수정, `recompile`·테스트 실행·설정 변경, 유니티 모달을 띄울 수 있는 동작, 스크린샷 남발(아래 「스크린샷」 절의 장수 안에서만).
 
-## 스크린샷 (사용자 요청, 2026-12-10)
-구현 단계(S3*·P2)와 B5r은 검사를 통과한 뒤 **핵심 구현이 보이는 장면을 최대 2장** 남긴다(조사·기준선 단계는 찍지 않는다).
-- Play 중 해당 연출을 DevMode로 띄우고(`enc <id>` 등), 같은 Play 안에서만 `DevLight.On()`을 켠 뒤 `screen_capture`(capture_id `<단계ID>_<n>`). 편집 모드의 DevLight는 켜지 않는다(저장 전 Off 규칙 그대로).
-- 도구 결과의 `source:` 경로 파일을 `cp`로 `night/shots/<단계ID>_<n>.jpg`에 복사한다(`mkdir -p night/shots` 먼저).
-- 이미지를 직접 보고 연출이 실제로 보이는지 판단한다. 안 보이거나 빈 화면이면 다시 찍지 말고 「스크린샷」에 「보이지 않음 — 이유 추정」으로 적는다. 스크린샷 실패는 단계 실패가 아니다.
-- `NIGHT_STATE.md` 「스크린샷」에 1줄씩: `- <단계ID> night/shots/<파일> — 무엇이 보이는지(대상 id·위치·상태)`.
+## 스크린샷 (사용자 요청 2026-12-23 — 이번 실행의 주된 확인 방법)
+V 단계는 화면으로 확인한다. `토큰_절약_작업규칙.md` 7번(스크린샷 아끼기)은 이번 실행에 적용하지 않는다. 장수 한도: V5·V6은 단계당 16장, 나머지는 10장. 남기는 것은 그중 뜻이 있는 것만(문제가 보이는 장면, 고치기 전·후, 정상 대표 1장).
+1. 새 Play → `DevCommand:FireServer("night", n)` 등으로 장면을 만든다.
+2. DevLight는 Play **서버**에서 켠다: `require(game.ServerStorage.DevTools.DevLight).On()`. 실제 밝기·소등·화면 효과를 볼 때는 `.Off()`. 편집 모드에서는 켜지 않는다(Play를 끄면 사라지므로 저장본에 남지 않는다).
+3. 카메라는 클라에서 고정한다(`screen_capture`의 카메라 인자는 Play에서 듣지 않는다). 자리를 바꿀 때는 `_G.ShotPin`만 바꾼다:
+   ```lua
+   _G.ShotPin = CFrame.lookAt(Vector3.new(x,y,z), Vector3.new(tx,ty,tz))
+   local R = game:GetService("RunService")
+   pcall(function() R:UnbindFromRenderStep("ShotPin") end)
+   R:BindToRenderStep("ShotPin", 3000, function() workspace.CurrentCamera.CFrame = _G.ShotPin end)
+   task.wait(1.5)
+   ```
+   카메라만 옮기면 캐릭터는 그대로다. 스트리밍이 켜져 있고 응시·구역 판정은 서버가 캐릭터로 보므로, 먼저 `zone`·`target` 명령이나 서버에서 캐릭터를 그 근처로 옮긴다. 손전등·조준 안내처럼 시점을 따라가는 것을 볼 때는 고정을 풀고 캐릭터를 돌린다.
+4. `screen_capture`(datamodel_type `Client`, capture_id `<단계ID>_<n>`, 카메라 인자 없이) → 이미지를 직접 보고 판단한다.
+5. **HUD만 보이고 배경이 단색이면** Studio 창이 최소화된 것이다(조명 문제가 아니다). 10초 뒤 한 번 더 찍고, 그래도 같으면 `[!] 화면 안 찍힘(Studio 창 최소화 추정)`으로 막는다.
+6. 남길 사진은 직접 복사하지 않는다(권한에 막힌다). `night/shots/COPY.txt`에 한 줄씩 `파일이름.jpg|도구 결과의 source 경로`를 적으면 스크립트가 옮긴다. 파일이름은 `<단계ID>_<n>_<영문 짧은 설명>.jpg`.
+7. `NIGHT_STATE.md` 「스크린샷」에 1줄씩: `- <단계ID> night/shots/<파일> — 무엇이 보이는지(대상·위치·DevLight 켬/끔)`.
 
 ## 순서
 1. `night/NIGHT_STATE.md`를 읽는다(「인계 메모」 먼저). `docs/로블록스_맵포팅_변경기록.md`는 §1·§2만 읽는다. 포팅 계획과 명세 문서는 필요한 절만 Grep으로 본다. 이미 읽은 파일은 다시 읽지 않는다.
 2. **Studio 준비:** `list_roblox_studios` → `get_studio_state`. Play 중이면 정지한다(직전 실행이 끊긴 흔적).
 3. **끊긴 작업 처리:** 「실행 정보」의 git status에 `src` 변경이 있으면 직전 실행이 중간에 끊긴 것이다. 그 변경을 이어서 끝낸다.
-4. **구현:** 유니티 원본(`G:\NCAI_BrokenCompass\horror house`)에서 해당 클래스만 Grep이나 줄 범위로 읽고 1:1로 이식한다. 구현 중에는 바뀐 대상의 단위 테스트만 돌린다. 데이터 재생성이 필요하면 regen-data 절차를 따른다. 항목이 사라지지 않고 테스트가 통과하면 확인 없이 반영해도 된다.
-5. **검사(단계 끝에 한 번):** 편집 모드 rbx_check(Clone 방식, 맵·구조만) → Play 시작 → 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(2026-12-22 현재 10종; 새 테스트 모듈은 `RunAllTests`의 `SUITES`에 추가) → 통과했으면 같은 Play에서 「스크린샷」 절 → Play 정지. 「기준선」과 비교한다.
+4. **구현·확인:** V 단계는 「단계」 절 머리의 「무엇을 고치나」를 먼저 읽는다. 촬영이 길어지면 턴 60쯤에 그때까지 본 것을 「인계 메모」와 노트에 먼저 적는다(턴 한도로 끊겨도 다음 시도가 이어받게). 유니티 원본(`G:\NCAI_BrokenCompass\horror house`)에서 해당 클래스만 Grep이나 줄 범위로 읽고 1:1로 이식한다. 구현 중에는 바뀐 대상의 단위 테스트만 돌린다. 데이터 재생성이 필요하면 regen-data 절차를 따른다. 항목이 사라지지 않고 테스트가 통과하면 확인 없이 반영해도 된다.
+5. **검사(단계 끝에 한 번):** 편집 모드 rbx_check(Clone 방식, 맵·구조만) → Play 시작 → 서버에서 `require(ServerStorage.DevTools.RunAllTests).start()` → 다른 호출로 `.read()`(2026-12-23 현재 11종; 새 테스트 모듈은 `RunAllTests`의 `SUITES`에 추가) → Play 정지. 「스크린샷」 촬영은 이 검사와 다른 새 Play에서 한다. 「기준선」과 비교한다.
 6. **통과**(rbx_check 실패 0, 기준선 대비 새 실패 0):
-   - DevLight Off 확인 → `save_place` → 버전을 확인한다.
+   - DevLight Off 확인 → `save_place` → 버전을 확인한다. **src도 인스턴스도 바꾸지 않은 단계는 저장하지 않는다**(검사도 rbx_check·RunAllTests 대신 편집 모드에 임시 인스턴스가 남지 않았는지만 본다. V0은 예외로 검사를 돌린다).
    - `NIGHT_STATE.md`: 단계 줄을 `[x]`로 바꾸고, 「결과」에 3줄, 「인계 메모」에 다음 단계용 5줄 이내를 적는다. 바꾼 인스턴스가 있으면 「인스턴스 변경」에 적고, 메인으로 옮길 수 있게 `src/tests/PlaceSteps.luau`에 단계를 더하거나 `docs/복사본_메인_이관.md` 3절에 1줄 적는다.
    - docs(바뀐 줄만): `docs/변경기록_로그_2026-12_P3.md` 맨 아래 3줄(원인/조치/버전). `docs/로블록스_맵포팅_변경기록.md`는 §2 저장 상태 줄과 §1 다음 할 일 줄만 고친다.
    - `night/COMMIT_MSG.txt`를 쓴다. 첫 줄은 `[야간 <단계ID>] 요약`, 한 줄 비우고 바뀐 파일을 3줄 이내로 적는다.
