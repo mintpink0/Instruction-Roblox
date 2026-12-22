@@ -115,6 +115,7 @@ local function buildTempHud()
 	layout.Parent = column
 
 	local hud = {
+		column = column,
 		ring = textBlock(column, 18, 0),
 		orders = textBlock(column, 18, 1),
 		log = textBlock(column, 15, 2),
@@ -183,6 +184,7 @@ function InspectionController.Start()
 			setBlock(hud.rules, rows)
 		elseif kind == "summary" then
 			setBlock(hud.summary, payload and summaryRows(payload) or {})
+			hud.column.Visible = payload == nil -- 좁은 화면에서 요약이 오른쪽 목록을 덮는다. 밤이 끝났으니 목록은 감춘다
 		elseif kind == "duty" then
 			-- 벨 소리 에셋이 아직 없어 글로 알린다(임시).
 			setBlock(hud.ring, payload.ringing and { "[임시] 전화벨" } or {})
