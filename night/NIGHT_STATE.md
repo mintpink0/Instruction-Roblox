@@ -37,7 +37,7 @@
 - [x] X3 역설 진행과 밤 연결 — 유니티 `Paradox/ParadoxRun.cs` + `Direction/NightRun.Paradox.cs`(빈칸 해독은 DT 390007 기본값을 따름). `NightRun`의 Tick·Send·`_onFinalSettled`(「뒤 단계: ParadoxSettled」 자리)·재시작 복원·「지시를 따름」 기록·`DisplayDeck`의 변조본/검은 줄에 연결. 서버 판정은 언제나 수칙 원본. 테스트: `ParadoxTests.cs` 169~477행 중 태블릿 화면을 보지 않는 것. DevMode에 역설 강제 발송(`DebugSendParadox`) 추가.
 - [x] X4 회피 불가 역설(Core만) — 유니티 `Paradox/UnavoidableCatalog.cs`·`UnavoidableRun.cs` + `ParadoxPlanner.PlanUnavoidable`. 덤프에 수칙 함정 칸과 설정 390079·390080 추가, 표에 없는 쌍 2개(S5xH3·H4xT1)도 덤프로 뽑는다. 테스트: `ParadoxTests.cs` 493~591행.
 - [x] X5 회피 불가 역설 밤 연결 — 유니티 `Direction/NightRun.Unavoidable.cs` + `NightRun.Program.cs` 50~75행(`ForcedRules`·`ConfirmUnavoidable`). Roblox `NightRun.ForcedRules`와 `TensionDirector:SetUnavoidable`·`EmptyRoomChannel`은 자리가 있음. 재입실 금지가 점검 보고·지시에 주는 영향까지 옮긴다. 위반 얼룩은 표시라서 뺀다. 테스트: `ParadoxTests.cs` 619~780행 중 화면을 보지 않는 것.
-- [ ] X6 Play 검증(코드 수정 없음) — ① X1~X5: `night 4`에서 첫 역설(110006) 문자 도착 → 안전한 읽기 → 끝남, 붙잡힘 재시작 뒤 문자 유지. ② 12-10 B3에서 Play로 못 본 것: 조우 앞 지시 대기·유도 문자·03:30 시계 붙듦. 「결과」에 표로 적고, 버그는 재현 방법과 원인 추정만.
+- [x] X6 Play 검증(코드 수정 없음) — ① X1~X5: `night 4`에서 첫 역설(110006) 문자 도착 → 안전한 읽기 → 끝남, 붙잡힘 재시작 뒤 문자 유지. ② 12-10 B3에서 Play로 못 본 것: 조우 앞 지시 대기·유도 문자·03:30 시계 붙듦. 「결과」에 표로 적고, 버그는 재현 방법과 원인 추정만.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 - [x] B1 연출 ②~④ 코드에서 테스트가 빠진 곳 보강(테스트만 추가, 본 코드 수정 금지) — 후보: S1a `BatteryService` 소등(끔·켜기 막힘·R 거부·교체 취소)·화장실 잠금, S3 새 순수 계산.
@@ -56,6 +56,10 @@
 - **2026-12-22 중단 시점(N5 코드 포함, 저장 안 됨):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play 10종 실패 0(Core 170·Camp 79·Body 45, 나머지는 시작 기준과 같음).
 
 ## 인계 메모
+- **X6 완료(2026-12-22 야간 시도 3, 복사본 v10, 코드 수정 없음):** 표는 「결과」 X6. 버그 1건: 110006 안전한 읽기(EyesOnly, 대상 `rule.C2.boy`)가 자연 응시로 끝나지 않음 — 맵·클라 대역 어디에도 `JudgeId=rule.C2.boy` 파트가 없음(rbx_check 경고의 MapData 기준점 누락과 같은 원인 추정). 볼 곳: MapData 기준점·`spawnStandIn`이 120001 `mob.boy`에 응시 대상을 붙이는지.
+- 역설 문자는 판정 구간(16분~)에서만 나감 — 00:05 `enc 120001`은 문자 없음(정상), `minute 17` 뒤 Confront에서 발송.
+- 실행 중 NightRun 상태는 Play 중 임시 서버 Script(`require(ServerScriptService.Services.NightService).RunOf(p)`)+BindableFunction으로 읽음. 유도·붙듦은 `Tension:Head()`·`HeadOpen`·`run._guides`·`ClockHeld()`.
+- 1·2회차는 기록 없이 끊김(Play 켜진 채 발견) — 이번엔 Play 하나에서 묶어서 봄.
 - **X5 완료(2026-12-22 야간 시도 1, 복사본 v10) → 다음 X6:** `Core.NightRunUnavoidable` — 덱 편성 전 `_planUnavoidable`(빈 방 채널+쌍 → ForcedRules)·뒤 `_confirmUnavoidable`·`_planParadox` 안 `_beginUnavoidable`(디렉터 `SetUnavoidable`·`EmptyRoomChannel`)·Send/Tick `_unavoidableObserve`·재시작 단서 유지·`UnavoidableBrokeFor`(근무일지 `Unavoidable`).
 - `NightRun.BannedSpace`·`ForcedRules` 필드는 없앴다 → 재입실 금지는 `run.Unavoidable.Banned`(보고 거절·지시·Duties·Camp·NightService Describe가 이것을 읽음).
 - Dev `unavoidable`(= `DebugStageUnavoidable`). 실제 게임은 신뢰 구간 3 이상이어야 편성되므로 X6에서 보려면 서버 임시 Script로 신뢰 축을 올린 뒤 `night 3`(진짜는 `run.Paradoxes:MarkUnavoidable()` 뒤 구간 4).
@@ -246,8 +250,22 @@
 - **X5 (2026-12-22 야간, 시도 1):** 유니티 `NightRun.Unavoidable.cs`(얼룩 제외)·`NightRun.Program.cs` 50~59행을 새 `Core.NightRunUnavoidable`로 이식하고 `BannedSpace` 자리를 `Unavoidable.Banned`로 바꿈. Dev `unavoidable` 추가. ParadoxTests에 유니티 619~720행 + 재시작 유지·불가피 20건.
   - 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 183·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 482).
   - 저장: 복사본 v10.
+- **X6 (2026-12-22 18~19시, 야간 시도 3):** 코드 수정 없음. 편집 rbx_check 실패 0/경고 2(같은 경고) · Play RunAllTests 11종 실패 0(Sensor 57·Core 183·Inspection 233·Program 372·FinalRule 169·Duty 99·Tension 2566·DirectionFx 59·Camp 79·Body 45·Paradox 482 = X5 기준). 새 Play에서 DevMode+임시 서버 Script로 확인, 서버·클라 오류 0. 저장 복사본 v10(새 버전 없음).
+
+  | 항목 | 방법 | 결과 |
+  |---|---|---|
+  | 역설 편성 | `night 4` | 「모호 역설 110006(회차 첫 역설)」 자연 편성, 방아쇠 `cue.boy.seated`·대상 `rule.C2.boy` ✅ |
+  | 판정 구간 밖 | 00:05 교실에서 `enc 120001` | Present·Confront 났지만 문자 없음(판정 구간 16분부터 — 정상) ✅ |
+  | 문자 도착 | `minute 17` → `enc 120001` | 00:18 Confront에서 「역설 문자 110006 (EyesOnly)」·HUD `InspectionOrderHud`에 문구 ✅ |
+  | 자연 안전한 읽기 | 교실 (-76,10,26)에서 소년(-88,7,26)을 계속 봄 | 진행 0 그대로 ❌ — `JudgeId=rule.C2.boy` 파트가 맵·대역에 0개 |
+  | 재시작 유지 | 축 +100 붙잡힘 → `restart` | 횟수 1, Sent=true·HUD 문구 유지 ✅ |
+  | 안전한 읽기 → 끝 | `saferead` | 「안전한 읽기 110006 → Classroom 확인 필요」·「역설 끝 — 안전한 읽기」·HUD에서 빠짐 ✅ |
+  | 조우 앞 지시 대기 | 새 `night 4`, 01:00 | 「조우 차례 — 120003 (앞선 지시 먼저)」 → HUD 「화장실 3번 칸 변기의 상태를 보고해주십시오.」, 대역은 볼 때까지 기다림(01:49 Confront) ✅ |
+  | 유도 문자 | 120011 차례(휴식 구간 136분 뒤 열림) | 열린 지 45.2초 뒤 「조우 유도 — 120011 · 복도를 순찰해주십시오.」·HUD 표시, 한 번만 ✅ |
+  | 03:30 붙듦 | `minute 209`, 조우 남음 | 210분에서 25초 동안 멈춤(`ClockHeld`=true) ✅ |
 
 ## 결정 기록
+- X6: 자연 응시 안전한 읽기가 안 돼 `saferead`(Dev)로 끝남 경로를 봤다. 버그는 고치지 않고 원인 추정만 적음. 변경이 없지만 지시대로 `save_place`(결과 v10, 새 버전 없음). 스크린샷은 검증 단계라 찍지 않음.
 - X5: 유니티 시험 674는 옛 편성(LegacyScheduleFixture)·3일차지만 Roblox는 고정 편성만 있어 게임 편성 그대로 씨앗 40×(3·4·2일차)에서 진짜 「나가라」 쌍을 찾게 함. 723(얼룩)·735(태블릿 카드)·780(근무일지 표시 DutyMark — Roblox에 없음)은 화면이라 뺌. 재입실 금지 때 `RaiseTabletTextChanged`는 태블릿(P4) 몫이라 뺌. 테스트에 「재시작 뒤 금지 유지」·「불가피 기록」을 더함. 스크린샷은 Core 단계라 찍지 않음.
 - X4: 유니티 `ChainWindowSeconds`(코드 상수 15)는 1회차가 덤프로 CoreData에 넣은 값을 그대로 씀. 유니티 테스트 파일 경로는 이번에 못 찾아(EditMode 경로 없음) 1회차 이식본을 줄 번호 주석 기준으로 둠. 스크린샷은 Core 단계라 찍지 않음.
 - X3: 유니티 「점검표는 수칙 탭이 아니라 점검 지시 문자로」·SafeRead의 ChecklistMessage 검사는 태블릿 화면이라 뺌. 변조 테스트는 판정 원본(`Judge(id).Def.Text`)도 함께 봄. 스크린샷은 Core 단계라 찍지 않음(X1·X2와 같음). 1회차 변경은 diff 없이 유니티와 대조해 그대로 둠(git 실행 금지).
@@ -291,6 +309,7 @@
 - N5 마무리 없음 — 보이지 않음: 0.12초 깜빡임이 5fps에서 한 번도 그려지지 않음(덮개 속성 변화 0회).
 
 ## 인스턴스 변경
+- X6(2026-12-22 야간): Play 중에만 `ServerScriptService.X6Probe`~`X6Probe3`(임시 Script+BindableFunction) 생성 → Destroy, 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - N5(2026-12-22 야간): Play 중에만 `ServerScriptService.N5Probe`~`N5Probe4`(임시 Script)와 workspace 속성 생성 → Destroy, Play 정지 뒤 편집 모드 잔여 0 확인. 저장본 변경 없음.
 - N1(2026-12-22, 복사본): `Workspace.RespawnRoom.Furniture`의 `CRT_Monitor`·`PC_Tower` 속성 `Enabled = true`. 메인에는 `PlaceSteps`로 옮긴다.
 (src 밖, 플레이스에만 있는 변경: RemoteEvent·UI·씬 인스턴스 — 경로와 이유. 실패해서 되돌렸으면 그 사실도)
