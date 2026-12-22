@@ -45,6 +45,9 @@
 - [x] B4a Play 검증(코드 수정 없음): 붙잡힘 재시작 경로 — 실제 붙잡힘(Dev로 판정 위반 등)을 일으킨 뒤 `restart` → P2 「재시작 땐 문 유지」(`enc 110002` 자동문 열림 유지)·연출 clearAll(모형·창밖 얼굴·사람 나무 거둠)·재시작 이동을 확인해 「결과」에 표로 기록. 버그는 재현·원인 추정만.
 - [x] B4b Play 검증(코드 수정 없음): B5r에서 못 본 S3a1 시야 밖 사라지기(`mob.boy`·`mob.corpse` 대역 — 조건 맞춰 세운 뒤 등 돌리면 `UnseenAwaySeconds` 뒤 지워지는지·중단 시 시체 즉시 지움)·S3c1 창밖 얼굴 2초 응시 달아나기를 DevMode로 확인해 「결과」에 기록.
 - [x] B4c 조사 메모(코드 수정 없음): 120008 급습 뒤 모형이 플레이어 지난 자리(x≈-83)에 남는 것 — 유니티 `HallFigure.cs`·`DirectionStage.cs` 급습 끝 처리(제자리 복귀/지움/남김)를 줄 범위로 읽고 Roblox `DirectionService`·클라 대역과 비교해 `night/notes/B4c.md`에 차이·고칠 곳 후보만 적기.
+- [ ] B4d 조사 메모(코드 수정 없음): X6 버그 「110006 자연 응시 안전한 읽기 안 끝남(`JudgeId=rule.C2.boy` 0개)」 — 변경기록 §4는 `C2.boy`를 12-08 Play 확인으로 적었으니, 그 뒤 `DirectionService.spawnStandIn`/클라 대역의 판정 대상 붙이기(120001 `mob.boy`)와 유니티 `DirectionStage` 소년 세움(667·692)·`ParadoxRun` 안전한 읽기 대상 찾기를 줄 범위로 대조해 `night/notes/B4d.md`에 원인·고칠 곳 후보만 적기.
+- [ ] B4e Play 검증(코드 수정 없음): X5 회피 불가 역설 — 새 Play `night 3`에서 Dev `unavoidable`(또는 임시 서버 Script로 신뢰 축 올림) → 강제 수칙 표시·빈 방 채널 → 그 공간을 나간 뒤 재입실 금지(`run.Unavoidable.Banned`)·점검 보고 거절(SpaceClosed)·붙잡힘 `restart` 뒤 금지 유지·근무일지 `Unavoidable` 기록을 「결과」에 표로 기록. 버그는 재현·원인 추정만.
+- [ ] B4f Play 검증(코드 수정 없음): 변경기록 §4 「조우 때 생기는 판정 대상」 미확인 `rule.S5.figure`·`rule.L3.face`·`rule.C2.legs` — 해당 조우를 `enc`로 세운 뒤 서버에서 `JudgeId` 파트 존재·위치와 응시 판정(SensorService 대상 잡힘)을 재서 「결과」에 표로 기록(B4d와 같은 원인인지 함께 적기).
 
 ## 기준선
 - 지난 측정: 2026-12-09 06:21경, 플레이스 v121 — 편집 rbx_check 실패 0/경고 1 · Play 서버 Sensor 38·Core 160·Inspection 233·Program 318·FinalRule 169·Duty 99·Tension 2536·DirectionFx 49 전부 실패 0. S0에서 다시 재서 갱신한다.
