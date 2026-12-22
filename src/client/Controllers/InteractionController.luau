@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Rules = require(ReplicatedStorage.Shared.Config.InteractionRules)
 local ClientState = require(ReplicatedStorage.Shared.ClientState)
+local DutyController = require(script.Parent.DutyController)
 local remote = ReplicatedStorage.Shared.Remotes.InteractRequest
 local dutyRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("DutyAction")
 
@@ -52,6 +53,10 @@ local function aim()
 		return nil
 	end
 	local camera = workspace.CurrentCamera
+	local dutyCard = DutyController.AimedCard(camera) -- 출입 카드가 서랍·교탁보다 먼저([E]가 서랍을 같이 닫지 않게)
+	if dutyCard then
+		return dutyCard
+	end
 	params.FilterDescendantsInstances = { player.Character }
 	local origin = camera.CFrame.Position
 	local hit = workspace:Spherecast(origin, Rules.AimRadius, camera.CFrame.LookVector * maxRange, params)
