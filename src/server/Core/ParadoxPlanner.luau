@@ -2,7 +2,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- 역설·변조 편성기(유니티 Paradox/ParadoxPlanner.cs — ParadoxPlan·ParadoxPlanner). 회차 하나에 하나.
 -- 판정은 바꾸지 않는다 — 판정은 언제나 수칙서 원본이다. 바뀌는 것은 태블릿 문자와 태블릿에 보이는 글뿐이다.
 -- 난수는 NetRandom(.NET 호환)이고 호출 순서까지 유니티와 같아, 같은 시드면 같은 편성이 나온다.
--- 회피 불가 역설(PlanUnavoidable·MarkUnavoidable)은 X4에서 옮긴다. 여기서는 unavoidable 인자(:Has(id)가 있는 표)만 받는다.
+-- 회피 불가 역설(PlanUnavoidable)은 덱 편성 전에 골라 쌍의 수칙을 강제 편성하고, 그 수칙에는 역설·변조·검은 줄을 걸지 않는다.
 -- Roblox는 한국어만이라 Loc(ShownTamper)은 옮기지 않았다.
 local CoreData = require(Shared.CoreData)
 local Vocabulary = require(Shared.Vocabulary)
@@ -11,6 +11,7 @@ local ProgramCatalog = require(Shared.ProgramCatalog)
 local ParadoxCatalog = require(Shared.ParadoxCatalog)
 local EncounterScripts = require(Shared.EncounterScripts)
 local ProgramDirector = require(script.Parent.ProgramDirector)
+local UnavoidableCatalog = require(script.Parent.UnavoidableCatalog)
 
 local P = CoreData.Paradox
 local Space = Vocabulary.SpaceId
@@ -57,8 +58,11 @@ local ParadoxPlanner = {
 	TamperLateDay = P.TamperLateDay, -- DT 390077 이 날부터 구간 1도 미세 변조
 	CommonRunRule = P.CommonRunRule, -- G1(복도에서 뛰지 마십시오)
 	CctvPersonRule = P.CctvPersonRule, -- K1 — 덱에 있으면 그날 「CCTV로」 역설을 고르지 않는다
-	-- Roblox 전용 스위치(사용자 결정 2026-12-22): Roblox에 CCTV가 없어 풀 수 없는 역설(「CCTV로」 패턴·빈 방 채널 K2)을
-	-- 모호 역설 추첨 후보에서만 뺀다. 코드는 유니티 그대로 두고, true면 유니티와 같다(테스트는 둘 다 본다).
+	UnavoidableFakeMinBand = P.UnavoidableFakeMinBand, -- DT 390079 가짜 회피 불가 최소 구간
+	UnavoidableRealMinBand = P.UnavoidableRealMinBand, -- DT 390080 진짜 회피 불가 최소 구간
+	-- Roblox 전용 스위치(사용자 결정 2026-12-22): Roblox에 CCTV가 없어 풀 수 없는 역설(「CCTV로」 패턴·빈 방 채널 K2)과
+	-- 회피 불가 쌍(K1xK-1·K2xK-1 — CCTV 사람·빈 방 채널 단서, CCTV 전 채널 점검)을 추첨 후보에서만 뺀다.
+	-- 코드는 유니티 그대로 두고, true면 유니티와 같다(테스트는 둘 다 본다).
 	CctvAvailable = false,
 }
 ParadoxPlanner.__index = ParadoxPlanner
@@ -69,8 +73,44 @@ function ParadoxPlanner.new(rng)
 		_rng = rng or NetCompat.NetRandom.new(Random.new():NextInteger(1, 2147483646)),
 		Seen = {}, -- 이전 밤들에 태블릿에서 원본을 본 수칙(변조 후보) — 집합
 		_tamperedInRun = {}, -- 회차에 이미 변조한 수칙
+		_unavoidableInRun = {}, -- 회차에 이미 건(문자를 보낸) 회피 불가 쌍 ID(같은 쌍은 한 번)
 		SentInRun = false, -- 회차에서 역설 문자를 한 번이라도 보냈는지
+		UnavoidableInRun = false, -- 회차에서 회피 불가 역설이 한 번이라도 걸렸는지(회차의 첫 회피 불가는 반드시 가짜)
 	}, ParadoxPlanner)
+end
+
+-- Roblox 전용: CCTV가 있어야 풀리는 회피 불가 쌍인지(단서가 CCTV 사람·빈 방 채널이거나 남길 점검이 CCTV 전 채널).
+function ParadoxPlanner.UnavoidableNeedsCctv(def)
+	return def:Has(ParadoxPlanner.CctvPersonRule) or def:Has(EmptyRoomRule)
+end
+
+-- 회피 불가 역설이 실제로 걸렸다(문자를 보냈다). 걸린 쌍은 회차에 다시 고르지 않는다. def가 nil이면 쌍 기록만 하지 않는다.
+function ParadoxPlanner:MarkUnavoidable(def)
+	self.UnavoidableInRun = true
+	if def ~= nil then self._unavoidableInRun[def.Id] = true end
+end
+
+-- 그날 회피 불가 역설을 고른다(덱 편성 전 — 쌍의 수칙을 강제 편성한다). 신뢰 구간 3이면 가짜, 4면 진짜(회차의 첫 회피 불가면 가짜).
+-- 그날 점검 편성으로 걸 수 없는 쌍은 뺀다. 없으면 nil.
+-- canForce(ruleId): 그날 그 수칙을 강제 편성할 수 있는지(nil이면 묻지 않음). allow(def): 쌍 자체를 더 거르는 조건(nil이면 묻지 않음).
+function ParadoxPlanner:PlanUnavoidable(day, trustBand, inspections, canForce, allow)
+	if trustBand < ParadoxPlanner.UnavoidableFakeMinBand then return nil end
+	local real = trustBand >= ParadoxPlanner.UnavoidableRealMinBand and self.UnavoidableInRun
+	local pool = {}
+	for _, d in UnavoidableCatalog.All do
+		if self._unavoidableInRun[d.Id] then continue end -- 같은 쌍은 회차에 한 번
+		if canForce ~= nil then
+			local ok = true
+			for _, id in d.Rules do
+				if not canForce(id) then ok = false break end
+			end
+			if not ok then continue end
+		end
+		if allow ~= nil and not allow(d) then continue end
+		if not ParadoxPlanner.CctvAvailable and ParadoxPlanner.UnavoidableNeedsCctv(d) then continue end -- Roblox: CCTV 없음
+		if d.Real == real and UnavoidableCatalog.Feasible(d, day, inspections) then table.insert(pool, d) end
+	end
+	return if #pool == 0 then nil else pool[self._rng:Next(#pool) + 1]
 end
 
 -- 그날 그 신뢰 구간에서 변조를 거는지.

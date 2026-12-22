@@ -1,6 +1,7 @@
 -- 역설·변조 편성 테스트(X2). 유니티 Tests/EditMode/ParadoxTests.cs 45~159행(편성표) 이식 + 편성 골든(CoreGolden.inspection.paradox)
 -- + Roblox CCTV 스위치(ParadoxPlanner.CctvAvailable) 켬/끔.
 -- X3: 169~449행(안전한 읽기·NightRun 연결 — 태블릿 점검표 문자 2건은 화면이라 뺌)·454~464행(K2) 이식. 사용: require(ServerStorage.DevTools.ParadoxTests).run()
+-- X4: 493~596행(회피 불가 편성·진행) + 재시작 + CCTV 스위치(K1xK-1·K2xK-1).
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
 local Shared, Server = RS.Shared.Core, SSS.Core
@@ -357,17 +358,144 @@ local function suiteNightRun()
 	end
 end
 
+-- ── 회피 불가 역설(X4, 유니티 493~596행) — 유니티 시험처럼 옛 편성(FixedSchedule 거짓)에서 본다 ──
+local UnavoidableCatalog = require(Server.UnavoidableCatalog)
+local UnavoidableRun = require(Server.UnavoidableRun)
+local IP = require(Server.InspectionPlan)
+local InspectionCatalog = require(Shared.InspectionCatalog)
+local UStep = UnavoidableRun.Step
+local function U(id) return UnavoidableCatalog.Find(id) end
+
+local function suiteUnavoidable()
+	-- 표(덤프): 9쌍, 진짜 「나가라」 쌍 문자는 재입실 금지 문장으로 끝난다.
+	eq("표/쌍 수", #UnavoidableCatalog.All, 9)
+	for _, id in { "S2xScience", "L2xLibrary", "T1xToilet" } do
+		check(`표/{id} 재입실 문장`, endsWith(U(id).Message, UnavoidableCatalog.NoReentry))
+	end
+	eq("표/H4xT1 사슬", U("H4xT1").ChainEncounter, ProgramCatalog.CallingVoice)
+	eq("표/tostring", tostring(U("K1xK-1")), "가짜 K1xK-1")
+
+	-- 493 신뢰 3이면 가짜, 4면 진짜, 회차 첫 회피 불가는 가짜
+	local p = Planner.new(rng(1))
+	eq("편성/구간 2 이하는 없음", p:PlanUnavoidable(5, 2, nil), nil)
+	local fake = p:PlanUnavoidable(5, 3, nil)
+	check("편성/구간 3 있음", fake ~= nil)
+	check("편성/구간 3 가짜", fake ~= nil and not fake.Real)
+	local first4 = p:PlanUnavoidable(5, 4, nil)
+	check("편성/회차 첫 회피 불가는 가짜", first4 ~= nil and not first4.Real)
+	p:MarkUnavoidable()
+	local real = p:PlanUnavoidable(5, 4, nil)
+	check("편성/표시 뒤 구간 4 진짜", real ~= nil and real.Real)
+
+	-- 506 점검이 없으면 점검과 맞물린 쌍은 고르지 않는다
+	check("가능/S2 점검 없음", not UnavoidableCatalog.Feasible(U("S2xScience"), 3, nil))
+	check("가능/T2 점검 없음", not UnavoidableCatalog.Feasible(U("T2xT-1"), 3, nil))
+	check("가능/S5xH3 3일차", UnavoidableCatalog.Feasible(U("S5xH3"), 3, nil))
+	check("가능/5일차 경비실은 K4", not UnavoidableCatalog.Feasible(U("K1xK-1"), 5, nil))
+	for seed = 0, 19 do
+		local q = Planner.new(rng(seed))
+		local a = q:PlanUnavoidable(5, 3, nil)
+		eq(`편성/씨앗 {seed} 가짜는 나서며 쌍뿐`, a and a.Id, "H4xT1")
+		q:MarkUnavoidable()
+		local b = q:PlanUnavoidable(5, 4, nil)
+		eq(`편성/씨앗 {seed} 진짜는 겹침 쌍뿐`, b and b.Id, "S5xH3")
+	end
+
+	-- 523 회피 불가 쌍의 수칙에는 역설·변조·검은 줄을 걸지 않는다
+	local h4 = U("H4xT1")
+	for seed = 0, 29 do
+		local q = Sent(seed)
+		q:Plan(2, 4, Deck("110016", "110002", "110034", "110025"))
+		local plan = q:Plan(3, 4, Deck("110016", "110002", "110034", "110025"), nil, h4)
+		check(`편성/씨앗 {seed} T1 비켜감`, plan.Ambiguous ~= "110016" and plan.Tampered ~= "110016" and plan.Blacked ~= "110016")
+		check(`편성/씨앗 {seed} 쌍 붙음`, plan.Unavoidable == h4)
+	end
+
+	-- 541 나가라 쌍은 점검이 남았을 때만 걸리고 진짜에서 나가면 재입실 금지
+	local r = UnavoidableRun.new(U("S2xScience"))
+	local pending = false
+	local function space() return pending end
+	eq("나가라/점검 끝났으면 평소 S2", r:Observe(JudgeSignal.Cue(FinalCues.Glass), Space.ScienceRoom, space, nil), UStep.None)
+	pending = true
+	eq("나가라/그 공간 밖", r:Observe(JudgeSignal.Cue(FinalCues.Glass), Space.Corridor, space, nil), UStep.None)
+	eq("나가라/걸림", r:Observe(JudgeSignal.Cue(FinalCues.Glass), Space.ScienceRoom, space, nil), UStep.Staged)
+	eq("나가라/나가면 금지", r:Observe(JudgeSignal.OfSpace(K.SpaceExited, Space.ScienceRoom), Space.ScienceRoom, space, nil), UStep.Banned)
+	eq("나가라/금지 공간", r.Banned, Space.ScienceRoom)
+
+	-- 556 점검을 마치고 나가면 재입실 금지가 아니다
+	r = UnavoidableRun.new(U("L2xLibrary"))
+	pending = true
+	r:Observe(JudgeSignal.Cue(FinalCues.Pages), Space.Library, space, nil)
+	check("나가라/도서관 걸림", r.Staged)
+	pending = false
+	eq("나가라/점검 마치고 나감", r:Observe(JudgeSignal.OfSpace(K.SpaceExited, Space.Library), Space.Library, space, nil), UStep.None)
+	eq("나가라/금지 없음", r.Banned, Space.None)
+
+	-- 568 항목 쌍은 그 항목이 남았을 때만 걸린다
+	r = UnavoidableRun.new(U("K1xK-1"))
+	eq("항목/남지 않음", r:Observe(JudgeSignal.Cue(FinalCues.CctvPerson), Space.SecurityRoom, nil, function() return false end), UStep.None)
+	eq("항목/남음", r:Observe(JudgeSignal.Cue(FinalCues.CctvPerson), Space.SecurityRoom, nil, function(id) return id == "135025" end), UStep.Staged)
+	check("항목/가짜", not r.Def.Real)
+
+	-- 577 나서며 쌍은 물 내림 뒤 15초 안에 복도로 나설 때 걸린다
+	r = UnavoidableRun.new(U("H4xT1"))
+	r:Observe(JudgeSignal.Cue(FinalCues.Flush), Space.Toilet, nil, nil)
+	r:Observe(JudgeSignal.Tick(5), Space.Toilet, nil, nil)
+	eq("나서며/5초 뒤 복도", r:Observe(JudgeSignal.OfSpace(K.SpaceEntered, Space.Corridor), Space.Corridor, nil, nil), UStep.Staged)
+	local late = UnavoidableRun.new(U("H4xT1"))
+	late:Observe(JudgeSignal.Cue(FinalCues.Flush), Space.Toilet, nil, nil)
+	late:Observe(JudgeSignal.Tick(16), Space.Toilet, nil, nil)
+	eq("나서며/16초 뒤는 아님", late:Observe(JudgeSignal.OfSpace(K.SpaceEntered, Space.Corridor), Space.Corridor, nil, nil), UStep.None)
+
+	-- 591 겹침 쌍은 복도 끝 단서에 걸린다
+	r = UnavoidableRun.new(U("S5xH3"))
+	eq("겹침/복도 끝 단서", r:Observe(JudgeSignal.Cue(FinalCues.HallEnd), Space.ScienceRoom, nil, nil), UStep.Staged)
+	eq("겹침/발소리", r.Def.ChainEncounter, ProgramCatalog.Footsteps)
+
+	-- 재시작(ResetEpisode): 걸린 것·금지는 남고, 단서는 다시 울려야 나가기 금지가 걸린다(유니티 UnavoidableRun 135~139행)
+	r = UnavoidableRun.new(U("T1xToilet"))
+	pending = true
+	r:Observe(JudgeSignal.Cue(FinalCues.Flush), Space.Toilet, space, nil)
+	r:ResetEpisode()
+	check("재시작/걸림 유지", r.Staged and not r.ExitArmed)
+	eq("재시작/단서 없이 나가면 금지 아님", r:Observe(JudgeSignal.OfSpace(K.SpaceExited, Space.Toilet), Space.Toilet, space, nil), UStep.None)
+	r:Observe(JudgeSignal.Cue(FinalCues.Flush), Space.Toilet, space, nil)
+	eq("재시작/단서 뒤 나가면 금지", r:Observe(JudgeSignal.OfSpace(K.SpaceExited, Space.Toilet), Space.Toilet, space, nil), UStep.Banned)
+end
+
+-- Roblox CCTV 스위치: 끄면 K1xK-1·K2xK-1(CCTV 사람·빈 방 단서, CCTV 전 채널 점검)을 고르지 않는다. 게임 편성(FixedSchedule 그대로)으로 본다.
+local function suiteUnavoidableCctv()
+	local k1 = IP.Plan.new(3, { IP.Assignment.new(InspectionCatalog.Find("135025"), false, 0, false) }, Space.None, "")
+	local seenOn = {}
+	for seed = 0, 19 do
+		Planner.CctvAvailable = true
+		local d = Planner.new(rng(seed)):PlanUnavoidable(3, 3, k1)
+		if d ~= nil then seenOn[d.Id] = true end
+		Planner.CctvAvailable = false
+		eq(`CCTV 끔/씨앗 {seed} 없음`, Planner.new(rng(seed)):PlanUnavoidable(3, 3, k1), nil)
+	end
+	check("CCTV 켬/K1xK-1 나옴", seenOn["K1xK-1"] == true)
+	check("CCTV 켬/K2xK-1 나옴", seenOn["K2xK-1"] == true)
+	check("CCTV 끔 대상/K1·K2만", Planner.UnavoidableNeedsCctv(U("K1xK-1")) and Planner.UnavoidableNeedsCctv(U("K2xK-1"))
+		and not Planner.UnavoidableNeedsCctv(U("S5xH3")) and not Planner.UnavoidableNeedsCctv(U("C2xC-3")))
+	check("게임 편성/사슬 쌍 안 걸림", not UnavoidableCatalog.Feasible(U("S5xH3"), 3, nil))
+end
+
 local ParadoxTests = {}
 
 function ParadoxTests.run()
 	pass, fail, lines = 0, 0, {}
 	local saved = Planner.CctvAvailable
 	Planner.CctvAvailable = true -- 유니티와 같은 조건
-	for _, s in { { "table", suiteTable }, { "catalog", suiteCatalog }, { "cctv", suiteCctvSwitch }, { "golden", suiteGolden }, { "saferead", suiteSafeRead }, { "nightrun", suiteNightRun } } do
+	local savedFixed = UnavoidableCatalog.FixedSchedule
+	for _, s in { { "table", suiteTable }, { "catalog", suiteCatalog }, { "cctv", suiteCctvSwitch }, { "golden", suiteGolden }, { "saferead", suiteSafeRead }, { "nightrun", suiteNightRun },
+		{ "unavoidable", suiteUnavoidable, true }, { "unavoidableCctv", suiteUnavoidableCctv } } do
 		Planner.CctvAvailable = true
+		UnavoidableCatalog.FixedSchedule = if s[3] then false else savedFixed -- 유니티 LegacyScheduleFixture와 같은 조건
 		local ok, err = pcall(s[2])
 		if not ok then check("오류/" .. s[1], false, tostring(err)) end
 	end
+	UnavoidableCatalog.FixedSchedule = savedFixed
 	Planner.CctvAvailable = saved
 	table.insert(lines, 1, `ParadoxTests: 통과 {pass} · 실패 {fail}`)
 	return { pass = pass, fail = fail, lines = lines }

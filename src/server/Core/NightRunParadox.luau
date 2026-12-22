@@ -2,7 +2,7 @@
 -- 편성은 밤 시작에 확정(재시작해도 같다), 판정은 언제나 수칙서 원본 — 바뀌는 것은 문자와 태블릿에 보이는 글(DisplayDeck)뿐이다.
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 문자는 Bus.MessageSent, 끝남은 Bus.ParadoxEnded, 안전한 읽기는 Bus.SafeReadConfirmed.
 -- 빈칸 해독(80차)은 DT 390007 기본값(끔)을 따른다 — 꺼져 있어 BlankDecoding 표는 옮기지 않았다(켜면 경고만 한다).
--- 아직 없음(X4·X5): 회피 불가 역설(_plannedUnavoidable·BeginUnavoidable·UnavoidableSettled)·그날 빈 방 채널(PickEmptyRoomChannel — X5에서 덱 편성 앞에 굴린다).
+-- 아직 없음(X5 — 표·진행·편성은 X4에서 Core.UnavoidableCatalog·UnavoidableRun·ParadoxPlanner:PlanUnavoidable로 옮김): 밤 연결(_plannedUnavoidable·BeginUnavoidable·UnavoidableSettled)·그날 빈 방 채널(PickEmptyRoomChannel — X5에서 덱 편성 앞에 굴린다).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local Deltas = require(Shared.Deltas)
