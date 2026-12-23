@@ -12,6 +12,10 @@ local NightSnapshot = require(Server.NightSnapshot)
 local FlashlightBattery = require(Server.FlashlightBattery)
 local DeskKit = require(Server.DeskKit)
 local BatteryPlan = require(Server.BatteryPlan)
+local NightRun = require(Server.NightRun)
+local MapData = require(Shared.MapData)
+local BatterySpots = require(Shared.BatterySpots)
+local Vocabulary = require(Shared.Core.Vocabulary)
 local G = require(script.Parent.CoreGolden)
 
 local pass, fail, lines = 0, 0, {}
@@ -216,11 +220,47 @@ local function suiteGolden()
 	end
 end
 
+-- BT2: 맵의 칸(MapData.BatteryCaches ↔ Openables)과 NightRun의 자리 계획·줍기, 반짝임 식.
+local function suiteStash()
+	local list, doors = {}, 0
+	for _, c in MapData.BatteryCaches do
+		if not c.Open then
+			doors += 1
+			check(`문 모델/{c.Id}`, BatterySpots.Model(c.Id) ~= nil)
+		end
+		check(`몸통/{c.Id}`, #BatterySpots.OwnBody(c.Id) >= (if c.Open then 1 else 2), #BatterySpots.OwnBody(c.Id))
+		check(`공간/{c.Id}`, Vocabulary.SpaceId[c.Space] ~= nil)
+		table.insert(list, BatteryPlan.Cache(c.Id, c.Weight, c.Locker, c.Starter, Vocabulary.SpaceId[c.Space]))
+	end
+	eq("칸 수", #list, 29)
+	eq("문 있는 칸", doors, 17)
+
+	local run = NightRun.new(nil, 7)
+	run:BeginNight(1, function() return 0 end)
+	check("꺼져 있으면 계획 없음", run.BatteryPlan == nil and not run:FillBatteryPlan(list) and not run:TakeBattery(list[1].Id, false))
+	run.BatteryEnabled = true
+	run:BeginNight(1, function() return 0 end)
+	check("한 번만 채움", run:FillBatteryPlan(list) and not run:FillBatteryPlan(list))
+	local first = run.BatteryPlan.Placed
+	eq("1일차 놓인 수", #first, Rules.PlacedOn(1))
+	check("주머니가 차면 못 집음", not run:TakeBattery(first[1], true) and run.BatteryPlan:Holds(first[1]))
+	check("한 번만 집음", run:TakeBattery(first[1], false) and not run:TakeBattery(first[1], false))
+	run:BeginNight(2, function() return 0 end)
+	run:FillBatteryPlan(list)
+	for _, id in run.BatteryPlan.Placed do check(`전날 칸을 피함/{id}`, table.find(first, id) == nil) end
+
+	local size, light = Rules.GlintFor(false, Rules.Glint.Seconds + 0.01, 0)
+	check("반짝임 사이에는 꺼짐", size == 0 and light == 0)
+	size, light = Rules.GlintFor(false, Rules.Glint.Seconds / 2, 0)
+	check("반짝임 꼭대기", math.abs(size - 0.02) < 1e-6 and math.abs(light - 1.6) < 1e-6)
+	check("비추면 늘 빛남", (Rules.GlintFor(true, 1, 0)) >= 0.014)
+end
+
 local BatteryTests = {}
 
 function BatteryTests.run()
 	pass, fail, lines = 0, 0, {}
-	for _, s in { { "charge", suiteCharge }, { "rules", suiteRules }, { "plan", suitePlan }, { "desk", suiteDesk }, { "snapshot", suiteSnapshot }, { "golden", suiteGolden } } do
+	for _, s in { { "charge", suiteCharge }, { "rules", suiteRules }, { "plan", suitePlan }, { "desk", suiteDesk }, { "snapshot", suiteSnapshot }, { "golden", suiteGolden }, { "stash", suiteStash } } do
 		local ok, err = pcall(s[2])
 		if not ok then check("오류/" .. s[1], false, tostring(err)) end
 	end

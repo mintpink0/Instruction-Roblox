@@ -4,7 +4,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 --  · 공간을 몫대로 먼저 고르고 그 안에서 칸 무게대로 뽑는다. 전날 놓였던 칸은 피한다(모자라면 쓴다).
 --  · 1일차는 Starter 칸 하나를 먼저 확정한다.
 --  · 스냅샷에는 주운 칸만 싣는다(놓인 자리는 재시작해도 같다).
--- 유니티의 합계는 float, 굴림은 double이라 F32.r의 자리도 그대로 따른다(BatteryTests 골든). 아직 게임에 연결하지 않았다.
+-- 유니티의 합계는 float, 굴림은 double이라 F32.r의 자리도 그대로 따른다(BatteryTests 골든). 밤과 잇는 것은 NightRunBattery, 칸·줍기는 BatteryStashService.
 local BatteryRules = require(Shared.Config.BatteryRules)
 local F32 = require(Shared.Core.F32)
 

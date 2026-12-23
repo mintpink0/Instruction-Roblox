@@ -118,6 +118,7 @@ function NightService.Begin(player, day, seed)
 		run.Bus.InspectionReported:Connect(push)
 		run.Bus.NightRestarted:Connect(push)
 		run.DutiesEnabled = true
+		run.BatteryEnabled = true
 		run.LobbyStareEnabled = true
 		local entry = e
 		run.Bus.DutySent:Connect(function(m)
@@ -236,6 +237,7 @@ function NightService.Describe(player)
 	if duties then
 		table.insert(rows, ("  근무 지시 진행=%s 낸 것[%s]%s · 퇴근 %s"):format(duties.Active and duties.Active.Id or "-", table.concat(duties.IssuedIds, " "), duties.LogOpen and " · 일지" or "", run:CanEndShiftEarly() and "가능" or "아직"))
 	end
+	if run.BatteryPlan then table.insert(rows, "  " .. run.BatteryPlan:Report()) end
 	local prog = run.Program
 	if prog then
 		local deck, slots, extras = {}, {}, {}

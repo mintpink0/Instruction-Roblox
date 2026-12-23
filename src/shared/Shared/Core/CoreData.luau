@@ -147,6 +147,7 @@ return table.freeze({
 		DimFlicker = {10, 20},
 		LowFlicker = {3, 6},
 		StatusCells = 3,
+		Glint = {SeeRange = 11, LitRange = 6, Period = 2.4, Seconds = 0.28, OutlineRange = 2.5, OutlineStrength = 0.35},
 	},
 	DayFloor = {LastDay = 5, ByDay = {[0] = 0, [1] = 0, [2] = 1, [3] = 1, [4] = 2, [5] = 3, [6] = 3, [7] = 3, [8] = 3}},
 	NightClock = {

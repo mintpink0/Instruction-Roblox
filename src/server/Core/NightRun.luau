@@ -11,6 +11,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- B3: 조우에 맞춘 점검 보정/묶기·차례에 풀기·조우 앞 근무 지시·유도 문자·03:30 붙듦 — NightRunLeads.luau.
 -- 경비실 버티기 · 현관 나무 응시 · 5일차 피날레 판정 — NightRunCamp.luau(피날레 연출은 아직 없어 구동기가 열지 않는다).
 -- 역설·변조 — NightRunParadox.luau, 회피 불가 역설(재입실 금지 공간 = self.Unavoidable.Banned) — NightRunUnavoidable.luau.
+-- 그 밤 배터리 자리 — NightRunBattery.luau.
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
 local Vocabulary = require(Shared.Vocabulary)
@@ -87,6 +88,7 @@ function NightRun.new(player, seed)
 	self:_initLeads(seed)
 	self:_initCamp()
 	self:_initParadox(seed)
+	self:_initBattery(seed)
 	return self
 end
 
@@ -167,6 +169,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 		-- 고정 편성은 조우를 시간창 없이 차례로 열어(1일차는 조우 없음) 지시기에 넘길 슬롯 조우가 없다.
 		self.Orders = if drip then InspectionDispatcher.new(self.Board, self.Day, {}) else nil
 		self:_beginDuties()
+		self:_beginBattery()
 	end
 	self.ShiftStarted = false -- 밤 시작·재시작마다 붙듦을 새로 건다(00:00이 아닌 체크포인트 재시작은 StartHeld가 거른다)
 	self._startHoldSeconds = 0
@@ -580,5 +583,6 @@ require(script.Parent.NightRunLeads)(NightRun)
 require(script.Parent.NightRunCamp)(NightRun)
 require(script.Parent.NightRunParadox)(NightRun)
 require(script.Parent.NightRunUnavoidable)(NightRun)
+require(script.Parent.NightRunBattery)(NightRun)
 
 return NightRun

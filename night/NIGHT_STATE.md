@@ -14,7 +14,7 @@
 
 - [x] E0 기준선(코드 수정 없음) — 편집 rbx_check·Play RunAllTests를 「기준선」과 비교하고 실제 숫자를 「기준선」에 적는다. 복사본 v16에서 시작하는지 확인한다. 새 실패가 있으면 원인만 적고 `[!]`.
 - [x] BT1 배터리 Core 이식(게임에 연결 안 함) — 유니티 `_Game/Scripts/Battery/`의 `FlashlightBattery.cs`·`DeskKit.cs`·`BatteryPlan.cs`·`BatteryRules.cs`와 `_Game/Tests/EditMode/BatteryTests.cs`. 지금 `BatteryService`가 쓰는 규칙 값과 겹치는 것은 새로 만들지 말고 합친다. 부족한 DT 값은 regen-data 절차로. 자리 뽑기(`BatteryPlan`)는 `NetCompat` 난수로 골든 검증(시드 여러 개 × 1~5일차). 새 테스트 모듈 `BatteryTests`를 `RunAllTests`의 `SUITES`에 추가.
-- [ ] BT2 배터리 놓는 칸과 줍기 — 유니티 `_Game/Flow/Battery/BatteryStash.cs`(칸 모으기 310~400행 근처, 무게, 라커룸 사물함 풀기, 줍기 조준, 반짝임, 외곽선). Roblox 칸은 `Openables`의 Storage 모델에서 모은다. 유니티의 칸 수·이름과 대조해 다른 것을 `night/notes/BT2.md`에 표로 적는다. 배터리 모양은 임시 파트, 조준은 `DutyController.AimedCard`와 같은 방식(서랍이 같이 닫히지 않게). 주운 칸·주머니 판정은 서버가 한다. 확인: 서랍을 열고 줍기 → 예비 +1, 가득 찼을 때 안내, 닫힌 칸에서는 안 보임. 반짝임이 커서 한 번에 안 끝나면 줍기를 먼저 끝내고 반짝임은 「인계 메모」에 남긴다.
+- [x] BT2 배터리 놓는 칸과 줍기 — 유니티 `_Game/Flow/Battery/BatteryStash.cs`(칸 모으기 310~400행 근처, 무게, 라커룸 사물함 풀기, 줍기 조준, 반짝임, 외곽선). Roblox 칸은 `Openables`의 Storage 모델에서 모은다. 유니티의 칸 수·이름과 대조해 다른 것을 `night/notes/BT2.md`에 표로 적는다. 배터리 모양은 임시 파트, 조준은 `DutyController.AimedCard`와 같은 방식(서랍이 같이 닫히지 않게). 주운 칸·주머니 판정은 서버가 한다. 확인: 서랍을 열고 줍기 → 예비 +1, 가득 찼을 때 안내, 닫힌 칸에서는 안 보임. 반짝임이 커서 한 번에 안 끝나면 줍기를 먼저 끝내고 반짝임은 「인계 메모」에 남긴다.
 - [ ] BT3 1일차 책상 물품 — 유니티 `_Game/Flow/Battery/DeskStarterKit.cs`. 경비실 책상 위 손전등과 예비 배터리, 줍기, 손전등이 없을 때 켜지지 않음, 비어 있을 때의 안내. 자리는 유니티 책상·모니터 기준 식을 그대로 쓴다. 이 단계에서는 Dev 명령으로만 켜 볼 수 있게 하고 보통 밤에는 켜지 않는다(BT4에서 켬). 전·후 사진을 남긴다.
 - [ ] BT4 이월·1일차 0%·재시작 복원 연결 — 유니티 `_Game/Scripts/Direction/NightRun.Battery.cs`의 `BeginBattery`, `NightRun.cs` 410~420행(스냅샷에 싣는 것)과 806~821행(재시작 때 `RaiseTo`), `night/notes/B4h.md` 「고칠 때 주의」. `BatteryService.ResetNight`를 밤 시작에 그대로 부르면 안 된다. 붙잡힘·밤 종료·재시작의 `CancelSwap`(v16)은 유지한다. Play 확인: ① 1일차 0% → 책상에서 주워 갈아 끼우면 켜짐 ② 2일차로 충전·예비 이월 ③ 재시작하면 밤 시작 충전량까지만 올라가고 주운 칸이 스냅샷대로 돌아감 ④ Dev로 3일차부터 바로 시작했을 때의 값이 유니티와 같음.
 - [ ] R1 불 꺼진 교실 — 유니티 `_Game/Flow/Presentation/RoomDarkness.cs`의 `DarkRooms`(1-1·1-3 교실)만. 천장 등과 등 표면의 발광을 끄고, C4로 물든 동안만 켠다(`LateUpdate` 455행~, `LightGroup.IsLightTinted`). Roblox는 구운 빛이 없으므로 `BakedScale`은 옮기지 않고 「결정 기록」에 적는다. 등을 켜고 끄는 다른 코드(소등·복도 등·C4)와 겹쳐도 원래 상태로 돌아오는지 확인한다. DevLight 끔으로 1-3 교실과 사다리 방을 전·후 같은 카메라로 찍어 밝기를 잰다(V6: 사다리 방 29.6, 목표는 등을 끈 교실). `BlackoutRooms`(과학실 소등 밝기)는 사용자 결정 전이라 건드리지 않는다.
@@ -27,9 +27,15 @@
 ## 기준선
 - **복사본 v16(2026-12-24):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play `RunAllTests` 11종 실패 0. E0 실측(2026-12-24): Sensor 65 · Core 183 · Inspection 233 · Program 372 · FinalRule 169 · Duty 99 · Tension 2566 · DirectionFx 59 · Camp 85 · Body 45 · Paradox 529, 콘솔 오류 0.
 - **복사본 v17(2026-12-24, BT1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` **12종** 실패 0. v16과 다른 것은 Core 189(새 Core 모듈 3개의 purity 검사 +6)와 새 Battery 250뿐, 콘솔 오류 0.
+- **복사본 v18(2026-12-24, BT2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v17과 다른 것은 Core 191(+2)·Battery 339(+89)뿐, 콘솔 오류 0.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **BT2(2026-12-24) → BT3:** 새 파일은 Core `NightRunBattery`, 서비스 `BatteryStashService`, `Shared/BatterySpots`, 클라 `BatteryStashController`. 보통 밤에서 이미 켜져 있다(100%·예비 0 시작은 그대로). 책상 물품의 겨눔·외곽선·반짝임은 `BatteryStashController`의 방식(모델에 `DutyAction`·`DutyArg`·`Prompt` 속성, `InteractionController.aim`에서 문보다 먼저)을 따르면 된다.
+- BT2: 원격은 새로 만들지 않았다. 줍기는 `Remotes.DutyAction("battery", 칸 ID)`, 표시는 `NightHud "battery"`. `Remotes`는 플레이스에만 있어 새로 만들면 메인 이관 거리가 생긴다.
+- BT2: 유니티가 근무 중에만 세우는 물건은 `nightduty_rbx_export.cs` `targets` 모드에서 `HideAndDontSave`로 잠깐 세워 재고 지웠다(씬 dirty 안 됨). 책상 자리도 같은 방법이 된다.
+- BT2 → BT4: 주운 칸은 아직 스냅샷에 없다(`_snapshotParts`에 `BatteryPlan` 추가). `EmptyNoneLeft` 문구와 `_batteryYesterday`를 새 회차에 비우는 것도 BT4에서 본다. 남은 것은 `night/notes/BT2.md`.
+- BT2: 촬영용 이동은 서버 임시 RemoteEvent + 클라 `FaceLook` 두 번이면 [E]까지 실제 키로 된다. 가림 검사는 `RespectCanCollide = true`로 해야 판정 상자(`JT_*`)에 막히지 않는다.
 - **BT1(2026-12-24) → BT2:** 새 모듈은 서버 `Core/BatteryPlan`·`FlashlightBattery`·`DeskKit`(셋 다 `SnapshotKey`·`CaptureState`·`RestoreState`가 있어 `NightSnapshot` 부품으로 바로 실린다). 아직 아무 데서도 부르지 않는다.
 - BT1: 칸은 `BatteryPlan.Cache(id, weight, isLocker, starter, space)`(space는 `Vocabulary.SpaceId` 번호)로 만들고 `BatteryPlan.new(day, 전날 Placed, NetCompat.NetRandom.new(seed))` → `Fill(칸 목록)` → `Holds`/`Take`. 난수는 필수 인자다(유니티는 null 허용).
 - BT1: 유니티 속성 중 `IsEmpty`·`PocketFull`·`BatteryOnDesk`·`Remaining`은 Luau에서 **메서드**(`:`로 부름)이고, `Charge`·`Spare`·`FlashlightOnDesk`·`BatteryCount`·`Placed`·`Unlocked`는 필드다.
@@ -77,13 +83,23 @@
 - **BT1(2026-12-24):** 배터리 Core 3개(`FlashlightBattery`·`DeskKit`·`BatteryPlan`)를 이식하고, `BatteryRules`의 DT 숫자를 `CoreData.Battery`로 합쳤다. 게임에는 연결하지 않았고 Play에서 100%·예비 0으로 시작하는 것을 확인했다.
   - 골든(유니티 덤프): 자리 뽑기 시드 40개 × 1~5일차, 충전량 연산 10×300개, 빛 규칙 0~100% 모두 일치. `RunAllTests` 12종 실패 0(Battery 250) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
   - 저장: 복사본 **v17**.
+- **BT2(2026-12-24):** 배터리 칸 29개(문 17 · 열린 선반 12)를 유니티 `BatteryStash`에서 덤프해 넣고, 놓기·보임·줍기·가득 참 안내·반짝임·가까운 외곽선을 이식했다. 칸 대조표는 `night/notes/BT2.md`.
+  - Play에서 실제 [E]로 선반·서랍·관물대 줍기, 가득 찼을 때 안내, 닫힌 칸 안 보임을 확인. `RunAllTests` 12종 실패 0(Battery 339) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0. 라커룸 사물함 풀기는 유니티도 대상이 없어 장면으로 확인 못 함.
+  - 저장: 복사본 **v18**.
 
 ## 결정 기록
+- BT2: 배터리 놓기·줍기는 보통 밤에서 바로 켰다. BT4까지 막아 둔 것은 「1일차 0%」와 이월이고, 줍기만으로는 100% 시작이 바뀌지 않는다.
+- BT2: 칸의 무게·자리·공간은 Roblox에서 다시 계산하지 않고 유니티 결과를 `MapData.BatteryCaches`로 옮겼다. 문이 있는 칸은 `Openables`에 짝이 있을 때만 쓴다. `MapData`·`CoreData`는 줄이 추가되기만 해서 확인 없이 반영했다.
+- BT2: 반짝임은 유니티의 사각형 판 대신 `BillboardGui`(밝기 `Brightness`)로 만들었다. 크기·밝기 식은 같다.
 - BT1: `BatteryTests.cs` 중 `NightRun`을 거치는 3개(재시작 되돌리기·다음 밤 이월·배터리 꺼짐)는 밤 연결이 필요해 BT4에서 옮긴다. 지금은 스냅샷에 싣고 되돌리는 것만 테스트했다.
 - BT1: `CoreData`·`CoreGolden` 재생성은 줄이 추가되기만 했고 기존 내용은 그대로라 확인 없이 반영했다. `SwapBlockCharge`는 `FlashlightPower.cs` 값이라 덤프에 넣지 않고 그대로 두었다.
 
 ## 스크린샷
 (`- <단계ID> night/shots/<파일> — 무엇이 보이는지`)
+- BT2 night/shots/BT2_1_shelf_pickup.jpg — 과학실 책장 선반의 배터리를 겨눔, 외곽선과 「[E] 배터리 줍기」(DevLight 켬)
+- BT2 night/shots/BT2_2_drawer_pickup.jpg — 1-3 교탁의 열린 서랍 속 배터리를 겨눔(DevLight 켬)
+- BT2 night/shots/BT2_3_locker_glint.jpg — 복도 관물대 바닥의 배터리, 반짝임과 흐린 외곽선(DevLight 끔, 손전등 켬)
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
+- BT2: 없음.
