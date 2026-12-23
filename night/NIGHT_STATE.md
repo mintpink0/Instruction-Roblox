@@ -20,7 +20,7 @@
 - [x] R1 불 꺼진 교실 — 유니티 `_Game/Flow/Presentation/RoomDarkness.cs`의 `DarkRooms`(1-1·1-3 교실)만. 천장 등과 등 표면의 발광을 끄고, C4로 물든 동안만 켠다(`LateUpdate` 455행~, `LightGroup.IsLightTinted`). Roblox는 구운 빛이 없으므로 `BakedScale`은 옮기지 않고 「결정 기록」에 적는다. 등을 켜고 끄는 다른 코드(소등·복도 등·C4)와 겹쳐도 원래 상태로 돌아오는지 확인한다. DevLight 끔으로 1-3 교실과 사다리 방을 전·후 같은 카메라로 찍어 밝기를 잰다(V6: 사다리 방 29.6, 목표는 등을 끈 교실). `BlackoutRooms`(과학실 소등 밝기)는 사용자 결정 전이라 건드리지 않는다.
 - [x] M1 나머지 몹 모델 내보내기 파일(업로드 안 함) — 도구와 `mob.dummy`는 2026-12-24 낮에 끝났다(「인계 메모」). 모드 파일 `%TEMP%/nightduty_rbx_fix_mode.txt`에 `mobs mob.dummy.stand mob.boy …`처럼 적고 `nightduty_rbx_fix2.cs`를 `eval_file`로 실행한다. 대상은 `_Game/Resources/StandIns/`의 나머지 `mob.*`. 프리팹마다 놓인 자세가 달라 파일은 프리팹별로 만든다(메시·자세가 모두 같으면 한 번만). 파일마다 `tools/check_mob_glb.py`로 뼈 수·가중치 합(1)·자세 오차(0에 가까움)·메시 하나 2만 삼각형 미만을 확인한다. 나무(`mob.tree`·`mob.humantree`)는 메시가 여러 개이고 재질의 발광·투명 처리를 따로 본다(유니티 `StandInFactory.KillGlow`). 뼈에 꺼진 렌더러·보조 메시가 있으면 표에 적는다. 끝나면 모드 파일을 `books`로 되돌린다. 요약은 `export/mob__manifest.json`(프리팹 → 파일, 삼각형·뼈 수, 키, 뼈 이름)과 `night/notes/M1.md`(업로드할 파일 목록).
 - [x] M2 모델 불러오는 코드(모델 없으면 상자) — 올린 모델의 구조와 방향은 「인계 메모」의 실측을 따른다(에셋을 밤에 불러오지는 않는다). `DirectionController.buildStandIn`이 `ReplicatedStorage.StandInModels.<대역 이름>`을 찾고, 없으면 지금의 상자를 그대로 쓴다. 이미 있는 연출이 `PrimaryPart`(`Body`)를 움직이므로 `Body`는 보이지 않는 이동용 파트로 남기고 모델을 거기에 붙인다. `Body`의 투명도·색을 직접 바꾸는 곳(`BoyHeadBang`·`CorpseScene`·`HumanTree`·`MannequinRush`·`DistantGlimpse` 등)을 찾아 모델에도 적용되는 함수 하나로 모은다. 모델이 있으면 「[임시]」 이름표를 붙이지 않는다. 서버의 판정 상자는 바꾸지 않는다. 테스트: 시험용 템플릿을 잠깐 만들어 붙는 자리·숨김·정리를 확인하고 지운다. 템플릿이 없을 때 지금과 같은지도 본다. 저장본에 시험용 템플릿을 남기지 않는다.
-- [ ] M3 몹 자세·움직임 자료(코드 수정 없음) — 낮에 업로드한 뒤 움직임을 옮길 자료를 만든다. ① 유니티가 코드로 움직이는 것: `_Game/Flow/Direction/ProceduralIdle.cs`·`BoyHeadBang.cs`·`DoorDuck.cs`·`TreeHeads.cs`, `_Game/Scripts/Direction/FixedMobStare.cs`가 어느 뼈를 어떤 축·각도 범위로 돌리는지 ② 클립으로 움직이는 것(`*.loop`·`*.walk`·`Wind_Sway_6s`)의 길이·뼈 수·키 수 ③ 대역마다 「코드로 뼈를 돌림 / 클립을 옮겨야 함 / 몸 전체 이동이면 충분」 중 무엇이 맞는지. `night/notes/M3.md`에 표로 적고, 다음 단계 나누기 제안을 5줄 이내로 붙인다.
+- [x] M3 몹 자세·움직임 자료(코드 수정 없음) — 낮에 업로드한 뒤 움직임을 옮길 자료를 만든다. ① 유니티가 코드로 움직이는 것: `_Game/Flow/Direction/ProceduralIdle.cs`·`BoyHeadBang.cs`·`DoorDuck.cs`·`TreeHeads.cs`, `_Game/Scripts/Direction/FixedMobStare.cs`가 어느 뼈를 어떤 축·각도 범위로 돌리는지 ② 클립으로 움직이는 것(`*.loop`·`*.walk`·`Wind_Sway_6s`)의 길이·뼈 수·키 수 ③ 대역마다 「코드로 뼈를 돌림 / 클립을 옮겨야 함 / 몸 전체 이동이면 충분」 중 무엇이 맞는지. `night/notes/M3.md`에 표로 적고, 다음 단계 나누기 제안을 5줄 이내로 붙인다.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 
@@ -35,6 +35,9 @@
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **M3(2026-12-24) → 움직임 이식:** 표와 단계 제안은 `night/notes/M3.md`. 클립 없이 되는 것은 복도 끝 모형 목 꺾임(`HallFigure`)과 모형 급습 달리기(`MannequinRush`)라 여기부터가 쉽다. 먼저 `StandInModel`에 뼈 찾기·돌리기가 필요하다.
+- M3: 옆걸음 소녀(`mob.girl`)는 클립을 옮기지 않으면 자세부터 다르다(손 117°). 몸 전체의 위치 움직임이 스킨 뼈가 아닌 `RedGirl_Skeleton`에 있어 GLB의 뼈에는 없다.
+- M3: `FixedMobStare`는 뼈를 돌리지 않는다(시간만 셈). `Wind_Sway_6s`는 꺼진 보조 메시용이라 옮길 필요가 없고, 나무 흔들림은 `mob.tree.loop`이다.
 - **M2(2026-12-24) → M3·업로드:** 붙이는 코드는 클라 `StandInModel`(`Attach`·`Fit`·`Vanish`·`SetHidden`), 이름 짝과 상자 중심은 생성 파일 `Shared/StandInModelInfo`. 올린 뒤 할 일은 `night/notes/M2.md`(폴더 `ReplicatedStorage.StandInModels`에 이름만 맞춰 넣으면 붙는다).
 - M2: 확인은 파트로 만든 시험용 템플릿으로만 했다. 진짜 올린 모델(뼈·`SurfaceAppearance`)로는 붙여 보지 않았다. 특히 나무처럼 배율이 바뀔 때 `ScaleTo`가 뼈까지 맞게 줄이는지 먼저 본다.
 - M2 → M3: 뼈는 `대역 모델.Visual` 아래에 있다. 머리 박기(`BoyHeadBang`)는 아직 몸 전체를 숙이고, 머리 위치도 상자 기준이다.
@@ -124,8 +127,12 @@
 - **M2(2026-12-24):** 대역에 올린 모델을 붙이는 `StandInModel`을 만들었다. 모델이 없으면 지금의 상자와 「[임시]」 이름표 그대로다. `Body`는 투명한 이동용 파트로 남고, 숨기는 코드 3곳을 함수로 모았다.
   - Play에서 시험용 템플릿으로 모형·소년·노란 얼굴 세우기, 머리 박기와 놀람, 시체 낙하, 현관 나무 크기(2.17m), 새 밤의 정리를 확인. 실제 조우가 아니라 신호를 직접 보내 세운 것이 많다. 모형 급습·원거리 힐끗은 장면으로 보지 않았다. `RunAllTests` 12종 실패 0(DirectionFx 112) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
   - 저장: 복사본 **v22**(시험용 템플릿은 저장본에 없음).
+- **M3(2026-12-24):** 몹이 움직이는 방식을 조사해 `night/notes/M3.md`에 정리했다(코드로 돌리는 뼈, 클립 길이·뼈·키 수, 대역별 판정, 다음 단계 5개). 지시에 없던 `HallFigure`·`MannequinRush`도 뼈를 돌려 표에 넣었다.
+  - 유니티 프리팹·클립을 읽어 잰 값이고, Roblox에서 움직여 본 것은 없다. rbx_check·RunAllTests는 돌리지 않았다(Studio·`src` 변경 없음). 편집 모드에 임시 인스턴스 없음, 유니티 씬 dirty 없음.
+  - 저장 안 함(복사본 v22 그대로).
 
 ## 결정 기록
+- M3: 클립은 애니메이션 에셋 업로드 대신 덤프 → 생성기 → Luau 모듈로 옮기는 쪽을 제안으로 적었다. 결정은 사용자가 한다.
 - M2: 시체를 눕히는 방향은 유니티 `CorpseDrop.Spawn`의 회전 계산을 그대로 따랐다. 계산하면 발이 플레이어 쪽인데 유니티 주석은 「머리가 플레이어 쪽」이라고 적혀 있다(유니티 화면으로는 확인하지 않음). 주석대로가 맞으면 `StandInModel.CorpseOrigin`만 뒤집는다.
 - M2: 프리팹 원점은 올린 모델에 남지 않아, GLB에서 잰 상자 중심으로 되찾는다. 숫자는 새 도구 `tools/mob_model_info.py`가 만든다. 나무 배율은 유니티처럼 길이 ÷ `ModelHeight`(2.8m)다.
 - M1: `mob.tree`의 꺼진 보조 메시(`GazeFx` 아래 2개)는 유니티에서도 보이지 않아 파일에서 뺐다. `mob.humantree`는 파일만 만들고 업로드 목록에서는 보류로 두었다.
@@ -170,3 +177,4 @@
 - R1: 없음.
 - M1: 없음.
 - M2: 없음(시험용 템플릿은 Play에서만 만들었다).
+- M3: 없음.
