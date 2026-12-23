@@ -12,7 +12,7 @@
 > **BT에서 가장 중요한 것:** Roblox에는 배터리·손전등 줍기가 아직 없다. 줍기 없이 「1일차 0%」나 이월을 켜면 손전등을 다시 켤 방법이 없다. 그래서 켜는 일은 마지막 BT4에서만 한다. BT1~BT3이 끝난 시점에는 지금처럼 100%로 시작해야 한다.
 > **M의 범위:** 업로드는 하지 않는다. 밤에는 내보내기 파일과 불러오는 코드까지만 만들고, 업로드는 사용자가 낮에 승인한다. 그때까지 게임에는 지금의 상자 대역이 그대로 나와야 한다.
 
-- [ ] E0 기준선(코드 수정 없음) — 편집 rbx_check·Play RunAllTests를 「기준선」과 비교하고 실제 숫자를 「기준선」에 적는다. 복사본 v16에서 시작하는지 확인한다. 새 실패가 있으면 원인만 적고 `[!]`.
+- [x] E0 기준선(코드 수정 없음) — 편집 rbx_check·Play RunAllTests를 「기준선」과 비교하고 실제 숫자를 「기준선」에 적는다. 복사본 v16에서 시작하는지 확인한다. 새 실패가 있으면 원인만 적고 `[!]`.
 - [ ] BT1 배터리 Core 이식(게임에 연결 안 함) — 유니티 `_Game/Scripts/Battery/`의 `FlashlightBattery.cs`·`DeskKit.cs`·`BatteryPlan.cs`·`BatteryRules.cs`와 `_Game/Tests/EditMode/BatteryTests.cs`. 지금 `BatteryService`가 쓰는 규칙 값과 겹치는 것은 새로 만들지 말고 합친다. 부족한 DT 값은 regen-data 절차로. 자리 뽑기(`BatteryPlan`)는 `NetCompat` 난수로 골든 검증(시드 여러 개 × 1~5일차). 새 테스트 모듈 `BatteryTests`를 `RunAllTests`의 `SUITES`에 추가.
 - [ ] BT2 배터리 놓는 칸과 줍기 — 유니티 `_Game/Flow/Battery/BatteryStash.cs`(칸 모으기 310~400행 근처, 무게, 라커룸 사물함 풀기, 줍기 조준, 반짝임, 외곽선). Roblox 칸은 `Openables`의 Storage 모델에서 모은다. 유니티의 칸 수·이름과 대조해 다른 것을 `night/notes/BT2.md`에 표로 적는다. 배터리 모양은 임시 파트, 조준은 `DutyController.AimedCard`와 같은 방식(서랍이 같이 닫히지 않게). 주운 칸·주머니 판정은 서버가 한다. 확인: 서랍을 열고 줍기 → 예비 +1, 가득 찼을 때 안내, 닫힌 칸에서는 안 보임. 반짝임이 커서 한 번에 안 끝나면 줍기를 먼저 끝내고 반짝임은 「인계 메모」에 남긴다.
 - [ ] BT3 1일차 책상 물품 — 유니티 `_Game/Flow/Battery/DeskStarterKit.cs`. 경비실 책상 위 손전등과 예비 배터리, 줍기, 손전등이 없을 때 켜지지 않음, 비어 있을 때의 안내. 자리는 유니티 책상·모니터 기준 식을 그대로 쓴다. 이 단계에서는 Dev 명령으로만 켜 볼 수 있게 하고 보통 밤에는 켜지 않는다(BT4에서 켬). 전·후 사진을 남긴다.
@@ -25,10 +25,12 @@
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 
 ## 기준선
-- **복사본 v16(2026-12-24):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play `RunAllTests` 11종 실패 0. Sensor는 65. 나머지는 V0에서 잰 값(Core 183 · Inspection 233 · Program 372 · FinalRule 169 · Duty 99 · Tension 2566 · DirectionFx 59 · Camp 85 · Body 45 · Paradox 529) — E0에서 다시 잰다.
+- **복사본 v16(2026-12-24):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play `RunAllTests` 11종 실패 0. E0 실측(2026-12-24): Sensor 65 · Core 183 · Inspection 233 · Program 372 · FinalRule 169 · Duty 99 · Tension 2566 · DirectionFx 59 · Camp 85 · Body 45 · Paradox 529, 콘솔 오류 0.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **E0(2026-12-24) → BT1:** 기준선과 모두 같다. `RunAllTests`는 서버 `start()` → 클라 `task.wait(50)` → 서버 `read()`를 한 응답에 넣으면 한 번에 끝난다.
+- E0: `game.PlaceVersion`은 편집·Play 모두 0이라 버전 확인에 못 쓴다. 저장 버전은 `save_place` 결과의 version으로 본다.
 - **2026-12-24 조사:** 프리팹 실측 — 몹은 모두 `SkinnedMeshRenderer`. 삼각형/뼈: 검은 남자·피날레 4,920/22 · 모형 4,956/21 · 소년과 다리 8,968/66 · 소녀 9,684/91 · 노란 얼굴(`mob.duck`·`mob.windowman`) 14,844/68 · `mob.humantree` 19,999(메시 8개) · `mob.tree` 38,078(메시 10개, 가장 큰 것 15,072). 재질은 모두 Lit, 블렌드 셰이프 없음.
 - **2026-12-24 시험 업로드 성공:** `mob.dummy` → 에셋 `95138188906926`(Model, Approved, 파일 `export/mob_dummy.glb`). 뼈 21개가 `Bone`으로 살아 있고 `Bone.Transform`을 돌리면 메시가 휜다. 크기도 GLB와 같다(3.175×4.389×2.993 stud). 플레이스에는 넣지 않았다. 고정 메시로 돌아갈 필요가 없다.
 - 2026-12-24 올린 모델 구조: `Model/mob_dummy/mob_dummy_0`(MeshPart, `SurfaceAppearance`에 색·노멀) 아래에 최상위 뼈(`pelvis`)부터 이어진다. 그 옆에 `AnimationController`와 `InitialPoses` 폴더가 생긴다(쓰지 않으면 지워도 됨). 몸은 **-Z(LookVector)를 본다** — 맵 파트처럼 180° 돌리지 않는다. MeshPart 중심은 상자 중심이라 발바닥 기준점은 따로 맞춰야 한다.
@@ -64,6 +66,9 @@
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
+- **E0(2026-12-24):** 기준선을 다시 쟀다. 코드·인스턴스 변경 없음.
+  - 편집 rbx_check 실패 0/경고 2(기준선과 같은 2건) · Play `RunAllTests` 11종 실패 0, 종목별 수 모두 같음, 콘솔 오류 0.
+  - 저장 안 함. v16 번호는 직접 확인 못 함(`PlaceVersion`이 0). 간접 근거: 플레이스 갱신 시각 2026-12-24 04:41(KST), v16에서 넣은 `linkBody`·`CancelSwap`이 Studio에 있음(단 Rojo 동기화로 들어왔을 수도 있음).
 
 ## 결정 기록
 
