@@ -1,43 +1,31 @@
-# 야간 작업 상태 (다음 실행: E0 → BT → R → M, 2026-12-24 작성)
+# 야간 작업 상태 (다음 실행: U1 → F1 → F2 → F3, 2026-12-24 07시 작성)
 
 > night-run.ps1과 Claude가 함께 쓰는 파일이다. 단계 줄의 앞부분 `- [ ] ID `는 형식을 바꾸지 않는다(스크립트가 읽는다).
 > 표시: `[ ]` 할 일 · `[x]` 완료(스크립트가 커밋) · `[!]` 막힘(뒤에 사유 1줄)
-> 지난 기록: `night/REPORT_2026-12-23.md`(V0~V7·B4g~B4i의 결과·인계 메모·결정 기록 전부), `night/REPORT_2026-12-22.md`(그 전). 필요한 것만 Grep으로 찾는다.
+> 지난 기록: `night/REPORT_2026-12-24_1.md`(E0·BT·R1·M1~M3·B4j~B4l의 결과·결정 기록·스크린샷 전부), `night/REPORT_2026-12-23.md`(그 전). 필요한 것만 Grep으로 찾는다.
 > Rojo가 꺼지면 실행기가 단계를 돌리지 않고 기다린다. 단계 중에 Rojo가 꺼진 것을 알면 src를 더 고치지 말고 `[!] Rojo 끊김`으로 막는다.
 
 ## 단계
-### 배터리 줍기·이월, 불 꺼진 교실, 몹 모델 준비 (사용자 요청 2026-12-24)
-> **유니티 경로:** 아래에서 `_Game/`은 `G:\NCAI_BrokenCompass\horror house\Assets\_Game\`이다. 숫자·문구는 이 파일에 적지 않았다. 유니티 코드·DT에서 덤프·생성기로 가져온다(손으로 옮겨 적지 않기).
-> **사슬:** BT는 BT1 → BT2 → BT3 → BT4 순서로만 한다. 앞의 BT가 `[!]`이면 뒤의 BT도 `[!] 앞 단계 막힘`으로 넘긴다. R1은 BT와 상관없이 하고, M은 M1 → M2 → M3이지만 서로 막혀도 진행한다.
-> **BT에서 가장 중요한 것:** Roblox에는 배터리·손전등 줍기가 아직 없다. 줍기 없이 「1일차 0%」나 이월을 켜면 손전등을 다시 켤 방법이 없다. 그래서 켜는 일은 마지막 BT4에서만 한다. BT1~BT3이 끝난 시점에는 지금처럼 100%로 시작해야 한다.
-> **M의 범위:** 업로드는 하지 않는다. 밤에는 내보내기 파일과 불러오는 코드까지만 만들고, 업로드는 사용자가 낮에 승인한다. 그때까지 게임에는 지금의 상자 대역이 그대로 나와야 한다.
+### 올린 몹 모델 확인, 찾은 버그 수정 (사용자 요청 2026-12-24)
+> **모델은 이미 올라가 있다.** 사용자가 승인한 GLB 8개를 낮 세션에서 올려, 복사본의 편집 모드 `ReplicatedStorage.StandInModels`에 넣었다(에셋 ID는 「인계 메모」). **아직 저장되지 않은 상태다.** 밤에는 업로드·에셋 삽입을 하지 않는다(설정으로 막혀 있다).
+> **순서:** U1이 이 모델들을 저장할지 정하므로 맨 먼저 한다. F1·F2·F3은 서로 상관없고 U1이 막혀도 진행한다. 단, F1·F2에서 저장하기 전에 `StandInModels`가 U1의 결론대로인지 본다.
+> **숫자·문구**는 유니티 코드·DT를 따른다. 뼈 움직임(걷기·숨쉬기·고개)은 이번 범위가 아니다.
 
-- [x] E0 기준선(코드 수정 없음) — 편집 rbx_check·Play RunAllTests를 「기준선」과 비교하고 실제 숫자를 「기준선」에 적는다. 복사본 v16에서 시작하는지 확인한다. 새 실패가 있으면 원인만 적고 `[!]`.
-- [x] BT1 배터리 Core 이식(게임에 연결 안 함) — 유니티 `_Game/Scripts/Battery/`의 `FlashlightBattery.cs`·`DeskKit.cs`·`BatteryPlan.cs`·`BatteryRules.cs`와 `_Game/Tests/EditMode/BatteryTests.cs`. 지금 `BatteryService`가 쓰는 규칙 값과 겹치는 것은 새로 만들지 말고 합친다. 부족한 DT 값은 regen-data 절차로. 자리 뽑기(`BatteryPlan`)는 `NetCompat` 난수로 골든 검증(시드 여러 개 × 1~5일차). 새 테스트 모듈 `BatteryTests`를 `RunAllTests`의 `SUITES`에 추가.
-- [x] BT2 배터리 놓는 칸과 줍기 — 유니티 `_Game/Flow/Battery/BatteryStash.cs`(칸 모으기 310~400행 근처, 무게, 라커룸 사물함 풀기, 줍기 조준, 반짝임, 외곽선). Roblox 칸은 `Openables`의 Storage 모델에서 모은다. 유니티의 칸 수·이름과 대조해 다른 것을 `night/notes/BT2.md`에 표로 적는다. 배터리 모양은 임시 파트, 조준은 `DutyController.AimedCard`와 같은 방식(서랍이 같이 닫히지 않게). 주운 칸·주머니 판정은 서버가 한다. 확인: 서랍을 열고 줍기 → 예비 +1, 가득 찼을 때 안내, 닫힌 칸에서는 안 보임. 반짝임이 커서 한 번에 안 끝나면 줍기를 먼저 끝내고 반짝임은 「인계 메모」에 남긴다.
-- [x] BT3 1일차 책상 물품 — 유니티 `_Game/Flow/Battery/DeskStarterKit.cs`. 경비실 책상 위 손전등과 예비 배터리, 줍기, 손전등이 없을 때 켜지지 않음, 비어 있을 때의 안내. 자리는 유니티 책상·모니터 기준 식을 그대로 쓴다. 이 단계에서는 Dev 명령으로만 켜 볼 수 있게 하고 보통 밤에는 켜지 않는다(BT4에서 켬). 전·후 사진을 남긴다.
-- [x] BT4 이월·1일차 0%·재시작 복원 연결 — 유니티 `_Game/Scripts/Direction/NightRun.Battery.cs`의 `BeginBattery`, `NightRun.cs` 410~420행(스냅샷에 싣는 것)과 806~821행(재시작 때 `RaiseTo`), `night/notes/B4h.md` 「고칠 때 주의」. `BatteryService.ResetNight`를 밤 시작에 그대로 부르면 안 된다. 붙잡힘·밤 종료·재시작의 `CancelSwap`(v16)은 유지한다. Play 확인: ① 1일차 0% → 책상에서 주워 갈아 끼우면 켜짐 ② 2일차로 충전·예비 이월 ③ 재시작하면 밤 시작 충전량까지만 올라가고 주운 칸이 스냅샷대로 돌아감 ④ Dev로 3일차부터 바로 시작했을 때의 값이 유니티와 같음.
-- [x] R1 불 꺼진 교실 — 유니티 `_Game/Flow/Presentation/RoomDarkness.cs`의 `DarkRooms`(1-1·1-3 교실)만. 천장 등과 등 표면의 발광을 끄고, C4로 물든 동안만 켠다(`LateUpdate` 455행~, `LightGroup.IsLightTinted`). Roblox는 구운 빛이 없으므로 `BakedScale`은 옮기지 않고 「결정 기록」에 적는다. 등을 켜고 끄는 다른 코드(소등·복도 등·C4)와 겹쳐도 원래 상태로 돌아오는지 확인한다. DevLight 끔으로 1-3 교실과 사다리 방을 전·후 같은 카메라로 찍어 밝기를 잰다(V6: 사다리 방 29.6, 목표는 등을 끈 교실). `BlackoutRooms`(과학실 소등 밝기)는 사용자 결정 전이라 건드리지 않는다.
-- [x] M1 나머지 몹 모델 내보내기 파일(업로드 안 함) — 도구와 `mob.dummy`는 2026-12-24 낮에 끝났다(「인계 메모」). 모드 파일 `%TEMP%/nightduty_rbx_fix_mode.txt`에 `mobs mob.dummy.stand mob.boy …`처럼 적고 `nightduty_rbx_fix2.cs`를 `eval_file`로 실행한다. 대상은 `_Game/Resources/StandIns/`의 나머지 `mob.*`. 프리팹마다 놓인 자세가 달라 파일은 프리팹별로 만든다(메시·자세가 모두 같으면 한 번만). 파일마다 `tools/check_mob_glb.py`로 뼈 수·가중치 합(1)·자세 오차(0에 가까움)·메시 하나 2만 삼각형 미만을 확인한다. 나무(`mob.tree`·`mob.humantree`)는 메시가 여러 개이고 재질의 발광·투명 처리를 따로 본다(유니티 `StandInFactory.KillGlow`). 뼈에 꺼진 렌더러·보조 메시가 있으면 표에 적는다. 끝나면 모드 파일을 `books`로 되돌린다. 요약은 `export/mob__manifest.json`(프리팹 → 파일, 삼각형·뼈 수, 키, 뼈 이름)과 `night/notes/M1.md`(업로드할 파일 목록).
-- [x] M2 모델 불러오는 코드(모델 없으면 상자) — 올린 모델의 구조와 방향은 「인계 메모」의 실측을 따른다(에셋을 밤에 불러오지는 않는다). `DirectionController.buildStandIn`이 `ReplicatedStorage.StandInModels.<대역 이름>`을 찾고, 없으면 지금의 상자를 그대로 쓴다. 이미 있는 연출이 `PrimaryPart`(`Body`)를 움직이므로 `Body`는 보이지 않는 이동용 파트로 남기고 모델을 거기에 붙인다. `Body`의 투명도·색을 직접 바꾸는 곳(`BoyHeadBang`·`CorpseScene`·`HumanTree`·`MannequinRush`·`DistantGlimpse` 등)을 찾아 모델에도 적용되는 함수 하나로 모은다. 모델이 있으면 「[임시]」 이름표를 붙이지 않는다. 서버의 판정 상자는 바꾸지 않는다. 테스트: 시험용 템플릿을 잠깐 만들어 붙는 자리·숨김·정리를 확인하고 지운다. 템플릿이 없을 때 지금과 같은지도 본다. 저장본에 시험용 템플릿을 남기지 않는다.
-- [x] M3 몹 자세·움직임 자료(코드 수정 없음) — 낮에 업로드한 뒤 움직임을 옮길 자료를 만든다. ① 유니티가 코드로 움직이는 것: `_Game/Flow/Direction/ProceduralIdle.cs`·`BoyHeadBang.cs`·`DoorDuck.cs`·`TreeHeads.cs`, `_Game/Scripts/Direction/FixedMobStare.cs`가 어느 뼈를 어떤 축·각도 범위로 돌리는지 ② 클립으로 움직이는 것(`*.loop`·`*.walk`·`Wind_Sway_6s`)의 길이·뼈 수·키 수 ③ 대역마다 「코드로 뼈를 돌림 / 클립을 옮겨야 함 / 몸 전체 이동이면 충분」 중 무엇이 맞는지. `night/notes/M3.md`에 표로 적고, 다음 단계 나누기 제안을 5줄 이내로 붙인다.
+- [ ] U1 올린 몹 모델 확인과 저장 — `night/notes/M2.md` 「실제 모델로 볼 것」. ① 편집 모드 검사: 모델 8개의 이름·Bone 수·MeshPart 수·크기를 `export/mob__manifest.json`과 `StandInModelInfo`에 대조하고, 스크립트가 섞여 있지 않은지 본다 ② Play에서 대역마다(나눠 쓰는 이름 포함) 세워 본다: 앞쪽 방향, 발·천장 높이, 메시끼리 어긋남, 나무가 커질 때 뼈와 메시가 같이 커지는지, 숨김, 새 밤의 정리, 「크기가 GLB와 다름」 경고 ③ 소녀 머리카락과 나무 뿌리에 뚫려 보이는 면이 있는지 ④ 시체의 머리 방향은 사진과 유니티 `CorpseDrop.Spawn` 계산을 적기만 한다(뒤집지 않음). 사진은 게임 조명 1~2장, 나머지는 DevLight 켬. 코드 쪽 잘못은 `StandInModel`에서 고친다. 모델 자체가 잘못된 것은 그 모델만 `StandInModels`에서 빼서 상자로 두고(에셋은 남아 있음) 「인스턴스 변경」에 적는다. 검사를 통과하면 저장한다. 결과 표는 `night/notes/U1.md`.
+- [ ] F1 원거리 힐끗이 숨을 자리 찾기 — 원인·잰 값·고칠 방향은 `night/notes/B4j.md` 「버그」. `src/client/Controllers/DistantGlimpse.luau`의 `flee`·`hiddenFrom`과 트인 거리 계산이 발 높이를 쓰게 한다(`PivotTo`에는 몸 가운데). 유니티 `DistantGlimpse.cs`와 대조한다. 확인: B4j와 같은 자리에서 `enc fake.glimpse`를 10번, 숨을 자리를 찾은 횟수와 사라질 때 가려졌는지를 고치기 전(0/10)과 비교. 가능하면 테스트도 추가.
+- [ ] F2 소등 중 예비 0개에서 R 안내 — 원인은 `night/notes/B4l.md` 3절. `BatteryRules.SwapRefusal`의 순서를 유니티 `FlashlightPower.cs`(`Update` → `BeginSwap`)와 같게 한다. 같은 원인인 「충전 90% 이상, 예비 0개」도 함께 확인한다. `BatteryTests`에 두 경우를 추가하고 Play에서 실제 R로 확인한다.
+- [ ] F3 몹 요약 파일의 빠진 항목(Studio·`src` 변경 없음, 저장 안 함) — 유니티 저장소 `Builds/RobloxTest/tools/check_mob_glb.py` 72행은 주석 `# use = …`가 같은 줄의 `ok`·`sizeMB`·`triangles`·`boneCount`를 삼켜 `export/mob__manifest.json`에 이 네 항목이 없다. 주석을 앞줄로 옮기고 같은 인자로 다시 돌린다(파일 순서와 그림은 그대로). 확인: 네 항목이 14개 파일에 모두 있고, 나머지 값이 전과 같고, `M1.md` 표의 삼각형·뼈 수와 맞는지.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
-- [x] B4j Play 검증(코드 수정·저장 없음): M2에서 장면으로 못 본 모형 급습(`MannequinRush`)과 원거리 힐끗(`DistantGlimpse`) — Play에서만 만든 시험용 템플릿(`night/notes/M2.md` 방식)을 넣고 실제 조우(`enc`, 번호는 `CoreData`에서 확인)로 세운다. 모델이 `Body`를 따라 움직이는지, 숨길 때 모델의 모든 파트가 숨는지, 끝난 뒤와 새 밤에 남는 것이 없는지를 템플릿이 없을 때(상자)와 나란히 표로 `night/notes/B4j.md`에 적는다. 사진 최대 4장. 버그는 재현 방법과 원인 추정만 적는다.
-- [x] B4k 조사 메모(코드·저장본 수정 없음): 손전등이 뚫는 벽의 범위 — B4g는 벽 한 곳만 쟀다(`night/notes/V6.md` 「B4g 결론」). ① 편집 모드에서 읽기만 해서 두께 0인 벽 메시의 수를 메시 종류별로 세고, 벽이 한 장인 곳과 두 장이 맞붙은 곳을 나눈다 ② Play에서 B4g와 같은 방법(DevLight 끔, 맵 등 끔, 바꾼 뒤 12초 대기, 손전등 끔/켬 밝기 비교)으로 한 장 벽·두 장 벽·닫힌 문을 1곳씩 잰다. 사진 최대 8장. 고칠 방법은 정하지 말고, 사용자가 고를 때 쓸 표만 `night/notes/B4k.md`에 적는다.
-- [x] B4l Play 검증(코드 수정·저장 없음): BT4·R1 뒤 실제 소등과 겹칠 때 — 새 Play에서 실제 소등 조우(`enc`, 번호는 `CoreData`에서 확인)를 일으킨다. ① 손전등이 꺼지고 켜기·R이 막혔다가 끝난 뒤 풀리는지, 충전량·예비가 `run.Battery`와 Player 속성에서 같은지, 배터리를 갈던 중에 소등이 오면 어떻게 되는지(유니티 `FlashlightPower.cs`와 비교) ② 소등과 복도 등 깜빡임이 끝난 뒤 1-1·1-3 교실 등은 꺼짐, 나머지 등은 원래 값인지. 서버·클라 값으로 재서 `night/notes/B4l.md`에 표로 적고 사진은 찍지 않는다. 버그는 재현 방법과 원인 추정만 적는다.
 
 ## 기준선
-- **복사본 v16(2026-12-24):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play `RunAllTests` 11종 실패 0. E0 실측(2026-12-24): Sensor 65 · Core 183 · Inspection 233 · Program 372 · FinalRule 169 · Duty 99 · Tension 2566 · DirectionFx 59 · Camp 85 · Body 45 · Paradox 529, 콘솔 오류 0.
-- **복사본 v17(2026-12-24, BT1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` **12종** 실패 0. v16과 다른 것은 Core 189(새 Core 모듈 3개의 purity 검사 +6)와 새 Battery 250뿐, 콘솔 오류 0.
-- **복사본 v18(2026-12-24, BT2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v17과 다른 것은 Core 191(+2)·Battery 339(+89)뿐, 콘솔 오류 0.
-- **복사본 v19(2026-12-24, BT3 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v18과 다른 것은 Battery 355(+16)뿐, 콘솔 오류 0.
-- **복사본 v20(2026-12-24, BT4 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v19와 다른 것은 Battery 376(+21)·Sensor 63(−2, 교체 취소 때 예비를 돌려주던 검사 3개를 1개로 바꿈)뿐, 콘솔 오류 0.
-- **복사본 v21(2026-12-24, R1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v20과 다른 것은 DirectionFx 70(+11)뿐, 콘솔 오류 0.
 - **복사본 v22(2026-12-24, M2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v21과 다른 것은 DirectionFx 112(+42)뿐, 콘솔 오류 0.
+- 이번 실행에는 E0이 없다. U1의 검사를 이 줄과 비교한다. 모델이 들어가 달라진 것이 있으면 이유를 적는다.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **2026-12-24 07시 업로드(사용자 승인):** mob.dummy.stand 103826911740074 · mob.blackman 83172931845678 · mob.boy 139096669305826 · mob.boy.stand 113903742130898 · mob.legs 137986064570012 · mob.duck 116737772837863 · mob.girl 123866222681555 · mob.tree 107169862291205 (전부 Model, Approved, 모델의 `AssetId` 속성에도 있음). `StandInModels`가 비어 있거나 사라졌으면 밤에 다시 불러오지 말고 U1을 `[!] 모델 없음`으로 막는다.
+- 2026-12-24: 편집 모드에서 잰 값: 메시만 감싼 크기는 8개 모두 GLB와 0.01% 안에서 같고 스크립트는 없다. **U1에서 고칠 것:** 메시가 여러 개인 `mob.duck`·`mob.girl`·`mob.tree`에는 업로드 때 생긴 투명한 `RootPart`(2×2×1, 프리팹 원점)와 `Motor6D`가 있고, 뼈가 MeshPart가 아니라 `RootPart` 아래에 있다. `StandInModel.Attach`는 모든 BasePart를 `boundsOf`에 넣어 크기·자리·앞 방향(첫 파트)이 틀어진다. 크기와 방향은 MeshPart로만 재고, `RootPart`는 함께 따라다니게 하고(기존 `Motor6D`와 용접이 겹치지 않는지 확인) 숨김에서 투명도가 되살아나지 않는지 본다. `mob.duck`은 끝 뼈 `Pinky3.R` 하나가 업로드에서 빠져 67개다(문제로 보지 않음).
 - **B4l(2026-12-24) → 고칠 것:** 소등 중 예비가 0개일 때 R을 누르면 유니티는 「정전 중에는…」 안내를 띄우는데 Roblox는 조용하다. `BatteryRules.SwapRefusal`이 예비를 먼저 보는 탓이다(`night/notes/B4l.md` 3절).
 - B4l: 달려오는 발소리(`120004`)의 복도 등 깜빡임은 소리 표가 비어 있는 동안 실제 밤에 나오지 않는다. 소리를 올린 뒤 다시 본다.
 - B4l: Dev `restart`는 붙잡힌 뒤에만 재시작한다. 붙잡히지 않은 밤에서 치면 연출도 그대로 남으니, 재시작을 볼 때는 `run:CaptureByEncounter`를 먼저 부른다.
@@ -117,98 +105,11 @@
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
-- **E0(2026-12-24):** 기준선을 다시 쟀다. 코드·인스턴스 변경 없음.
-  - 편집 rbx_check 실패 0/경고 2(기준선과 같은 2건) · Play `RunAllTests` 11종 실패 0, 종목별 수 모두 같음, 콘솔 오류 0.
-  - 저장 안 함. v16 번호는 직접 확인 못 함(`PlaceVersion`이 0). 간접 근거: 플레이스 갱신 시각 2026-12-24 04:41(KST), v16에서 넣은 `linkBody`·`CancelSwap`이 Studio에 있음(단 Rojo 동기화로 들어왔을 수도 있음).
-- **BT1(2026-12-24):** 배터리 Core 3개(`FlashlightBattery`·`DeskKit`·`BatteryPlan`)를 이식하고, `BatteryRules`의 DT 숫자를 `CoreData.Battery`로 합쳤다. 게임에는 연결하지 않았고 Play에서 100%·예비 0으로 시작하는 것을 확인했다.
-  - 골든(유니티 덤프): 자리 뽑기 시드 40개 × 1~5일차, 충전량 연산 10×300개, 빛 규칙 0~100% 모두 일치. `RunAllTests` 12종 실패 0(Battery 250) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
-  - 저장: 복사본 **v17**.
-- **BT2(2026-12-24):** 배터리 칸 29개(문 17 · 열린 선반 12)를 유니티 `BatteryStash`에서 덤프해 넣고, 놓기·보임·줍기·가득 참 안내·반짝임·가까운 외곽선을 이식했다. 칸 대조표는 `night/notes/BT2.md`.
-  - Play에서 실제 [E]로 선반·서랍·관물대 줍기, 가득 찼을 때 안내, 닫힌 칸 안 보임을 확인. `RunAllTests` 12종 실패 0(Battery 339) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0. 라커룸 사물함 풀기는 유니티도 대상이 없어 장면으로 확인 못 함.
-  - 저장: 복사본 **v18**.
-- **BT3(2026-12-24):** 경비실 책상 위 손전등·예비 배터리 2개와 줍기, 손전등이 없을 때 켜기·R 막힘, 빈 손전등 안내를 이식했다. Dev `desk`(F7 버튼 있음)로만 놓이고 보통 밤은 100%·손전등 있음 그대로다.
-  - Play에서 실제 [E]·[R]·좌클릭으로 0% → 줍기 → 갈기 → 켜짐까지 확인(표는 `night/notes/BT3.md`). `RunAllTests` 12종 실패 0(Battery 355) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0. 전체 검사 뒤에 F7 버튼 한 줄을 더했고, 그것은 새 Play에서 버튼 표시만 확인했다.
-  - 저장: 복사본 **v19**.
-- **BT4(2026-12-24):** 1일차 0%·책상 물품, 충전·예비 이월, 재시작 복원(밤 시작 충전량까지, 주운 칸·책상 물품은 스냅샷대로)을 보통 밤에 켰다. 배터리 상태를 `BatteryService`에서 `NightRun.Battery`로 옮겼다.
-  - Play 확인 4가지 모두 맞음: ① 실제 [E]·[E]·[R]·좌클릭으로 0% → 켜짐 ② 교체 도중 2일차로 넘겨도 0.865·예비 1 이월 ③ 0.8125에서 재시작 → 0.865부터, 주운 칸·예비 복귀(체크포인트·1일차 재시작도 확인) ④ 새 Play에서 3일차 바로 시작 100%·예비 0(유니티 값은 코드로 읽음, 유니티 Play 아님). `RunAllTests` 12종 실패 0(Battery 376) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
-  - 저장: 복사본 **v20**.
-- **R1(2026-12-24):** 1-1·1-3 교실의 맵 천장 등 8개를 늘 끄고 C4로 물든 동안만 켜는 `RoomDarkness`를 이식했다. 화면 평균(DevLight·손전등 끔, 같은 카메라): 1-3 교실 29.4 → 2.0, 사다리 방 29.5 → 3.0.
-  - Play에서 물들임·교실 소등·과학실 소등을 시험용 신호로 겹쳐, 끝난 뒤 교실은 꺼짐·과학실은 켜짐으로 돌아오는 것을 확인(실제 조우로 겹친 것은 아님). 경비실 정전·복도 등 깜빡임과는 겹쳐 보지 않았다(대상 등이 다름, 코드로만 확인). `RunAllTests` 12종 실패 0(DirectionFx 70) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
-  - 저장: 복사본 **v21**.
-- **M1(2026-12-24):** 나머지 `mob.*` 13개를 뼈대 있는 GLB로 내보냈다. 겹치는 4개와 쓰는 곳을 못 찾은 `mob.humantree`를 빼면 새로 올릴 파일은 8개다(`night/notes/M1.md`).
-  - GLB 검사 14개(기존 `mob.dummy` 포함) 모두 통과. 씬 dirty 없음, 유니티 콘솔 오류 0. rbx_check·RunAllTests는 돌리지 않았다(Studio·`src` 변경 없음).
-  - 저장 안 함(복사본 v21 그대로). 업로드 안 함, Roblox에서의 모습은 확인 전.
-- **M2(2026-12-24):** 대역에 올린 모델을 붙이는 `StandInModel`을 만들었다. 모델이 없으면 지금의 상자와 「[임시]」 이름표 그대로다. `Body`는 투명한 이동용 파트로 남고, 숨기는 코드 3곳을 함수로 모았다.
-  - Play에서 시험용 템플릿으로 모형·소년·노란 얼굴 세우기, 머리 박기와 놀람, 시체 낙하, 현관 나무 크기(2.17m), 새 밤의 정리를 확인. 실제 조우가 아니라 신호를 직접 보내 세운 것이 많다. 모형 급습·원거리 힐끗은 장면으로 보지 않았다. `RunAllTests` 12종 실패 0(DirectionFx 112) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
-  - 저장: 복사본 **v22**(시험용 템플릿은 저장본에 없음).
-- **M3(2026-12-24):** 몹이 움직이는 방식을 조사해 `night/notes/M3.md`에 정리했다(코드로 돌리는 뼈, 클립 길이·뼈·키 수, 대역별 판정, 다음 단계 5개). 지시에 없던 `HallFigure`·`MannequinRush`도 뼈를 돌려 표에 넣었다.
-  - 유니티 프리팹·클립을 읽어 잰 값이고, Roblox에서 움직여 본 것은 없다. rbx_check·RunAllTests는 돌리지 않았다(Studio·`src` 변경 없음). 편집 모드에 임시 인스턴스 없음, 유니티 씬 dirty 없음.
-  - 저장 안 함(복사본 v22 그대로).
-- **B4j(2026-12-24):** 모형 급습과 원거리 힐끗을 실제 조우로 세워 상자와 시험용 템플릿을 비교했다. 모델은 `Body`를 어긋남 없이 따라가고, 숨길 때 모든 파트가 숨고, 끝난 뒤와 새 밤에 대역이 남지 않았다(`night/notes/B4j.md`).
-  - 버그 1건: 힐끗이 숨을 자리를 못 찾는다(상자도 같음, 10번 중 10번). 고치지 않았다. rbx_check·RunAllTests는 돌리지 않았다(`src`·인스턴스 변경 없음). 편집 모드에 임시 인스턴스 없음, 콘솔 오류 0.
-  - 저장 안 함(복사본 v22 그대로).
-- **B4k(2026-12-24):** 두께 0인 벽 메시 133개를 나누고(두 장 112 · 한 장 10 · 일부 2 · 덧댄 판 9) 세 곳의 밝기를 쟀다. 손전등 끔 → 켬: 한 장 벽 3.3 → 101.7, 두 장 벽 2.3 → 84.1, 닫힌 문 1.4 → 36.2(문 둘레를 가리면 8.6). 표는 `night/notes/B4k.md`.
-  - 두 벽은 뚫린다. 닫힌 문 자체가 새는지는 결론 못 냄. rbx_check·RunAllTests는 돌리지 않았다(`src`·인스턴스 변경 없음). 편집 모드에 임시 인스턴스 없음, DevLight 꺼짐.
-  - 저장 안 함(복사본 v22 그대로).
-- **B4l(2026-12-24):** 과학실·화장실 소등을 실제 조우로 걸어 손전등·배터리·등을 쟀다. 켜기와 R이 막혔다 풀리고, 갈던 중이면 예비를 쓰지 않고 취소되고, 끝난 뒤 등 25개가 모두 처음 값이었다(교실 1-1·1-3의 천장 등은 꺼짐). 표는 `night/notes/B4l.md`.
-  - 유니티와 다른 점 1건: 소등 중 예비 0개로 R을 누르면 안내가 없다. 고치지 않았다. 복도 등 깜빡임은 시험용 소리로만 겹쳐 봤다. rbx_check·RunAllTests는 돌리지 않았다(`src`·인스턴스 변경 없음). 편집 모드에 임시 인스턴스 없음, DevLight 꺼짐.
-  - 저장 안 함(복사본 v22 그대로).
 
 ## 결정 기록
-- B4l: 복도 등 깜빡임은 소리가 없어 실제로는 돌지 않으므로, `FootstepScene` 사본에 엔진 기본 소리를 넣어 Play에서만 돌렸다.
-- B4k: 한 장 벽 뒤는 빈 공간이라 비칠 것이 없어 시험용 판을 세워 쟀다. 문은 둘레를 가린 사진을 1장 더 찍었다. 둘 다 Play에서만 만들었다.
-- M3: 클립은 애니메이션 에셋 업로드 대신 덤프 → 생성기 → Luau 모듈로 옮기는 쪽을 제안으로 적었다. 결정은 사용자가 한다.
-- M2: 시체를 눕히는 방향은 유니티 `CorpseDrop.Spawn`의 회전 계산을 그대로 따랐다. 계산하면 발이 플레이어 쪽인데 유니티 주석은 「머리가 플레이어 쪽」이라고 적혀 있다(유니티 화면으로는 확인하지 않음). 주석대로가 맞으면 `StandInModel.CorpseOrigin`만 뒤집는다.
-- M2: 프리팹 원점은 올린 모델에 남지 않아, GLB에서 잰 상자 중심으로 되찾는다. 숫자는 새 도구 `tools/mob_model_info.py`가 만든다. 나무 배율은 유니티처럼 길이 ÷ `ModelHeight`(2.8m)다.
-- M1: `mob.tree`의 꺼진 보조 메시(`GazeFx` 아래 2개)는 유니티에서도 보이지 않아 파일에서 뺐다. `mob.humantree`는 파일만 만들고 업로드 목록에서는 보류로 두었다.
-- R1: 구운 빛 배수(`BakedScale`)는 옮기지 않았다(Roblox에는 구운 빛이 없다). 그래서 손전등 없는 교실이 유니티보다 더 어두울 수 있다(유니티 화면과 비교하지 않음).
-- R1: 등 표면 발광 끄기와 물든 동안의 붉은 발광(`RedGlow`)도 옮기지 않았다. Roblox 등에는 발광 맵이 없어(두 교실의 등 파트에서 확인) 빛을 끄면 표면도 어두워진다.
-- R1: 등은 저장본에서 끄지 않고 클라가 실행 중에 끈다(유니티도 씬을 고치지 않음). 근무 중이 아닐 때도 꺼져 있다(유니티도 근무 씬이면 늘 켜짐 여부를 맞춤).
-- BT4: 예비는 유니티처럼 다 갈았을 때 쓴다(전에는 시작할 때 빼고 취소하면 돌려줌). 갈고 있는 1.2초 동안 화면의 예비 수가 줄지 않는다. 밤 전·붙잡힘·밤 끝에는 닳지 않고 R도 받지 않는다.
-- BT4: 켜진 채 0%인 밤에 들어오면 안내 없이 끈다(유니티는 씬을 새로 연다). Dev `desk`는 「다시 놓기」로 남겼다.
-- BT3: 빈 손전등 안내는 유니티 순서(손전등 없음 → 예비 → 책상 → 찾기/남은 것 없음)를 통째로 옮겨 보통 밤에도 적용된다. 전에는 예비가 있어도 「찾으십시오」만 떴다. 알림 표시 시간도 임시 4초에서 유니티 DT 값으로 바꿨다.
-- BT3: 손전등 모양은 새로 올리지 않고 맵에 있는 손전등 소품을 서버가 시작할 때 복제해 쓴다(저장본에는 안 남음). `CoreData`·`MapData`는 줄이 추가되기만 해서 확인 없이 반영했다.
-- BT2: 배터리 놓기·줍기는 보통 밤에서 바로 켰다. BT4까지 막아 둔 것은 「1일차 0%」와 이월이고, 줍기만으로는 100% 시작이 바뀌지 않는다.
-- BT2: 칸의 무게·자리·공간은 Roblox에서 다시 계산하지 않고 유니티 결과를 `MapData.BatteryCaches`로 옮겼다. 문이 있는 칸은 `Openables`에 짝이 있을 때만 쓴다. `MapData`·`CoreData`는 줄이 추가되기만 해서 확인 없이 반영했다.
-- BT2: 반짝임은 유니티의 사각형 판 대신 `BillboardGui`(밝기 `Brightness`)로 만들었다. 크기·밝기 식은 같다.
-- BT1: `BatteryTests.cs` 중 `NightRun`을 거치는 3개(재시작 되돌리기·다음 밤 이월·배터리 꺼짐)는 밤 연결이 필요해 BT4에서 옮긴다. 지금은 스냅샷에 싣고 되돌리는 것만 테스트했다.
-- BT1: `CoreData`·`CoreGolden` 재생성은 줄이 추가되기만 했고 기존 내용은 그대로라 확인 없이 반영했다. `SwapBlockCharge`는 `FlashlightPower.cs` 값이라 덤프에 넣지 않고 그대로 두었다.
 
 ## 스크린샷
 (`- <단계ID> night/shots/<파일> — 무엇이 보이는지`)
-- BT2 night/shots/BT2_1_shelf_pickup.jpg — 과학실 책장 선반의 배터리를 겨눔, 외곽선과 「[E] 배터리 줍기」(DevLight 켬)
-- BT2 night/shots/BT2_2_drawer_pickup.jpg — 1-3 교탁의 열린 서랍 속 배터리를 겨눔(DevLight 켬)
-- BT2 night/shots/BT2_3_locker_glint.jpg — 복도 관물대 바닥의 배터리, 반짝임과 흐린 외곽선(DevLight 끔, 손전등 켬)
-- BT3 night/shots/BT3_1_desk_before.jpg — 경비실 책상, 물품을 놓기 전(DevLight 켬)
-- BT3 night/shots/BT3_2_desk_after.jpg — 같은 책상에 손전등·배터리 2개, 손전등을 겨눠 「[E] 손전등 줍기」(DevLight 켬)
-- BT3 night/shots/BT3_3_picked_empty_hint.jpg — 손전등·배터리 하나를 주운 뒤, 빈 배터리 표시와 「[R] 배터리 갈아 끼우기」(DevLight 켬)
-- BT4 night/shots/BT4_1_day1_empty_desk.jpg — 1일차 시작, 빈 배터리 표시와 책상 손전등 「[E] 손전등 줍기」(DevLight 끔, 손전등 없음이라 어둡다)
-- BT4 night/shots/BT4_2_day1_swapped_light_on.jpg — 같은 책상, 손전등을 줍고 배터리를 갈아 켠 뒤(DevLight 끔)
-- R1 night/shots/R1_1_classroom_before.jpg — 1-3 교실, 고치기 전(DevLight 끔, 손전등 끔, 평균 29.4)
-- R1 night/shots/R1_2_ladder_before.jpg — 사다리 방, 고치기 전(DevLight 끔, 손전등 끔, 평균 29.5)
-- R1 night/shots/R1_3_classroom_after.jpg — 같은 1-3 교실, 천장 등을 끈 뒤(DevLight 끔, 손전등 끔, 평균 2.0)
-- R1 night/shots/R1_4_ladder_after.jpg — 같은 사다리 방, 기본 빛만 남음(DevLight 끔, 손전등 끔, 평균 3.0)
-- R1 night/shots/R1_5_classroom_c4_tint.jpg — 같은 교실이 시험용 신호로 초록으로 물든 동안(DevLight 끔, 평균 16.1)
-- R1 night/shots/R1_6_classroom_flashlight.jpg — 물들임이 끝난 교실을 손전등으로 봄(DevLight 끔, 평균 46.3)
-- M2 night/shots/M2_1_boxes_without_model.jpg — 1-3 교실, 모델이 없을 때의 상자 대역과 이름표(DevLight 켬)
-- M2 night/shots/M2_2_test_templates.jpg — 같은 자리·같은 카메라, 시험용 템플릿을 넣었을 때. 노란 판이 앞이고 이름표가 없다(DevLight 켬)
-- M2 night/shots/M2_3_corpse_test_template.jpg — 시험용 템플릿 시체가 바닥에 누운 모습, 앞이 위(DevLight 켬)
-- B4j night/shots/B4j_1_rush_test_template.jpg — 복도 서쪽 끝에서 지켜보는 모형 급습, 시험용 템플릿(DevLight 켬)
-- B4j night/shots/B4j_2_glimpse_test_template.jpg — 복도 멀리 화면 가운데 오른쪽에 선 원거리 힐끗(소년), 시험용 템플릿(DevLight 켬)
-- B4k night/shots/B4k_3_single_wall_on.jpg — 한 장 벽 (75,24) 뒤 빈 공간의 시험용 회색 판, 화장실에서 손전등을 켜자 밝아짐(DevLight 끔, 끄면 거의 검음)
-- B4k night/shots/B4k_5_double_wall_on.jpg — 두 장 벽 (-30,18) 너머 방, 옆방에서 손전등을 켜자 방 전체가 보임(DevLight 끔, 끄면 거의 검음)
-- B4k night/shots/B4k_7_closed_door_on.jpg — 과학실 안, 복도에서 닫힌 문을 비췄을 때(DevLight 끔, 끄면 거의 검음)
-- B4k night/shots/B4k_8_door_surround_blocked.jpg — 같은 카메라, 문 둘레 벽을 시험용 판으로 가렸을 때. 훨씬 어둡지만 조금 보임(DevLight 끔)
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
-- BT2: 없음.
-- BT3: 없음.
-- BT4: 없음.
-- R1: 없음.
-- M1: 없음.
-- M2: 없음(시험용 템플릿은 Play에서만 만들었다).
-- M3: 없음.
-- B4j: 없음(시험용 템플릿은 Play에서만 만들었다).
-- B4k: 없음(시험용 판은 Play에서만 만들었다).
-- B4l: 없음(측정용 스크립트는 Play에서만 만들었다).
