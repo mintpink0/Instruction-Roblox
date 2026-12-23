@@ -19,7 +19,7 @@
 - [x] BT4 이월·1일차 0%·재시작 복원 연결 — 유니티 `_Game/Scripts/Direction/NightRun.Battery.cs`의 `BeginBattery`, `NightRun.cs` 410~420행(스냅샷에 싣는 것)과 806~821행(재시작 때 `RaiseTo`), `night/notes/B4h.md` 「고칠 때 주의」. `BatteryService.ResetNight`를 밤 시작에 그대로 부르면 안 된다. 붙잡힘·밤 종료·재시작의 `CancelSwap`(v16)은 유지한다. Play 확인: ① 1일차 0% → 책상에서 주워 갈아 끼우면 켜짐 ② 2일차로 충전·예비 이월 ③ 재시작하면 밤 시작 충전량까지만 올라가고 주운 칸이 스냅샷대로 돌아감 ④ Dev로 3일차부터 바로 시작했을 때의 값이 유니티와 같음.
 - [x] R1 불 꺼진 교실 — 유니티 `_Game/Flow/Presentation/RoomDarkness.cs`의 `DarkRooms`(1-1·1-3 교실)만. 천장 등과 등 표면의 발광을 끄고, C4로 물든 동안만 켠다(`LateUpdate` 455행~, `LightGroup.IsLightTinted`). Roblox는 구운 빛이 없으므로 `BakedScale`은 옮기지 않고 「결정 기록」에 적는다. 등을 켜고 끄는 다른 코드(소등·복도 등·C4)와 겹쳐도 원래 상태로 돌아오는지 확인한다. DevLight 끔으로 1-3 교실과 사다리 방을 전·후 같은 카메라로 찍어 밝기를 잰다(V6: 사다리 방 29.6, 목표는 등을 끈 교실). `BlackoutRooms`(과학실 소등 밝기)는 사용자 결정 전이라 건드리지 않는다.
 - [x] M1 나머지 몹 모델 내보내기 파일(업로드 안 함) — 도구와 `mob.dummy`는 2026-12-24 낮에 끝났다(「인계 메모」). 모드 파일 `%TEMP%/nightduty_rbx_fix_mode.txt`에 `mobs mob.dummy.stand mob.boy …`처럼 적고 `nightduty_rbx_fix2.cs`를 `eval_file`로 실행한다. 대상은 `_Game/Resources/StandIns/`의 나머지 `mob.*`. 프리팹마다 놓인 자세가 달라 파일은 프리팹별로 만든다(메시·자세가 모두 같으면 한 번만). 파일마다 `tools/check_mob_glb.py`로 뼈 수·가중치 합(1)·자세 오차(0에 가까움)·메시 하나 2만 삼각형 미만을 확인한다. 나무(`mob.tree`·`mob.humantree`)는 메시가 여러 개이고 재질의 발광·투명 처리를 따로 본다(유니티 `StandInFactory.KillGlow`). 뼈에 꺼진 렌더러·보조 메시가 있으면 표에 적는다. 끝나면 모드 파일을 `books`로 되돌린다. 요약은 `export/mob__manifest.json`(프리팹 → 파일, 삼각형·뼈 수, 키, 뼈 이름)과 `night/notes/M1.md`(업로드할 파일 목록).
-- [ ] M2 모델 불러오는 코드(모델 없으면 상자) — 올린 모델의 구조와 방향은 「인계 메모」의 실측을 따른다(에셋을 밤에 불러오지는 않는다). `DirectionController.buildStandIn`이 `ReplicatedStorage.StandInModels.<대역 이름>`을 찾고, 없으면 지금의 상자를 그대로 쓴다. 이미 있는 연출이 `PrimaryPart`(`Body`)를 움직이므로 `Body`는 보이지 않는 이동용 파트로 남기고 모델을 거기에 붙인다. `Body`의 투명도·색을 직접 바꾸는 곳(`BoyHeadBang`·`CorpseScene`·`HumanTree`·`MannequinRush`·`DistantGlimpse` 등)을 찾아 모델에도 적용되는 함수 하나로 모은다. 모델이 있으면 「[임시]」 이름표를 붙이지 않는다. 서버의 판정 상자는 바꾸지 않는다. 테스트: 시험용 템플릿을 잠깐 만들어 붙는 자리·숨김·정리를 확인하고 지운다. 템플릿이 없을 때 지금과 같은지도 본다. 저장본에 시험용 템플릿을 남기지 않는다.
+- [x] M2 모델 불러오는 코드(모델 없으면 상자) — 올린 모델의 구조와 방향은 「인계 메모」의 실측을 따른다(에셋을 밤에 불러오지는 않는다). `DirectionController.buildStandIn`이 `ReplicatedStorage.StandInModels.<대역 이름>`을 찾고, 없으면 지금의 상자를 그대로 쓴다. 이미 있는 연출이 `PrimaryPart`(`Body`)를 움직이므로 `Body`는 보이지 않는 이동용 파트로 남기고 모델을 거기에 붙인다. `Body`의 투명도·색을 직접 바꾸는 곳(`BoyHeadBang`·`CorpseScene`·`HumanTree`·`MannequinRush`·`DistantGlimpse` 등)을 찾아 모델에도 적용되는 함수 하나로 모은다. 모델이 있으면 「[임시]」 이름표를 붙이지 않는다. 서버의 판정 상자는 바꾸지 않는다. 테스트: 시험용 템플릿을 잠깐 만들어 붙는 자리·숨김·정리를 확인하고 지운다. 템플릿이 없을 때 지금과 같은지도 본다. 저장본에 시험용 템플릿을 남기지 않는다.
 - [ ] M3 몹 자세·움직임 자료(코드 수정 없음) — 낮에 업로드한 뒤 움직임을 옮길 자료를 만든다. ① 유니티가 코드로 움직이는 것: `_Game/Flow/Direction/ProceduralIdle.cs`·`BoyHeadBang.cs`·`DoorDuck.cs`·`TreeHeads.cs`, `_Game/Scripts/Direction/FixedMobStare.cs`가 어느 뼈를 어떤 축·각도 범위로 돌리는지 ② 클립으로 움직이는 것(`*.loop`·`*.walk`·`Wind_Sway_6s`)의 길이·뼈 수·키 수 ③ 대역마다 「코드로 뼈를 돌림 / 클립을 옮겨야 함 / 몸 전체 이동이면 충분」 중 무엇이 맞는지. `night/notes/M3.md`에 표로 적고, 다음 단계 나누기 제안을 5줄 이내로 붙인다.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
@@ -31,9 +31,13 @@
 - **복사본 v19(2026-12-24, BT3 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v18과 다른 것은 Battery 355(+16)뿐, 콘솔 오류 0.
 - **복사본 v20(2026-12-24, BT4 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v19와 다른 것은 Battery 376(+21)·Sensor 63(−2, 교체 취소 때 예비를 돌려주던 검사 3개를 1개로 바꿈)뿐, 콘솔 오류 0.
 - **복사본 v21(2026-12-24, R1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v20과 다른 것은 DirectionFx 70(+11)뿐, 콘솔 오류 0.
+- **복사본 v22(2026-12-24, M2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v21과 다른 것은 DirectionFx 112(+42)뿐, 콘솔 오류 0.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **M2(2026-12-24) → M3·업로드:** 붙이는 코드는 클라 `StandInModel`(`Attach`·`Fit`·`Vanish`·`SetHidden`), 이름 짝과 상자 중심은 생성 파일 `Shared/StandInModelInfo`. 올린 뒤 할 일은 `night/notes/M2.md`(폴더 `ReplicatedStorage.StandInModels`에 이름만 맞춰 넣으면 붙는다).
+- M2: 확인은 파트로 만든 시험용 템플릿으로만 했다. 진짜 올린 모델(뼈·`SurfaceAppearance`)로는 붙여 보지 않았다. 특히 나무처럼 배율이 바뀔 때 `ScaleTo`가 뼈까지 맞게 줄이는지 먼저 본다.
+- M2 → M3: 뼈는 `대역 모델.Visual` 아래에 있다. 머리 박기(`BoyHeadBang`)는 아직 몸 전체를 숙이고, 머리 위치도 상자 기준이다.
 - **M1(2026-12-24) → M2:** 대역 이름과 파일의 짝은 `export/mob__manifest.json`의 `prefab` → `use`. 여러 대역이 한 모델을 나눠 쓴다: `mob.blackman`(glimpse·finale 포함), `mob.duck`(windowman), `mob.girl`(girl.stand), `mob.legs`(`mob.corpse`도, 유니티 `CorpseDrop.SourceStandIn`). M2에서 이름 짝 표가 필요하다.
 - M1: 메시가 여러 개인 모델이 있다(duck 3, girl 2, tree 2). 숨김·색은 MeshPart 전부에 적용해야 한다.
 - M1: 원점은 프리팹 원점이다. `mob.boy`는 몸 아래가 0.116m 위, `mob.legs`는 -0.966~0.684m(천장 자리 기준)이라 상자 아랫면에 맞추면 어긋난다.
@@ -117,8 +121,13 @@
 - **M1(2026-12-24):** 나머지 `mob.*` 13개를 뼈대 있는 GLB로 내보냈다. 겹치는 4개와 쓰는 곳을 못 찾은 `mob.humantree`를 빼면 새로 올릴 파일은 8개다(`night/notes/M1.md`).
   - GLB 검사 14개(기존 `mob.dummy` 포함) 모두 통과. 씬 dirty 없음, 유니티 콘솔 오류 0. rbx_check·RunAllTests는 돌리지 않았다(Studio·`src` 변경 없음).
   - 저장 안 함(복사본 v21 그대로). 업로드 안 함, Roblox에서의 모습은 확인 전.
+- **M2(2026-12-24):** 대역에 올린 모델을 붙이는 `StandInModel`을 만들었다. 모델이 없으면 지금의 상자와 「[임시]」 이름표 그대로다. `Body`는 투명한 이동용 파트로 남고, 숨기는 코드 3곳을 함수로 모았다.
+  - Play에서 시험용 템플릿으로 모형·소년·노란 얼굴 세우기, 머리 박기와 놀람, 시체 낙하, 현관 나무 크기(2.17m), 새 밤의 정리를 확인. 실제 조우가 아니라 신호를 직접 보내 세운 것이 많다. 모형 급습·원거리 힐끗은 장면으로 보지 않았다. `RunAllTests` 12종 실패 0(DirectionFx 112) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
+  - 저장: 복사본 **v22**(시험용 템플릿은 저장본에 없음).
 
 ## 결정 기록
+- M2: 시체를 눕히는 방향은 유니티 `CorpseDrop.Spawn`의 회전 계산을 그대로 따랐다. 계산하면 발이 플레이어 쪽인데 유니티 주석은 「머리가 플레이어 쪽」이라고 적혀 있다(유니티 화면으로는 확인하지 않음). 주석대로가 맞으면 `StandInModel.CorpseOrigin`만 뒤집는다.
+- M2: 프리팹 원점은 올린 모델에 남지 않아, GLB에서 잰 상자 중심으로 되찾는다. 숫자는 새 도구 `tools/mob_model_info.py`가 만든다. 나무 배율은 유니티처럼 길이 ÷ `ModelHeight`(2.8m)다.
 - M1: `mob.tree`의 꺼진 보조 메시(`GazeFx` 아래 2개)는 유니티에서도 보이지 않아 파일에서 뺐다. `mob.humantree`는 파일만 만들고 업로드 목록에서는 보류로 두었다.
 - R1: 구운 빛 배수(`BakedScale`)는 옮기지 않았다(Roblox에는 구운 빛이 없다). 그래서 손전등 없는 교실이 유니티보다 더 어두울 수 있다(유니티 화면과 비교하지 않음).
 - R1: 등 표면 발광 끄기와 물든 동안의 붉은 발광(`RedGlow`)도 옮기지 않았다. Roblox 등에는 발광 맵이 없어(두 교실의 등 파트에서 확인) 빛을 끄면 표면도 어두워진다.
@@ -149,6 +158,9 @@
 - R1 night/shots/R1_4_ladder_after.jpg — 같은 사다리 방, 기본 빛만 남음(DevLight 끔, 손전등 끔, 평균 3.0)
 - R1 night/shots/R1_5_classroom_c4_tint.jpg — 같은 교실이 시험용 신호로 초록으로 물든 동안(DevLight 끔, 평균 16.1)
 - R1 night/shots/R1_6_classroom_flashlight.jpg — 물들임이 끝난 교실을 손전등으로 봄(DevLight 끔, 평균 46.3)
+- M2 night/shots/M2_1_boxes_without_model.jpg — 1-3 교실, 모델이 없을 때의 상자 대역과 이름표(DevLight 켬)
+- M2 night/shots/M2_2_test_templates.jpg — 같은 자리·같은 카메라, 시험용 템플릿을 넣었을 때. 노란 판이 앞이고 이름표가 없다(DevLight 켬)
+- M2 night/shots/M2_3_corpse_test_template.jpg — 시험용 템플릿 시체가 바닥에 누운 모습, 앞이 위(DevLight 켬)
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
@@ -157,3 +169,4 @@
 - BT4: 없음.
 - R1: 없음.
 - M1: 없음.
+- M2: 없음(시험용 템플릿은 Play에서만 만들었다).

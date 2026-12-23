@@ -162,6 +162,104 @@ local function run()
 		light.Parent:Destroy()
 	end
 
+	-- 10. 대역 모델 붙이기(StandInModel): 시험용 템플릿으로 자리·배율·숨김·시체 방향·없을 때를 본다. 끝나면 지운다.
+	local Stand = require(Controllers.StandInModel)
+	local Info = require(RS.Shared.StandInModelInfo)
+	for name, shared in Info.Alias do
+		eq("stand 상자 있음 " .. name, Info.Box[shared] ~= nil, true)
+	end
+	local function where(label, got, exp)
+		check(label, (got - exp).Magnitude < 0.01, ("%s ~= %s"):format(tostring(got), tostring(exp)))
+	end
+	local function newStand(at, size)
+		local model = Instance.new("Model")
+		local body = Instance.new("Part")
+		body.Name, body.Anchored, body.Size, body.CFrame = "Body", true, size, at
+		body.CanCollide = false
+		body.Parent = model
+		model.PrimaryPart = body
+		model.Parent = workspace
+		return model, body
+	end
+	Stand.StoreName = "StandInModelsTest" -- 실제 모델이 있어도 건드리지 않는다
+	local at = CFrame.new(0, 500, 0) * CFrame.Angles(0, 0.7, 0)
+	local plain, plainBody = newStand(at, Vector3.new(2, 6, 2))
+	eq("stand 모델 없으면 상자", Stand.Attach(plain, "mob.tree", 1, CFrame.new(0, -3, 0)), false)
+	eq("stand 상자 그대로 보임", plainBody.Transparency, 0)
+	eq("stand 상자에 붙은 것 없음", #plain:GetDescendants(), 1)
+	plain:Destroy()
+
+	local store = Instance.new("Folder")
+	store.Name = Stand.StoreName
+	local ok, err = pcall(function()
+		local function template(name) -- 상자를 위·아래 두 파트로 나눠 원점과 다른 자리·방향에 둔다
+			local box = Info.Box[name]
+			local m = Instance.new("Model")
+			m.Name = name
+			local frame = CFrame.new(40, 20, -30) * CFrame.Angles(0, 1.1, 0)
+			for i, y in { 0.25, -0.25 } do
+				local p = Instance.new("Part")
+				p.Name, p.Anchored = "시험" .. i, true
+				p.Size = Vector3.new(box.Size.X, box.Size.Y / 2, box.Size.Z)
+				p.CFrame = frame * CFrame.new(0, box.Size.Y * y, 0)
+				p.Parent = m
+			end
+			m.Parent = store
+			return box
+		end
+		local tree, legs = template("mob.tree"), template("mob.legs")
+		store.Parent = RS
+
+		local model, body = newStand(at, Vector3.new(3, 10, 3))
+		eq("stand 붙음", Stand.Attach(model, "mob.tree", 1, CFrame.new(0, -5, 0)), true)
+		local top, low = model.Visual["시험1"], model.Visual["시험2"]
+		local function middle()
+			return (top.Position + low.Position) / 2
+		end
+		eq("stand Body 안 보임", body.Transparency, 1)
+		where("stand 자리", middle(), at * CFrame.new(0, -5, 0) * tree.Center)
+		where("stand 방향", top.CFrame.LookVector, at.LookVector)
+		where("stand 위쪽", top.CFrame.UpVector, Vector3.yAxis)
+		eq("stand 충돌·질의 없음", top.CanCollide or top.CanQuery or top.CanTouch, false)
+
+		local moved = CFrame.new(20, 510, 5) * CFrame.Angles(0.4, 2, 0)
+		model:PivotTo(moved)
+		where("stand PivotTo 따라옴", middle(), body.CFrame * CFrame.new(0, -5, 0) * tree.Center)
+		body.CFrame = at -- 나무·시체는 Body를 바로 옮긴다
+		where("stand Body.CFrame 따라옴", middle(), at * CFrame.new(0, -5, 0) * tree.Center)
+		body.Size = Vector3.new(1.5, 5, 1.5)
+		Stand.Fit(model, 0.5, CFrame.new(0, -2.5, 0))
+		where("stand 절반 크기", top.Size, Vector3.new(tree.Size.X, tree.Size.Y / 2, tree.Size.Z) / 2)
+		where("stand 절반 자리", middle(), at * CFrame.new(0, -2.5, 0) * (tree.Center / 2))
+		where("stand 절반 때 Body 그대로", body.Position, at.Position)
+
+		local hidden = {}
+		Stand.SetHidden(model, true, hidden)
+		eq("stand 숨김 위", top.LocalTransparencyModifier, 1)
+		eq("stand 숨김 아래", low.LocalTransparencyModifier, 1)
+		Stand.SetHidden(model, false, hidden)
+		eq("stand 숨김 풀림", top.LocalTransparencyModifier + low.LocalTransparencyModifier, 0)
+		eq("stand 숨김 풀려도 Body 안 보임", body.Transparency, 1)
+		Stand.Vanish(model)
+		eq("stand 사라짐", top.Transparency + low.Transparency, 2)
+		model:Destroy()
+		eq("stand 정리", top.Parent == nil and #workspace:GetPartBoundsInRadius(at.Position, 30) == 0, true)
+
+		-- 시체 = mob.legs를 상자에 맞춰 눕힘: 발(모델 아래)이 상자 +X, 앞이 +Y
+		local corpse, cbody = newStand(at, Vector3.new(6, 1.2, 1.8))
+		eq("stand 시체는 mob.legs", Stand.Attach(corpse, "mob.corpse", 1, Stand.CorpseOrigin("mob.corpse", 1)), true)
+		top, low = corpse.Visual["시험1"], corpse.Visual["시험2"]
+		where("stand 시체 가운데", middle(), cbody.Position)
+		where("stand 시체 발 쪽", -top.CFrame.UpVector, cbody.CFrame.RightVector)
+		where("stand 시체 앞", top.CFrame.LookVector, cbody.CFrame.UpVector)
+		eq("stand 시체 움직임의 중심", cbody.AssemblyRootPart, cbody)
+		corpse:Destroy()
+		eq("stand 템플릿 그대로", #store["mob.legs"]:GetChildren() == 2 and legs.Size.Y > 0, true)
+	end)
+	check("stand 오류 없음", ok, tostring(err))
+	store:Destroy()
+	eq("stand 시험용 템플릿 지움", RS:FindFirstChild(Stand.StoreName) == nil, true)
+
 	return { pass = pass, fail = fail, lines = lines }
 end
 

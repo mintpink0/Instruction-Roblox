@@ -23,6 +23,7 @@ local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local ViolationScare = require(script.Parent.ViolationScare)
 local ScreenFx = require(script.Parent.ScreenFx)
+local StandInModel = require(script.Parent.StandInModel)
 
 local T = CoreData.Encounter.Tree
 local STARE = CoreData.Encounter.TreeStare
@@ -266,6 +267,7 @@ local function applyLength()
 	local body = model.PrimaryPart
 	body.Size = shape.Size * k / UnityFrame.MetersPerStud
 	body.CFrame = pivot * CFrame.new(0, S(shape.CenterY * k), 0)
+	StandInModel.Fit(model, math.max(0.01, length / T.ModelHeight), CFrame.new(0, -S(shape.CenterY * k), 0))
 end
 
 local function clearModel()

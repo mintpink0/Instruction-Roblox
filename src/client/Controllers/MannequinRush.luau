@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UnityFrame = require(Shared.UnityFrame)
 local SensingRules = require(Shared.Core.SensingRules)
 local FlashlightController = require(script.Parent.FlashlightController)
+local StandInModel = require(script.Parent.StandInModel)
 
 local S, M = UnityFrame.ToStuds, UnityFrame.ToMeters
 local UP = Vector3.yAxis
@@ -128,13 +129,7 @@ end
 
 local function vanish(self)
 	self.phase = "Done"
-	for _, d in self.model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Transparency = 1
-		elseif d:IsA("BillboardGui") then
-			d.Enabled = false
-		end
-	end
+	StandInModel.Vanish(self.model)
 end
 
 local function fire(self, through)

@@ -4,7 +4,8 @@
 	대역을 알아보면(화면 안쪽 · 가림 없음 · 이어서) 서버에 "seen"을 보낸다.
 	대면 소리에 strike가 붙어 오면 그 순간(대상을 똑바로 본 뒤) 화면 효과(ScreenFx)·점프스케어(EncounterImpact)를 낸다.
 	걷기(DirectionWalker) · 걷는 소녀에게 다가가면 위반 놀람(ScareOnApproach → ViolationScare) · 모형 급습(MannequinRush).
-	임시: 대역 = 상자(StandInShapes) · 소리 표가 비어 있으면 출력 창에 키를 찍는다 · 등이 없는 방의 소등은 안에 있는 동안 화면을 어둡게.
+	대역 = 올린 모델(StandInModel), 없으면 임시 상자(StandInShapes).
+	임시: 소리 표가 비어 있으면 출력 창에 키를 찍는다 · 등이 없는 방의 소등은 안에 있는 동안 화면을 어둡게.
 ]]
 
 local Players = game:GetService("Players")
@@ -20,6 +21,7 @@ local EncounterScripts = require(Shared.Core.EncounterScripts)
 local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local DirectionSounds = require(Shared.DirectionSounds)
+local StandInModel = require(script.Parent.StandInModel)
 local FlashlightController = require(script.Parent.FlashlightController)
 local CorpseScene = require(script.Parent.CorpseScene)
 local FootstepScene = require(script.Parent.FootstepScene)
@@ -153,6 +155,14 @@ local function buildStandIn(standIn, cframe, scale)
 	body.Parent = model
 	model.PrimaryPart = body
 
+	model.Parent = folder
+	local origin = if standIn == EncounterScripts.CorpseStandIn
+		then StandInModel.CorpseOrigin(standIn, scale)
+		else CFrame.new(0, -S(shape.CenterY * scale), 0)
+	if StandInModel.Attach(model, standIn, scale, origin) then
+		return model
+	end
+
 	local tag = Instance.new("BillboardGui") -- 임시: 어떤 대역인지 알아보게
 	tag.Size = UDim2.fromOffset(140, 18)
 	tag.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 0.5, 0)
@@ -164,8 +174,6 @@ local function buildStandIn(standIn, cframe, scale)
 	label.Text = "[임시] " .. standIn
 	label.Parent = tag
 	tag.Parent = body
-
-	model.Parent = folder
 	return model
 end
 
@@ -445,16 +453,6 @@ local function startWalk(data)
 	}
 end
 
-local function vanishModel(model)
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Transparency = 1
-		elseif d:IsA("BillboardGui") then
-			d.Enabled = false
-		end
-	end
-end
-
 local function updateWalkers(camera, dt)
 	for model, w in walkers do
 		if not model.Parent then
@@ -468,7 +466,7 @@ local function updateWalkers(camera, dt)
 			if k >= 1 then
 				w.arrived = true
 				if w.vanish then
-					vanishModel(model)
+					StandInModel.Vanish(model)
 				end
 				if w.destroyOnArrive then
 					walkers[model] = nil
@@ -497,7 +495,7 @@ end
 -- 소년 위반 놀람: 덮친 뒤 쓰러진 동안 암전, 그사이 소년은 증발(DirectionStage.OnBoyWatchedToEnd · ViolationScare.BoyFlee).
 local function boyScare(model)
 	return ViolationScare.Play(model, BOY_FACE, ProgramCatalog.BoyBang, function()
-		vanishModel(model)
+		StandInModel.Vanish(model)
 	end, true)
 end
 
