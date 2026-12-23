@@ -11,7 +11,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- B3: 조우에 맞춘 점검 보정/묶기·차례에 풀기·조우 앞 근무 지시·유도 문자·03:30 붙듦 — NightRunLeads.luau.
 -- 경비실 버티기 · 현관 나무 응시 · 5일차 피날레 판정 — NightRunCamp.luau(피날레 연출은 아직 없어 구동기가 열지 않는다).
 -- 역설·변조 — NightRunParadox.luau, 회피 불가 역설(재입실 금지 공간 = self.Unavoidable.Banned) — NightRunUnavoidable.luau.
--- 그 밤 배터리 자리 — NightRunBattery.luau.
+-- 손전등 배터리·놓인 자리·책상 물품 —NightRunBattery.luau.
 -- 시계는 NightRun이 갖지 않는다. 구동기가 분을 돌려주는 함수(clockMinutes)를 BeginNight에 넘긴다(모르면 -1).
 -- Core라서 Roblox 서비스·월드를 참조하지 않는다. 공간(CurrentSpace)은 센서 쪽이 NoteSpace로 알려 준다.
 local Vocabulary = require(Shared.Vocabulary)
@@ -204,6 +204,9 @@ function NightRun:_snapshotParts()
 	if self.Final then table.insert(parts, self.Final) end -- 유니티 SnapshotParts: Board, _finalBook, _orders, …
 	if self.Orders then table.insert(parts, self.Orders) end
 	if self.Duties then table.insert(parts, self.Duties) end
+	if self.Battery then table.insert(parts, self.Battery) end
+	if self.BatteryPlan then table.insert(parts, self.BatteryPlan) end
+	if self.DeskKit then table.insert(parts, self.DeskKit) end
 	table.insert(parts, self._tallies)
 	return parts
 end
@@ -561,6 +564,7 @@ function NightRun:RestartAfterCapture()
 	self.Bands:RestoreReached(from:ReachedCopy())
 	self.Ledger:RestoreFromSnapshot(from)
 	from:RestoreParts(self:_snapshotParts())
+	if self.Battery then self.Battery:RaiseTo(self.NightStartCharge) end -- 가득이 아니라 밤 시작 충전량까지(예비·칸은 스냅샷 그대로)
 	self:_paradoxAfterRestore(from)
 	self:_dutiesAfterRestore()
 

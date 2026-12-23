@@ -162,6 +162,7 @@ function NightService.Begin(player, day, seed)
 	placeAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
+	BatteryService.Bind(player, e.run) -- 1일차 0%, 그 뒤는 전날 충전량·예비 이월(NightRunBattery)
 	DoorService.ResetAll() -- 새 밤 = 유니티의 근무 씬 다시 열기. 연출 정리(clearAll의 문 닫기·재잠금)가 끝난 뒤에 덮는다. Restart에서는 부르지 않는다.
 	pushOrders(player, e.run) -- 지난 밤의 목록을 비운다
 	pushLog(player, e)
@@ -181,6 +182,7 @@ function NightService.Restart(player)
 	if not e then return nil end
 	BatteryService.CancelSwap(player)
 	local result = e.run:RestartAfterCapture()
+	BatteryService.Sync(player) -- 스냅샷에서 되돌린 충전량·예비·책상 손전등
 	if result.StartMinute >= 0 then
 		e.real = NightClock.RealSecondsAt(result.StartMinute, e.day)
 		placeAtStart(player)

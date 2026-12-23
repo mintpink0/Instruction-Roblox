@@ -1,5 +1,4 @@
 -- 손전등 배터리 Core 테스트(BT1). 유니티 Tests/EditMode/BatteryTests.cs 이식 + 골든(CoreGolden.inspection.battery).
--- NightRun을 거치는 유니티 테스트 3개(재시작 되돌리기·다음 밤 이월·배터리 꺼짐)는 밤 연결(BT4) 때 옮긴다. 여기서는 스냅샷 부품만 NightSnapshot 방식으로 확인한다.
 -- 사용: require(ServerStorage.DevTools.BatteryTests).run()
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
@@ -16,6 +15,7 @@ local NightRun = require(Server.NightRun)
 local MapData = require(Shared.MapData)
 local BatterySpots = require(Shared.BatterySpots)
 local Vocabulary = require(Shared.Core.Vocabulary)
+local NightClock = require(Shared.Core.NightClock)
 local G = require(script.Parent.CoreGolden)
 
 local pass, fail, lines = 0, 0, {}
@@ -237,29 +237,34 @@ local function suiteStash()
 
 	local run = NightRun.new(nil, 7)
 	run:BeginNight(1, function() return 0 end)
-	check("꺼져 있으면 계획 없음", run.BatteryPlan == nil and not run:FillBatteryPlan(list) and not run:TakeBattery(list[1].Id, false))
+	check("꺼져 있으면 계획 없음", run.BatteryPlan == nil and not run:FillBatteryPlan(list) and not run:TakeBattery(list[1].Id))
+	check("꺼져 있으면 배터리 없음·기본 사거리", run.Battery == nil and run:HasFlashlight() and Rules.BeamRange(nil) == SensingRules.BeamRange)
 	run.BatteryEnabled = true
 	run:BeginNight(1, function() return 0 end)
 	check("한 번만 채움", run:FillBatteryPlan(list) and not run:FillBatteryPlan(list))
 	local first = run.BatteryPlan.Placed
 	eq("1일차 놓인 수", #first, Rules.PlacedOn(1))
-	check("주머니가 차면 못 집음", not run:TakeBattery(first[1], true) and run.BatteryPlan:Holds(first[1]))
-	check("한 번만 집음", run:TakeBattery(first[1], false) and not run:TakeBattery(first[1], false))
+	run.Battery:DebugSet(0, Rules.PocketMax)
+	check("주머니가 차면 못 집음", not run:TakeBattery(first[1]) and run.BatteryPlan:Holds(first[1]))
+	run.Battery:DebugSet(0, 0)
+	check("한 번만 집음", run:TakeBattery(first[1]) and not run:TakeBattery(first[1]) and run.Battery.Spare == 1)
 	run:BeginNight(2, function() return 0 end)
 	run:FillBatteryPlan(list)
 	for _, id in run.BatteryPlan.Placed do check(`전날 칸을 피함/{id}`, table.find(first, id) == nil) end
 
-	-- BT3: 책상 물품. 보통 밤에는 놓이지 않고, Dev로 놓은 1일차에만 손전등이 책상에 있다.
-	check("2일차 책상 안 놓음", run:HasFlashlight() and not run:DebugPlaceDesk() and run.DeskKit == nil)
-	check("책상 없음/줍기 거절", not run:PickUpFlashlight() and not run:TakeDeskBattery(false))
+	-- 책상 물품: 1일차에만 놓이고, 그날은 0%로 시작한다.
+	check("2일차 책상 안 놓음", run:HasFlashlight() and not run:DebugPlaceDesk() and not run.DeskKit.FlashlightOnDesk)
+	check("책상 없음/줍기 거절", not run:PickUpFlashlight() and not run:TakeDeskBattery())
 	run:BeginNight(1, function() return 0 end)
-	check("보통 1일차는 손전등 있음", run:HasFlashlight() and run.DeskKit == nil)
-	check("책상 놓음", run:DebugPlaceDesk() and not run:HasFlashlight())
+	check("1일차는 책상에 손전등·0%·예비 0", not run:HasFlashlight() and run.Battery.Charge == 0 and run.Battery.Spare == 0)
 	check("책상 손전등 한 번", run:PickUpFlashlight() and run:HasFlashlight() and not run:PickUpFlashlight())
-	check("책상 배터리/주머니 참", not run:TakeDeskBattery(true) and run.DeskKit.BatteryCount == Rules.DeskBatteries)
-	check("책상 배터리/둘", run:TakeDeskBattery(false) and run:TakeDeskBattery(false) and not run:TakeDeskBattery(false))
+	run.Battery:DebugSet(0, Rules.PocketMax)
+	check("책상 배터리/주머니 참", not run:TakeDeskBattery() and run.DeskKit.BatteryCount == Rules.DeskBatteries)
+	run.Battery:DebugSet(0, 0)
+	check("책상 배터리/둘", run:TakeDeskBattery() and run:TakeDeskBattery() and not run:TakeDeskBattery() and run.Battery.Spare == 2)
+	check("Dev 다시 놓기", run:DebugPlaceDesk() and not run:HasFlashlight())
 	run:BeginNight(2, function() return 0 end)
-	check("다음 밤은 책상 빔", run.DeskKit == nil)
+	check("다음 밤은 책상 빔", run:HasFlashlight() and not run.DeskKit:BatteryOnDesk())
 
 	local desk = MapData.DeskKit
 	eq("책상 배터리 자리", #desk.Batteries, Rules.DeskBatteries)
@@ -287,11 +292,71 @@ local function suiteStash()
 	check("비추면 늘 빛남", (Rules.GlintFor(true, 1, 0)) >= 0.014)
 end
 
+-- BT4: 유니티 BatteryTests의 NightRun 테스트(재시작 되돌리기·다음 밤 이월)와 체크포인트·1일차 재시작.
+local function suiteNight()
+	local minute = 30
+	local function clock() return minute end
+	local function newRun()
+		local run = NightRun.new(nil, 11)
+		run.BatteryEnabled = true
+		return run
+	end
+	local function restart(run)
+		run:CaptureByEncounter(Vocabulary.FearAxis.Illuminance, "battery.test")
+		check("붙잡힘", run:IsCaptured())
+		return run:RestartAfterCapture().Kind
+	end
+	local Kind = Vocabulary.RestartKind
+
+	local run = newRun()
+	run:BeginNight(2, clock)
+	check("전날 없으면 100%·예비 0", run.Battery.Charge == 1 and run.Battery.Spare == 0 and run:HasFlashlight())
+	run:FillBatteryPlan(Caches(8, 0))
+	local plan = run.BatteryPlan
+	local first = plan.Placed[1]
+	check("재시작/줍기", run:TakeBattery(first) and run.Battery.Spare == 1)
+	run.Battery:Drain(100)
+	eq("재시작/밤 시작으로", restart(run), Kind.FromNightStart)
+	check("재시작/자리 그대로·칸에 돌아옴", run.BatteryPlan == plan and plan:Holds(first))
+	check("재시작/충전·예비", run.Battery.Charge == 1 and run.Battery.Spare == 0)
+
+	run = newRun()
+	run:BeginNight(1, clock)
+	run:PickUpFlashlight()
+	run:TakeDeskBattery()
+	run.Battery:Swap()
+	restart(run)
+	check("1일차 재시작/책상으로·0%", not run:HasFlashlight() and run.DeskKit.BatteryCount == Rules.DeskBatteries and run.Battery.Charge == 0 and run.Battery.Spare == 0)
+	run.Battery:DebugSet(0.4, 1)
+	local carried = run.Battery.Charge
+	run:BeginNight(2, clock)
+	check("이월", run.Battery.Charge == carried and run.Battery.Spare == 1 and run.NightStartCharge == carried)
+	run.Battery:Drain(500)
+	restart(run)
+	eq("이월/재시작은 밤 시작까지", run.Battery.Charge, carried)
+	check("이월/칸은 아직 안 채움", not run.BatteryPlan.Filled)
+
+	-- 체크포인트: 서명 때가 더 적으면 밤 시작 충전량까지, 더 많으면 서명 때 그대로. 예비는 서명 때.
+	for _, c in { { 0.1, carried }, { 0.75, 0.75 } } do
+		run = newRun()
+		run:BeginNight(2, clock)
+		run.Battery:DebugSet(0.4, 0)
+		run:BeginNight(3, clock)
+		run.Battery:DebugSet(c[1], 2)
+		minute = NightClock.RelaxStart + 1
+		check("서명", run:SignCheckpoint())
+		run.Battery:DebugSet(0, 0)
+		eq("체크포인트/종류", restart(run), Kind.FromCheckpoint)
+		check(`체크포인트/{c[1]}`, run.Battery.Charge == c[2] and run.Battery.Spare == 2, run.Battery.Charge)
+		minute = 30
+	end
+end
+
 local BatteryTests = {}
 
 function BatteryTests.run()
 	pass, fail, lines = 0, 0, {}
-	for _, s in { { "charge", suiteCharge }, { "rules", suiteRules }, { "plan", suitePlan }, { "desk", suiteDesk }, { "snapshot", suiteSnapshot }, { "golden", suiteGolden }, { "stash", suiteStash } } do
+	for _, s in { { "charge", suiteCharge }, { "rules", suiteRules }, { "plan", suitePlan }, { "desk", suiteDesk }, { "snapshot", suiteSnapshot }, { "golden", suiteGolden }, { "stash", suiteStash }, { "night", suiteNight } } do
 		local ok, err = pcall(s[2])
 		if not ok then check("오류/" .. s[1], false, tostring(err)) end
 	end

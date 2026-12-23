@@ -16,7 +16,7 @@
 - [x] BT1 배터리 Core 이식(게임에 연결 안 함) — 유니티 `_Game/Scripts/Battery/`의 `FlashlightBattery.cs`·`DeskKit.cs`·`BatteryPlan.cs`·`BatteryRules.cs`와 `_Game/Tests/EditMode/BatteryTests.cs`. 지금 `BatteryService`가 쓰는 규칙 값과 겹치는 것은 새로 만들지 말고 합친다. 부족한 DT 값은 regen-data 절차로. 자리 뽑기(`BatteryPlan`)는 `NetCompat` 난수로 골든 검증(시드 여러 개 × 1~5일차). 새 테스트 모듈 `BatteryTests`를 `RunAllTests`의 `SUITES`에 추가.
 - [x] BT2 배터리 놓는 칸과 줍기 — 유니티 `_Game/Flow/Battery/BatteryStash.cs`(칸 모으기 310~400행 근처, 무게, 라커룸 사물함 풀기, 줍기 조준, 반짝임, 외곽선). Roblox 칸은 `Openables`의 Storage 모델에서 모은다. 유니티의 칸 수·이름과 대조해 다른 것을 `night/notes/BT2.md`에 표로 적는다. 배터리 모양은 임시 파트, 조준은 `DutyController.AimedCard`와 같은 방식(서랍이 같이 닫히지 않게). 주운 칸·주머니 판정은 서버가 한다. 확인: 서랍을 열고 줍기 → 예비 +1, 가득 찼을 때 안내, 닫힌 칸에서는 안 보임. 반짝임이 커서 한 번에 안 끝나면 줍기를 먼저 끝내고 반짝임은 「인계 메모」에 남긴다.
 - [x] BT3 1일차 책상 물품 — 유니티 `_Game/Flow/Battery/DeskStarterKit.cs`. 경비실 책상 위 손전등과 예비 배터리, 줍기, 손전등이 없을 때 켜지지 않음, 비어 있을 때의 안내. 자리는 유니티 책상·모니터 기준 식을 그대로 쓴다. 이 단계에서는 Dev 명령으로만 켜 볼 수 있게 하고 보통 밤에는 켜지 않는다(BT4에서 켬). 전·후 사진을 남긴다.
-- [ ] BT4 이월·1일차 0%·재시작 복원 연결 — 유니티 `_Game/Scripts/Direction/NightRun.Battery.cs`의 `BeginBattery`, `NightRun.cs` 410~420행(스냅샷에 싣는 것)과 806~821행(재시작 때 `RaiseTo`), `night/notes/B4h.md` 「고칠 때 주의」. `BatteryService.ResetNight`를 밤 시작에 그대로 부르면 안 된다. 붙잡힘·밤 종료·재시작의 `CancelSwap`(v16)은 유지한다. Play 확인: ① 1일차 0% → 책상에서 주워 갈아 끼우면 켜짐 ② 2일차로 충전·예비 이월 ③ 재시작하면 밤 시작 충전량까지만 올라가고 주운 칸이 스냅샷대로 돌아감 ④ Dev로 3일차부터 바로 시작했을 때의 값이 유니티와 같음.
+- [x] BT4 이월·1일차 0%·재시작 복원 연결 — 유니티 `_Game/Scripts/Direction/NightRun.Battery.cs`의 `BeginBattery`, `NightRun.cs` 410~420행(스냅샷에 싣는 것)과 806~821행(재시작 때 `RaiseTo`), `night/notes/B4h.md` 「고칠 때 주의」. `BatteryService.ResetNight`를 밤 시작에 그대로 부르면 안 된다. 붙잡힘·밤 종료·재시작의 `CancelSwap`(v16)은 유지한다. Play 확인: ① 1일차 0% → 책상에서 주워 갈아 끼우면 켜짐 ② 2일차로 충전·예비 이월 ③ 재시작하면 밤 시작 충전량까지만 올라가고 주운 칸이 스냅샷대로 돌아감 ④ Dev로 3일차부터 바로 시작했을 때의 값이 유니티와 같음.
 - [ ] R1 불 꺼진 교실 — 유니티 `_Game/Flow/Presentation/RoomDarkness.cs`의 `DarkRooms`(1-1·1-3 교실)만. 천장 등과 등 표면의 발광을 끄고, C4로 물든 동안만 켠다(`LateUpdate` 455행~, `LightGroup.IsLightTinted`). Roblox는 구운 빛이 없으므로 `BakedScale`은 옮기지 않고 「결정 기록」에 적는다. 등을 켜고 끄는 다른 코드(소등·복도 등·C4)와 겹쳐도 원래 상태로 돌아오는지 확인한다. DevLight 끔으로 1-3 교실과 사다리 방을 전·후 같은 카메라로 찍어 밝기를 잰다(V6: 사다리 방 29.6, 목표는 등을 끈 교실). `BlackoutRooms`(과학실 소등 밝기)는 사용자 결정 전이라 건드리지 않는다.
 - [ ] M1 나머지 몹 모델 내보내기 파일(업로드 안 함) — 도구와 `mob.dummy`는 2026-12-24 낮에 끝났다(「인계 메모」). 모드 파일 `%TEMP%/nightduty_rbx_fix_mode.txt`에 `mobs mob.dummy.stand mob.boy …`처럼 적고 `nightduty_rbx_fix2.cs`를 `eval_file`로 실행한다. 대상은 `_Game/Resources/StandIns/`의 나머지 `mob.*`. 프리팹마다 놓인 자세가 달라 파일은 프리팹별로 만든다(메시·자세가 모두 같으면 한 번만). 파일마다 `tools/check_mob_glb.py`로 뼈 수·가중치 합(1)·자세 오차(0에 가까움)·메시 하나 2만 삼각형 미만을 확인한다. 나무(`mob.tree`·`mob.humantree`)는 메시가 여러 개이고 재질의 발광·투명 처리를 따로 본다(유니티 `StandInFactory.KillGlow`). 뼈에 꺼진 렌더러·보조 메시가 있으면 표에 적는다. 끝나면 모드 파일을 `books`로 되돌린다. 요약은 `export/mob__manifest.json`(프리팹 → 파일, 삼각형·뼈 수, 키, 뼈 이름)과 `night/notes/M1.md`(업로드할 파일 목록).
 - [ ] M2 모델 불러오는 코드(모델 없으면 상자) — 올린 모델의 구조와 방향은 「인계 메모」의 실측을 따른다(에셋을 밤에 불러오지는 않는다). `DirectionController.buildStandIn`이 `ReplicatedStorage.StandInModels.<대역 이름>`을 찾고, 없으면 지금의 상자를 그대로 쓴다. 이미 있는 연출이 `PrimaryPart`(`Body`)를 움직이므로 `Body`는 보이지 않는 이동용 파트로 남기고 모델을 거기에 붙인다. `Body`의 투명도·색을 직접 바꾸는 곳(`BoyHeadBang`·`CorpseScene`·`HumanTree`·`MannequinRush`·`DistantGlimpse` 등)을 찾아 모델에도 적용되는 함수 하나로 모은다. 모델이 있으면 「[임시]」 이름표를 붙이지 않는다. 서버의 판정 상자는 바꾸지 않는다. 테스트: 시험용 템플릿을 잠깐 만들어 붙는 자리·숨김·정리를 확인하고 지운다. 템플릿이 없을 때 지금과 같은지도 본다. 저장본에 시험용 템플릿을 남기지 않는다.
@@ -29,9 +29,14 @@
 - **복사본 v17(2026-12-24, BT1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` **12종** 실패 0. v16과 다른 것은 Core 189(새 Core 모듈 3개의 purity 검사 +6)와 새 Battery 250뿐, 콘솔 오류 0.
 - **복사본 v18(2026-12-24, BT2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v17과 다른 것은 Core 191(+2)·Battery 339(+89)뿐, 콘솔 오류 0.
 - **복사본 v19(2026-12-24, BT3 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v18과 다른 것은 Battery 355(+16)뿐, 콘솔 오류 0.
+- **복사본 v20(2026-12-24, BT4 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v19와 다른 것은 Battery 376(+21)·Sensor 63(−2, 교체 취소 때 예비를 돌려주던 검사 3개를 1개로 바꿈)뿐, 콘솔 오류 0.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **BT4(2026-12-24) → R1:** 이제 1일차 밤은 손전등이 책상에 있고 0%다. 1일차에서 손전등이 필요한 촬영은 `DutyAction:FireServer("deskFlashlight")` 뒤 서버에서 `DebugBattery`를 주거나, 2일차 이후로 바로 시작한다(새 Play면 100%).
+- BT4: 충전량·예비의 원본은 `run.Battery`(FlashlightBattery)이고 Player 속성은 표시용이다. 서버에서 값을 바꾸면 `BatteryService.Sync(player)`를 부른다. `BatterySpare` 속성만 바꾸면 덮어써진다. 살아 있는 밤에만 닳는다.
+- BT4: 새 회차 개념이 Roblox에 아직 없다(같은 접속에서 `night 1`을 다시 걸어도 축·전날 칸이 이어짐, 유니티 Dev 일차 이동과 같음). 새 회차를 만들 때 `Battery`·`_batteryYesterday`·`NightStartCharge`도 비운다(유니티 `ResetBattery`).
+- BT4: 붙잡힘은 임시 서버 Script에서 `run:CaptureByEncounter(1, "이름")`, 서명은 `NightClock.RelaxStart + 1`분으로 옮긴 뒤 `run:SignCheckpoint()`.
 - **BT3(2026-12-24) → BT4:** 책상 물품은 `NightRun.DeskKit`(보통 밤은 nil, Dev `desk` → `DebugPlaceDesk`로만 놓임). 켤 때는 `NightRunBattery:_beginBattery`의 `self.DeskKit = nil`을 `DeskKit.new(self.Day)`로 바꾸고(유니티처럼 `BatteryEnabled`일 때만) `_snapshotParts`에 `BatteryPlan`과 함께 싣는다. BatteryTests의 「보통 1일차는 손전등 있음」도 그때 바뀐다.
 - BT3: 화면·서버 판정은 Player 속성 `NoFlashlight`·`DeskFlashlight`·`DeskBatteries`·`BatteriesLeft`를 본다(`DeskStarterService`가 0.1초마다 맞춤). 재시작으로 `DeskKit`이 되돌아오면 모형도 저절로 다시 보인다(코드상, Play 미확인).
 - BT3: 빈 손전등 안내는 `BatteryRules.EmptyHint(player)` 하나로 모았고 `EmptyNoneLeft`도 이어 두었다. BT4에 남은 것은 `_batteryYesterday`를 새 회차에 비우는 것, 충전 0% 시작과 이월.
@@ -94,8 +99,13 @@
 - **BT3(2026-12-24):** 경비실 책상 위 손전등·예비 배터리 2개와 줍기, 손전등이 없을 때 켜기·R 막힘, 빈 손전등 안내를 이식했다. Dev `desk`(F7 버튼 있음)로만 놓이고 보통 밤은 100%·손전등 있음 그대로다.
   - Play에서 실제 [E]·[R]·좌클릭으로 0% → 줍기 → 갈기 → 켜짐까지 확인(표는 `night/notes/BT3.md`). `RunAllTests` 12종 실패 0(Battery 355) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0. 전체 검사 뒤에 F7 버튼 한 줄을 더했고, 그것은 새 Play에서 버튼 표시만 확인했다.
   - 저장: 복사본 **v19**.
+- **BT4(2026-12-24):** 1일차 0%·책상 물품, 충전·예비 이월, 재시작 복원(밤 시작 충전량까지, 주운 칸·책상 물품은 스냅샷대로)을 보통 밤에 켰다. 배터리 상태를 `BatteryService`에서 `NightRun.Battery`로 옮겼다.
+  - Play 확인 4가지 모두 맞음: ① 실제 [E]·[E]·[R]·좌클릭으로 0% → 켜짐 ② 교체 도중 2일차로 넘겨도 0.865·예비 1 이월 ③ 0.8125에서 재시작 → 0.865부터, 주운 칸·예비 복귀(체크포인트·1일차 재시작도 확인) ④ 새 Play에서 3일차 바로 시작 100%·예비 0(유니티 값은 코드로 읽음, 유니티 Play 아님). `RunAllTests` 12종 실패 0(Battery 376) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
+  - 저장: 복사본 **v20**.
 
 ## 결정 기록
+- BT4: 예비는 유니티처럼 다 갈았을 때 쓴다(전에는 시작할 때 빼고 취소하면 돌려줌). 갈고 있는 1.2초 동안 화면의 예비 수가 줄지 않는다. 밤 전·붙잡힘·밤 끝에는 닳지 않고 R도 받지 않는다.
+- BT4: 켜진 채 0%인 밤에 들어오면 안내 없이 끈다(유니티는 씬을 새로 연다). Dev `desk`는 「다시 놓기」로 남겼다.
 - BT3: 빈 손전등 안내는 유니티 순서(손전등 없음 → 예비 → 책상 → 찾기/남은 것 없음)를 통째로 옮겨 보통 밤에도 적용된다. 전에는 예비가 있어도 「찾으십시오」만 떴다. 알림 표시 시간도 임시 4초에서 유니티 DT 값으로 바꿨다.
 - BT3: 손전등 모양은 새로 올리지 않고 맵에 있는 손전등 소품을 서버가 시작할 때 복제해 쓴다(저장본에는 안 남음). `CoreData`·`MapData`는 줄이 추가되기만 해서 확인 없이 반영했다.
 - BT2: 배터리 놓기·줍기는 보통 밤에서 바로 켰다. BT4까지 막아 둔 것은 「1일차 0%」와 이월이고, 줍기만으로는 100% 시작이 바뀌지 않는다.
@@ -112,8 +122,11 @@
 - BT3 night/shots/BT3_1_desk_before.jpg — 경비실 책상, 물품을 놓기 전(DevLight 켬)
 - BT3 night/shots/BT3_2_desk_after.jpg — 같은 책상에 손전등·배터리 2개, 손전등을 겨눠 「[E] 손전등 줍기」(DevLight 켬)
 - BT3 night/shots/BT3_3_picked_empty_hint.jpg — 손전등·배터리 하나를 주운 뒤, 빈 배터리 표시와 「[R] 배터리 갈아 끼우기」(DevLight 켬)
+- BT4 night/shots/BT4_1_day1_empty_desk.jpg — 1일차 시작, 빈 배터리 표시와 책상 손전등 「[E] 손전등 줍기」(DevLight 끔, 손전등 없음이라 어둡다)
+- BT4 night/shots/BT4_2_day1_swapped_light_on.jpg — 같은 책상, 손전등을 줍고 배터리를 갈아 켠 뒤(DevLight 끔)
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
 - BT2: 없음.
 - BT3: 없음.
+- BT4: 없음.

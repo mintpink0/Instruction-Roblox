@@ -1,29 +1,38 @@
--- NightRun에 붙이는 부분: 그 밤 배터리 자리(유니티 NightRun.Battery.cs의 BatteryPlan 쪽).
--- NightRun.luau가 require(...)(NightRun)로 부른다. 칸 모으기·겉모습·줍기 요청은 서비스 쪽이 맡는다(BatteryStashService).
--- 1일차 책상 물품(DeskKit)은 아직 Dev 명령(DebugPlaceDesk)으로만 놓는다. 보통 밤은 DeskKit이 nil이라 처음부터 손전등을 가졌다.
--- 아직 없음(BT4): 1일차에 책상 물품 놓기, 충전량·예비 이월(FlashlightBattery — 지금은 BatteryService가 든다), 스냅샷에 싣기(재시작해도 주운 칸은 빈 채로 남는다).
+-- NightRun에 붙이는 부분: 손전등 배터리·놓인 자리·1일차 책상 물품(유니티 NightRun.Battery.cs).
+-- NightRun.luau가 require(...)(NightRun)로 부른다. 칸 모으기·겉모습·줍기 요청은 BatteryStashService·DeskStarterService, 닳기·갈기는 BatteryService가 맡는다.
+-- Battery·BatteryPlan·DeskKit은 스냅샷에 실린다. 재시작은 되돌린 뒤 충전량을 NightStartCharge까지 올린다(NightRun:RestartAfterCapture).
 local BatteryPlan = require(script.Parent.BatteryPlan)
 local DeskKit = require(script.Parent.DeskKit)
+local FlashlightBattery = require(script.Parent.FlashlightBattery)
 local NetCompat = require(game:GetService("ReplicatedStorage").Shared.Core.NetCompat)
 
 return function(NightRun)
 	function NightRun:_initBattery(seed)
-		self.BatteryEnabled = false -- 게임 구동기(NightService)가 켠다. 꺼져 있으면 BatteryPlan은 nil
+		self.BatteryEnabled = false -- 게임 구동기(NightService)가 켠다. 꺼져 있으면 아래 셋은 nil
+		self.Battery = nil
 		self.BatteryPlan = nil
 		self.DeskKit = nil
+		self.NightStartCharge = 1 -- 이 밤을 시작할 때의 충전량. 재시작은 이보다 낮아지지 않는다
 		self._batterySeed = seed or os.time() % 100000
 		self._batteryYesterday = {}
 	end
 
-	-- 밤 편성 뒤(재시작 제외) 빈 자리 계획을 만든다. 칸은 서비스가 FillBatteryPlan으로 채운다.
+	-- 밤 편성 뒤(재시작 제외): 책상에 손전등이 있는 날은 0%, 그 밖에는 전날 충전량·예비를 이어받는다(전날이 없으면 100%·0).
+	-- 빈 자리 계획의 칸은 서비스가 FillBatteryPlan으로 채운다.
 	function NightRun:_beginBattery()
-		self.BatteryPlan = if self.BatteryEnabled
-			then BatteryPlan.new(self.Day, self._batteryYesterday, NetCompat.NetRandom.new(self._batterySeed * 31 + self.Day))
-			else nil
-		self.DeskKit = nil
+		if not self.BatteryEnabled then
+			self.Battery, self.BatteryPlan, self.DeskKit = nil, nil, nil
+			return
+		end
+		local previous = self.Battery
+		self.Battery = FlashlightBattery.new()
+		self.DeskKit = DeskKit.new(self.Day)
+		if self.DeskKit.FlashlightOnDesk then self.Battery:StartEmpty() else self.Battery:CarryFrom(previous) end
+		self.NightStartCharge = self.Battery.Charge
+		self.BatteryPlan = BatteryPlan.new(self.Day, self._batteryYesterday, NetCompat.NetRandom.new(self._batterySeed * 31 + self.Day))
 	end
 
-	-- 개발자 모드: 1일차 책상 물품을 지금 놓는다(물품이 없는 날이면 false).
+	-- 개발자 모드: 1일차 책상 물품을 다시 놓는다(물품이 없는 날이면 false). 충전량은 그대로.
 	function NightRun:DebugPlaceDesk()
 		if self.BatteryPlan == nil or not self:IsNightActive() or not DeskKit.ForDay(self.Day) then return false end
 		self.DeskKit = DeskKit.new(self.Day)
@@ -39,9 +48,10 @@ return function(NightRun)
 		return self.DeskKit ~= nil and not self:IsCaptured() and self.DeskKit:TakeFlashlight()
 	end
 
-	-- 책상 배터리를 하나 집는다. 주머니에 넣는 것은 부른 쪽이 한다(pocketFull이면 집지 않는다).
-	function NightRun:TakeDeskBattery(pocketFull)
-		return self.DeskKit ~= nil and not self:IsCaptured() and not pocketFull and self.DeskKit:TakeBattery()
+	-- 책상 배터리를 하나 주머니에 넣는다. 없거나 주머니가 찼으면 false.
+	function NightRun:TakeDeskBattery()
+		if self.DeskKit == nil or self.Battery == nil or self:IsCaptured() or self.Battery:PocketFull() then return false end
+		return self.DeskKit:TakeBattery() and self.Battery:TryPocket()
 	end
 
 	-- 맵의 칸으로 오늘 자리를 정한다(밤마다 한 번). 채웠으면 true.
@@ -53,9 +63,9 @@ return function(NightRun)
 		return true
 	end
 
-	-- 그 칸의 배터리를 집는다. 주머니에 넣는 것은 부른 쪽이 한다(pocketFull이면 집지 않는다).
-	function NightRun:TakeBattery(id, pocketFull)
-		if self.BatteryPlan == nil or self:IsCaptured() or pocketFull then return false end
-		return self.BatteryPlan:Take(id)
+	-- 그 칸의 배터리를 주머니에 넣는다. 없거나 주머니가 찼으면 false.
+	function NightRun:TakeBattery(id)
+		if self.BatteryPlan == nil or self.Battery == nil or self:IsCaptured() or self.Battery:PocketFull() then return false end
+		return self.BatteryPlan:Take(id) and self.Battery:TryPocket()
 	end
 end

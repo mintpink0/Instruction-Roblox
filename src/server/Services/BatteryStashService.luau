@@ -16,7 +16,6 @@ local Shared = ReplicatedStorage.Shared
 local MapData = require(Shared.MapData)
 local BatterySpots = require(Shared.BatterySpots)
 local Vocabulary = require(Shared.Core.Vocabulary)
-local BatteryRules = require(Shared.Config.BatteryRules)
 local InteractionRules = require(Shared.Config.InteractionRules)
 local BatteryPlan = require(ServerScriptService.Core.BatteryPlan)
 local NightService = require(script.Parent.NightService)
@@ -79,9 +78,8 @@ local function onPick(player, name, id)
 	if name ~= "battery" or type(id) ~= "string" or not BatterySpots.Cache(id) then return end
 	local run = NightService.RunOf(player)
 	if not run or not live(run) or not BatterySpots.IsOpen(id) or not headNear(player, BatterySpots.CFrameOf(id).Position) then return end
-	local _, spare = BatteryService.Get(player)
-	if run:TakeBattery(id, spare >= BatteryRules.PocketMax) then
-		BatteryService.AddSpare(player)
+	if run:TakeBattery(id) then
+		BatteryService.Sync(player)
 		push(player, run)
 	end
 end

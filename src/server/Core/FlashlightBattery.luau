@@ -1,6 +1,6 @@
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- 손전등 배터리 상태(유니티 FlashlightBattery): 충전량(0~1)과 주머니의 예비. 재시작 스냅샷에 실린다.
--- 규칙 값은 Shared.Config.BatteryRules. 아직 게임에 연결하지 않았다(지금 게임의 배터리는 BatteryService).
+-- 규칙 값은 Shared.Config.BatteryRules. 밤마다 NightRunBattery가 만들고, BatteryService가 닳게 하고 Player 속성으로 내려준다.
 local BatteryRules = require(Shared.Config.BatteryRules)
 local F32 = require(Shared.Core.F32)
 

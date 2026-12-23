@@ -66,9 +66,8 @@ local function onAction(player, name)
 	if isLight then
 		if not run:PickUpFlashlight() then return end
 	else
-		local _, spare = BatteryService.Get(player)
-		if not run:TakeDeskBattery(spare >= BatteryRules.PocketMax) then return end
-		BatteryService.AddSpare(player)
+		if not run:TakeDeskBattery() then return end
+		BatteryService.Sync(player)
 	end
 	push(player, run)
 	local hint = BatteryRules.EmptyHint(player) or (if isLight then BatteryRules.Text.FlashlightReady else nil)
