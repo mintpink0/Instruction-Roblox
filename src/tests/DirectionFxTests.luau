@@ -126,6 +126,42 @@ local function run()
 	eq("glimpse 8m 안", G.ShouldLeave(0, false, 1, 3, 7.9), true)
 	eq("glimpse 8m 딱", G.ShouldLeave(0, false, 1, 3, 8), false)
 
+	-- 9. 불 꺼진 교실(RoomDarkness): 두 교실 등만 끄고, 물든 동안만 켜고, 다른 코드가 되켜도 다시 끈다
+	local Dark = require(Controllers.RoomDarkness)
+	local function lampAt(x, y, z)
+		local part = Instance.new("Part")
+		part.Position = Vector3.new(x, y, z)
+		local light = Instance.new("SpotLight")
+		light.Brightness, light.Color = 1, Color3.new(1, 1, 1)
+		light.Parent = part
+		Dark.Track(light)
+		return light
+	end
+	local c13, c11 = lampAt(-91, 19, 32), lampAt(-70, 19, 90)
+	local science, corridor = lampAt(-95, 19, 46), lampAt(-95, 19, 60)
+	Dark.Step()
+	eq("dark 1-3 끔", c13.Enabled, false)
+	eq("dark 1-1 끔", c11.Enabled, false)
+	eq("dark 과학실 그대로", science.Enabled, true)
+	eq("dark 복도 그대로", corridor.Enabled, true)
+	local untint = Dark.Tint("Classroom_1_3", Color3.new(0, 1, 0), 0.5)
+	Dark.Step()
+	eq("dark 물든 1-3 켜짐", c13.Enabled, true)
+	near("dark 물든 세기", c13.Brightness, 0.5)
+	eq("dark 물든 색", c13.Color, Color3.new(0, 1, 0))
+	eq("dark 물들지 않은 1-1 끔", c11.Enabled, false)
+	local was = c13.Enabled -- 물든 동안 소등이 겹쳤다가 물듦이 먼저 끝나고 소등이 「끄기 전 상태」(켜짐)로 되돌림
+	c13.Enabled = false
+	untint()
+	c13.Enabled = was
+	Dark.Step()
+	eq("dark 되켜도 끔", c13.Enabled, false)
+	near("dark 세기 복원", c13.Brightness, 1)
+	eq("dark 색 복원", c13.Color, Color3.new(1, 1, 1))
+	for _, light in { c13, c11, science, corridor } do
+		light.Parent:Destroy()
+	end
+
 	return { pass = pass, fail = fail, lines = lines }
 end
 

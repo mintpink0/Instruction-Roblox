@@ -2,7 +2,7 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·boyWait·bang·boyExit·clear·clearAll
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·roomTint·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·boyWait·bang·boyExit·clear·clearAll
 	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
@@ -59,6 +59,7 @@ local UP = Vector3.yAxis
 local ROOT_METERS = 0.85 -- 유니티 플레이어 루트(캡슐 가운데)의 바닥 높이. 자리 계산이 이 점을 기준으로 한다.
 local AUTO_OPEN_DOOR = "corridor.door.auto"
 local RED_RULE, RED_ID = "110008", "c4.spot"
+local ROOM_TINT_SCALE = 0.6 -- C4 단서로 교실 등을 물들일 때 세기 배수(DirectionStage.OnRuleCue)
 local RED_SPACES = { Space.Corridor, Space.Classroom_1_1, Space.Classroom_1_3, Space.ScienceRoom, Space.Library, Space.Toilet }
 local FOOTSTEP_ROOMS = { Space.Classroom_1_1, Space.Classroom_1_3, Space.ScienceRoom, Space.Toilet, Space.Library, Space.SecurityRoom } -- FootstepLampRun: 이 방 안 등은 깜빡이지 않는다
 local CUE_NEAR, CUE_FAR = 3.5, 8 -- 수칙 단서 소리를 내는 거리(m)
@@ -1173,6 +1174,9 @@ local function onRuleCue(player, st, e, p)
 		if not doorAt then
 			return
 		end
+	elseif id == RED_RULE then
+		-- 플레이어가 선 교실의 꺼진 등이 초록으로 켜진다(어느 교실도 아니면 1-1). 방아쇠 표에 110008이 없어 지금은 유니티도 여기 오지 않는다(C4는 RedLightSpot이 낸다).
+		send(player, "roomTint", { id = id, room = classroomHere(p) == Space.Classroom_1_3 and "Classroom_1_3" or "Classroom_1_1", color = E.Stage.CueColor, scale = ROOM_TINT_SCALE })
 	elseif id == "110007" then
 		sound(player, "C3.cue", p.root + UP * S(2.4))
 		return

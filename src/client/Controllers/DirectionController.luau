@@ -33,6 +33,7 @@ local HumanTree = require(script.Parent.HumanTree)
 local GuardRoomCamp = require(script.Parent.GuardRoomCamp)
 local BodyMeter = require(script.Parent.BodyMeter)
 local CameraController = require(script.Parent.CameraController)
+local RoomDarkness = require(script.Parent.RoomDarkness)
 
 local Sight = CoreData.Encounter.Sight
 local Stage = CoreData.Encounter.Stage
@@ -619,6 +620,10 @@ local handlers = {
 		probes[data.id] = nil
 	end,
 	blackout = blackout,
+	roomTint = function(data)
+		local c = data.color
+		table.insert(stage(data.id).undo, RoomDarkness.Tint(data.room, Color3.new(c[1], c[2], c[3]), data.scale))
+	end,
 	lamp = function(data)
 		-- 색이 없으면 T5 불 켜진 칸(노란 등), 있으면 C4 초록 등
 		local c = data.color
