@@ -18,7 +18,7 @@
 - [x] BT3 1일차 책상 물품 — 유니티 `_Game/Flow/Battery/DeskStarterKit.cs`. 경비실 책상 위 손전등과 예비 배터리, 줍기, 손전등이 없을 때 켜지지 않음, 비어 있을 때의 안내. 자리는 유니티 책상·모니터 기준 식을 그대로 쓴다. 이 단계에서는 Dev 명령으로만 켜 볼 수 있게 하고 보통 밤에는 켜지 않는다(BT4에서 켬). 전·후 사진을 남긴다.
 - [x] BT4 이월·1일차 0%·재시작 복원 연결 — 유니티 `_Game/Scripts/Direction/NightRun.Battery.cs`의 `BeginBattery`, `NightRun.cs` 410~420행(스냅샷에 싣는 것)과 806~821행(재시작 때 `RaiseTo`), `night/notes/B4h.md` 「고칠 때 주의」. `BatteryService.ResetNight`를 밤 시작에 그대로 부르면 안 된다. 붙잡힘·밤 종료·재시작의 `CancelSwap`(v16)은 유지한다. Play 확인: ① 1일차 0% → 책상에서 주워 갈아 끼우면 켜짐 ② 2일차로 충전·예비 이월 ③ 재시작하면 밤 시작 충전량까지만 올라가고 주운 칸이 스냅샷대로 돌아감 ④ Dev로 3일차부터 바로 시작했을 때의 값이 유니티와 같음.
 - [x] R1 불 꺼진 교실 — 유니티 `_Game/Flow/Presentation/RoomDarkness.cs`의 `DarkRooms`(1-1·1-3 교실)만. 천장 등과 등 표면의 발광을 끄고, C4로 물든 동안만 켠다(`LateUpdate` 455행~, `LightGroup.IsLightTinted`). Roblox는 구운 빛이 없으므로 `BakedScale`은 옮기지 않고 「결정 기록」에 적는다. 등을 켜고 끄는 다른 코드(소등·복도 등·C4)와 겹쳐도 원래 상태로 돌아오는지 확인한다. DevLight 끔으로 1-3 교실과 사다리 방을 전·후 같은 카메라로 찍어 밝기를 잰다(V6: 사다리 방 29.6, 목표는 등을 끈 교실). `BlackoutRooms`(과학실 소등 밝기)는 사용자 결정 전이라 건드리지 않는다.
-- [ ] M1 나머지 몹 모델 내보내기 파일(업로드 안 함) — 도구와 `mob.dummy`는 2026-12-24 낮에 끝났다(「인계 메모」). 모드 파일 `%TEMP%/nightduty_rbx_fix_mode.txt`에 `mobs mob.dummy.stand mob.boy …`처럼 적고 `nightduty_rbx_fix2.cs`를 `eval_file`로 실행한다. 대상은 `_Game/Resources/StandIns/`의 나머지 `mob.*`. 프리팹마다 놓인 자세가 달라 파일은 프리팹별로 만든다(메시·자세가 모두 같으면 한 번만). 파일마다 `tools/check_mob_glb.py`로 뼈 수·가중치 합(1)·자세 오차(0에 가까움)·메시 하나 2만 삼각형 미만을 확인한다. 나무(`mob.tree`·`mob.humantree`)는 메시가 여러 개이고 재질의 발광·투명 처리를 따로 본다(유니티 `StandInFactory.KillGlow`). 뼈에 꺼진 렌더러·보조 메시가 있으면 표에 적는다. 끝나면 모드 파일을 `books`로 되돌린다. 요약은 `export/mob__manifest.json`(프리팹 → 파일, 삼각형·뼈 수, 키, 뼈 이름)과 `night/notes/M1.md`(업로드할 파일 목록).
+- [x] M1 나머지 몹 모델 내보내기 파일(업로드 안 함) — 도구와 `mob.dummy`는 2026-12-24 낮에 끝났다(「인계 메모」). 모드 파일 `%TEMP%/nightduty_rbx_fix_mode.txt`에 `mobs mob.dummy.stand mob.boy …`처럼 적고 `nightduty_rbx_fix2.cs`를 `eval_file`로 실행한다. 대상은 `_Game/Resources/StandIns/`의 나머지 `mob.*`. 프리팹마다 놓인 자세가 달라 파일은 프리팹별로 만든다(메시·자세가 모두 같으면 한 번만). 파일마다 `tools/check_mob_glb.py`로 뼈 수·가중치 합(1)·자세 오차(0에 가까움)·메시 하나 2만 삼각형 미만을 확인한다. 나무(`mob.tree`·`mob.humantree`)는 메시가 여러 개이고 재질의 발광·투명 처리를 따로 본다(유니티 `StandInFactory.KillGlow`). 뼈에 꺼진 렌더러·보조 메시가 있으면 표에 적는다. 끝나면 모드 파일을 `books`로 되돌린다. 요약은 `export/mob__manifest.json`(프리팹 → 파일, 삼각형·뼈 수, 키, 뼈 이름)과 `night/notes/M1.md`(업로드할 파일 목록).
 - [ ] M2 모델 불러오는 코드(모델 없으면 상자) — 올린 모델의 구조와 방향은 「인계 메모」의 실측을 따른다(에셋을 밤에 불러오지는 않는다). `DirectionController.buildStandIn`이 `ReplicatedStorage.StandInModels.<대역 이름>`을 찾고, 없으면 지금의 상자를 그대로 쓴다. 이미 있는 연출이 `PrimaryPart`(`Body`)를 움직이므로 `Body`는 보이지 않는 이동용 파트로 남기고 모델을 거기에 붙인다. `Body`의 투명도·색을 직접 바꾸는 곳(`BoyHeadBang`·`CorpseScene`·`HumanTree`·`MannequinRush`·`DistantGlimpse` 등)을 찾아 모델에도 적용되는 함수 하나로 모은다. 모델이 있으면 「[임시]」 이름표를 붙이지 않는다. 서버의 판정 상자는 바꾸지 않는다. 테스트: 시험용 템플릿을 잠깐 만들어 붙는 자리·숨김·정리를 확인하고 지운다. 템플릿이 없을 때 지금과 같은지도 본다. 저장본에 시험용 템플릿을 남기지 않는다.
 - [ ] M3 몹 자세·움직임 자료(코드 수정 없음) — 낮에 업로드한 뒤 움직임을 옮길 자료를 만든다. ① 유니티가 코드로 움직이는 것: `_Game/Flow/Direction/ProceduralIdle.cs`·`BoyHeadBang.cs`·`DoorDuck.cs`·`TreeHeads.cs`, `_Game/Scripts/Direction/FixedMobStare.cs`가 어느 뼈를 어떤 축·각도 범위로 돌리는지 ② 클립으로 움직이는 것(`*.loop`·`*.walk`·`Wind_Sway_6s`)의 길이·뼈 수·키 수 ③ 대역마다 「코드로 뼈를 돌림 / 클립을 옮겨야 함 / 몸 전체 이동이면 충분」 중 무엇이 맞는지. `night/notes/M3.md`에 표로 적고, 다음 단계 나누기 제안을 5줄 이내로 붙인다.
 
@@ -34,6 +34,10 @@
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **M1(2026-12-24) → M2:** 대역 이름과 파일의 짝은 `export/mob__manifest.json`의 `prefab` → `use`. 여러 대역이 한 모델을 나눠 쓴다: `mob.blackman`(glimpse·finale 포함), `mob.duck`(windowman), `mob.girl`(girl.stand), `mob.legs`(`mob.corpse`도, 유니티 `CorpseDrop.SourceStandIn`). M2에서 이름 짝 표가 필요하다.
+- M1: 메시가 여러 개인 모델이 있다(duck 3, girl 2, tree 2). 숨김·색은 MeshPart 전부에 적용해야 한다.
+- M1: 원점은 프리팹 원점이다. `mob.boy`는 몸 아래가 0.116m 위, `mob.legs`는 -0.966~0.684m(천장 자리 기준)이라 상자 아랫면에 맞추면 어긋난다.
+- M1 → M3: 파일 자세는 프리팹에 놓인 자세이고 클립을 튼 자세가 아니다. 클립 길이는 loop 4~6초, walk 1.17초(실측). `mob.humantree`는 코드에서 불러오는 곳을 찾지 못했다.
 - **R1(2026-12-24) → M1:** 1-1·1-3 교실과 사다리 방은 이제 손전등 없이는 거의 검다(화면 평균 2~3). 여기서 모델을 찍을 때는 DevLight나 손전등을 켠다. M1은 유니티 쪽 작업이라 R1의 영향이 없다.
 - R1: 교실 등은 클라 `RoomDarkness`가 매 프레임 `Enabled`·색·밝기를 덮어쓴다. 시험으로 등을 켜려면 `Remotes.Direction` `roomTint`{id, room, color, scale}를 보내고 `clear`{id}로 되돌린다. 저장본의 등은 켜진 채 그대로다.
 - R1: 교실 전체가 물드는 경로(`onRuleCue`의 110008)는 이어 두었지만 방아쇠 표에 110008이 없어 유니티도 Roblox도 실제 밤에는 오지 않는다. 실제 C4는 등 하나짜리 초록 등이다.
@@ -110,8 +114,12 @@
 - **R1(2026-12-24):** 1-1·1-3 교실의 맵 천장 등 8개를 늘 끄고 C4로 물든 동안만 켜는 `RoomDarkness`를 이식했다. 화면 평균(DevLight·손전등 끔, 같은 카메라): 1-3 교실 29.4 → 2.0, 사다리 방 29.5 → 3.0.
   - Play에서 물들임·교실 소등·과학실 소등을 시험용 신호로 겹쳐, 끝난 뒤 교실은 꺼짐·과학실은 켜짐으로 돌아오는 것을 확인(실제 조우로 겹친 것은 아님). 경비실 정전·복도 등 깜빡임과는 겹쳐 보지 않았다(대상 등이 다름, 코드로만 확인). `RunAllTests` 12종 실패 0(DirectionFx 70) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
   - 저장: 복사본 **v21**.
+- **M1(2026-12-24):** 나머지 `mob.*` 13개를 뼈대 있는 GLB로 내보냈다. 겹치는 4개와 쓰는 곳을 못 찾은 `mob.humantree`를 빼면 새로 올릴 파일은 8개다(`night/notes/M1.md`).
+  - GLB 검사 14개(기존 `mob.dummy` 포함) 모두 통과. 씬 dirty 없음, 유니티 콘솔 오류 0. rbx_check·RunAllTests는 돌리지 않았다(Studio·`src` 변경 없음).
+  - 저장 안 함(복사본 v21 그대로). 업로드 안 함, Roblox에서의 모습은 확인 전.
 
 ## 결정 기록
+- M1: `mob.tree`의 꺼진 보조 메시(`GazeFx` 아래 2개)는 유니티에서도 보이지 않아 파일에서 뺐다. `mob.humantree`는 파일만 만들고 업로드 목록에서는 보류로 두었다.
 - R1: 구운 빛 배수(`BakedScale`)는 옮기지 않았다(Roblox에는 구운 빛이 없다). 그래서 손전등 없는 교실이 유니티보다 더 어두울 수 있다(유니티 화면과 비교하지 않음).
 - R1: 등 표면 발광 끄기와 물든 동안의 붉은 발광(`RedGlow`)도 옮기지 않았다. Roblox 등에는 발광 맵이 없어(두 교실의 등 파트에서 확인) 빛을 끄면 표면도 어두워진다.
 - R1: 등은 저장본에서 끄지 않고 클라가 실행 중에 끈다(유니티도 씬을 고치지 않음). 근무 중이 아닐 때도 꺼져 있다(유니티도 근무 씬이면 늘 켜짐 여부를 맞춤).
@@ -148,3 +156,4 @@
 - BT3: 없음.
 - BT4: 없음.
 - R1: 없음.
+- M1: 없음.
