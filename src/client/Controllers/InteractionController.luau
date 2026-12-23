@@ -2,6 +2,7 @@
 	InteractionController — 조준선 상호작용. 정본: PlayerInteractor / InteractionHud / InteractionOutline.
 	- 카메라에서 구(반경 AimRadius)를 한 번 쏘서 "처음 맞은 것 하나"만 대상. 벽 뒤·옆은 자연히 제외.
 	- 맞은 조각의 조상 중 "Interactable" 태그가 붙은 것이 대상, 거리 ≤ 대상 Range.
+	  조각에 InteractTarget(ObjectValue)이 있으면 그것이 대상(교탁 몸통 → 서랍, DoorService.linkBody).
 	- 대상이 있으면 조준선 밝히기 + 안내 한 줄(Prompt 속성) + Highlight 외곽선.
 	- [E] → 서버에 InteractRequest(대상). 결과 반영은 서버가 한다.
 	  DutyAction 속성이 있는 대상(DutyController가 내 화면에만 만든 상자)은 Remotes.DutyAction으로 그 이름을 보낸다.
@@ -39,6 +40,10 @@ params.FilterType = Enum.RaycastFilterType.Exclude
 local maxRange = math.max(Rules.DefaultRange, Rules.PickupRange)
 
 local function findInteractable(inst)
+	local link = inst:FindFirstChild("InteractTarget")
+	if link and link.Value then
+		return link.Value
+	end
 	while inst and inst ~= workspace do
 		if CollectionService:HasTag(inst, Rules.Tag) then
 			return inst

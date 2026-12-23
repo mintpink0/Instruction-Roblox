@@ -33,6 +33,7 @@ local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local SensorService = require(script.Parent.SensorService)
 local DoorService = require(script.Parent.DoorService)
+local BatteryService = require(script.Parent.BatteryService)
 
 local K = Vocabulary.SignalKind
 
@@ -156,6 +157,7 @@ function NightService.Begin(player, day, seed)
 	e.day =math.max(1, math.floor(day))
 	e.real = 0
 	e.log = {}
+	BatteryService.CancelSwap(player) -- 지난 밤에 갈던 배터리가 새 밤에서 끝나지 않게
 	placeAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
@@ -176,6 +178,7 @@ end
 function NightService.Restart(player)
 	local e = runs[player]
 	if not e then return nil end
+	BatteryService.CancelSwap(player)
 	local result = e.run:RestartAfterCapture()
 	if result.StartMinute >= 0 then
 		e.real = NightClock.RealSecondsAt(result.StartMinute, e.day)
@@ -281,7 +284,7 @@ function NightService.Start()
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)
-		for _, e in pairs(runs) do
+		for player, e in pairs(runs) do
 			local run = e.run
 			if run:IsNightActive() and not run:IsCaptured() then
 				run:Tick(dt)
@@ -289,6 +292,8 @@ function NightService.Start()
 				if minuteOf(e) >= NightClock.ShiftEnd then
 					run:RequestEndNight()
 				end
+			else
+				BatteryService.CancelSwap(player) -- 붙잡혔거나 끝난 밤에서는 갈기가 취소된다(FlashlightPower.Update의 live)
 			end
 		end
 	end)

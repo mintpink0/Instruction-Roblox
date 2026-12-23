@@ -6,7 +6,7 @@
 	- R(BatterySwap): 예비 하나 써서 1.2초 꺼졌다가 100%. 0.9 이상·정전 중엔 거부.
 
 	외부 API: AddSpare(player) -> bool(가득이면 false), SetSwapBlocked(player, bool), BlackoutStart(player, darkSeconds)/BlackoutEnd(player),
-	          ResetNight(player)(100%, 예비 0), Get(player) -> charge, spare
+	          ResetNight(player)(100%, 예비 0), CancelSwap(player)(갈던 중이면 없던 일로), Get(player) -> charge, spare
 ]]
 
 local Players = game:GetService("Players")
@@ -52,6 +52,16 @@ function BatteryService.ResetNight(player)
 	publish(player, true)
 end
 
+-- 갈던 중이면 없던 일로 한다(FlashlightPower: 살아 있는 밤이 아니거나 재시작하면 취소). 예비는 돌려주고 손전등은 꺼진 채 둔다.
+function BatteryService.CancelSwap(player)
+	if not player:GetAttribute("BatterySwapping") then
+		return
+	end
+	swapGen[player] = (swapGen[player] or 0) + 1 -- 진행 중인 교체 타이머를 무효로
+	player:SetAttribute("BatterySwapping", false)
+	player:SetAttribute("BatterySpare", math.min(Rules.PocketMax, (player:GetAttribute("BatterySpare") or 0) + 1))
+end
+
 function BatteryService.AddSpare(player)
 	local spare = player:GetAttribute("BatterySpare") or 0
 	if spare >= Rules.PocketMax then
@@ -73,11 +83,7 @@ local darkGen = {} -- player -> 켜기 막힘 세대(새 소등이 시간을 덮
 function BatteryService.BlackoutStart(player, darkSeconds)
 	blackouts[player] = (blackouts[player] or 0) + 1
 	BatteryService.SetSwapBlocked(player, true)
-	if player:GetAttribute("BatterySwapping") then
-		swapGen[player] = (swapGen[player] or 0) + 1 -- 진행 중인 교체 타이머를 무효로
-		player:SetAttribute("BatterySwapping", false)
-		player:SetAttribute("BatterySpare", (player:GetAttribute("BatterySpare") or 0) + 1)
-	end
+	BatteryService.CancelSwap(player)
 	local gen = (darkGen[player] or 0) + 1
 	darkGen[player] = gen
 	player:SetAttribute("BlackoutDark", true)

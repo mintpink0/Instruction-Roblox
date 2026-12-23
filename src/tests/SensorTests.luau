@@ -210,6 +210,16 @@ function M.run()
 		BatteryService.BlackoutStart(player, 60)
 		check(player:GetAttribute("BatterySwapBlocked") == true, "소등: 끝을 더 불러도 다음 소등은 정상")
 		BatteryService.BlackoutEnd(player)
+		-- 갈던 중 취소(새 밤·붙잡힘·재시작): 예비를 돌려주되 주머니 상한을 넘지 않는다
+		player:SetAttribute("BatterySwapping", true)
+		player:SetAttribute("BatterySpare", 1)
+		BatteryService.CancelSwap(player)
+		check(player:GetAttribute("BatterySwapping") == false and player:GetAttribute("BatterySpare") == 2, "교체 취소: 예비 돌려줌")
+		BatteryService.CancelSwap(player)
+		check(player:GetAttribute("BatterySpare") == 2, "교체 취소: 갈던 중이 아니면 그대로")
+		player:SetAttribute("BatterySwapping", true)
+		BatteryService.CancelSwap(player)
+		check(player:GetAttribute("BatterySpare") == BatteryRules.PocketMax, "교체 취소: 주머니 상한")
 		for a, v in keep do
 			player:SetAttribute(a, v)
 		end
@@ -217,6 +227,26 @@ function M.run()
 			FlashlightService.Set(player, true)
 		end
 	end
+
+	-- 막힌 문은 닫힌 자세 · 교탁 서랍은 몸통과 이어짐(DoorService.register)
+	local ajar, unlinked, drawers = {}, {}, 0
+	for _, model in game:GetService("CollectionService"):GetTagged("Openable") do
+		for _, p in model:GetDescendants() do
+			local closed = p:IsA("BasePart") and p:GetAttribute("ClosedCFrame")
+			if not closed then continue end
+			if model:GetAttribute("Kind") == "Sealed" and (not near(p.Position, closed.Position, 0.01) or p.CFrame.LookVector:Dot(closed.LookVector) < 0.9999) then
+				table.insert(ajar, model.Name)
+			end
+			if string.find(p.Name, "TeacherTable_Drawer", 1, true) then
+				drawers += 1
+				local body = model:FindFirstChild("AimBody")
+				local back = body and body.Value and body.Value:FindFirstChild("InteractTarget")
+				if not back or back.Value ~= model then table.insert(unlinked, model.Name) end
+			end
+		end
+	end
+	check(#ajar == 0, "막힌 문은 닫힌 채 시작", table.concat(ajar, ", "))
+	check(drawers > 0 and #unlinked == 0, "교탁 몸통과 서랍 연결", table.concat(unlinked, ", "))
 
 	table.insert(lines, 1, string.format("SensorTests: 통과 %d / 실패 %d", pass, fail))
 	return { pass = pass, fail = fail, lines = lines }
