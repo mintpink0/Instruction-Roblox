@@ -13,7 +13,7 @@
 > **M의 범위:** 업로드는 하지 않는다. 밤에는 내보내기 파일과 불러오는 코드까지만 만들고, 업로드는 사용자가 낮에 승인한다. 그때까지 게임에는 지금의 상자 대역이 그대로 나와야 한다.
 
 - [x] E0 기준선(코드 수정 없음) — 편집 rbx_check·Play RunAllTests를 「기준선」과 비교하고 실제 숫자를 「기준선」에 적는다. 복사본 v16에서 시작하는지 확인한다. 새 실패가 있으면 원인만 적고 `[!]`.
-- [ ] BT1 배터리 Core 이식(게임에 연결 안 함) — 유니티 `_Game/Scripts/Battery/`의 `FlashlightBattery.cs`·`DeskKit.cs`·`BatteryPlan.cs`·`BatteryRules.cs`와 `_Game/Tests/EditMode/BatteryTests.cs`. 지금 `BatteryService`가 쓰는 규칙 값과 겹치는 것은 새로 만들지 말고 합친다. 부족한 DT 값은 regen-data 절차로. 자리 뽑기(`BatteryPlan`)는 `NetCompat` 난수로 골든 검증(시드 여러 개 × 1~5일차). 새 테스트 모듈 `BatteryTests`를 `RunAllTests`의 `SUITES`에 추가.
+- [x] BT1 배터리 Core 이식(게임에 연결 안 함) — 유니티 `_Game/Scripts/Battery/`의 `FlashlightBattery.cs`·`DeskKit.cs`·`BatteryPlan.cs`·`BatteryRules.cs`와 `_Game/Tests/EditMode/BatteryTests.cs`. 지금 `BatteryService`가 쓰는 규칙 값과 겹치는 것은 새로 만들지 말고 합친다. 부족한 DT 값은 regen-data 절차로. 자리 뽑기(`BatteryPlan`)는 `NetCompat` 난수로 골든 검증(시드 여러 개 × 1~5일차). 새 테스트 모듈 `BatteryTests`를 `RunAllTests`의 `SUITES`에 추가.
 - [ ] BT2 배터리 놓는 칸과 줍기 — 유니티 `_Game/Flow/Battery/BatteryStash.cs`(칸 모으기 310~400행 근처, 무게, 라커룸 사물함 풀기, 줍기 조준, 반짝임, 외곽선). Roblox 칸은 `Openables`의 Storage 모델에서 모은다. 유니티의 칸 수·이름과 대조해 다른 것을 `night/notes/BT2.md`에 표로 적는다. 배터리 모양은 임시 파트, 조준은 `DutyController.AimedCard`와 같은 방식(서랍이 같이 닫히지 않게). 주운 칸·주머니 판정은 서버가 한다. 확인: 서랍을 열고 줍기 → 예비 +1, 가득 찼을 때 안내, 닫힌 칸에서는 안 보임. 반짝임이 커서 한 번에 안 끝나면 줍기를 먼저 끝내고 반짝임은 「인계 메모」에 남긴다.
 - [ ] BT3 1일차 책상 물품 — 유니티 `_Game/Flow/Battery/DeskStarterKit.cs`. 경비실 책상 위 손전등과 예비 배터리, 줍기, 손전등이 없을 때 켜지지 않음, 비어 있을 때의 안내. 자리는 유니티 책상·모니터 기준 식을 그대로 쓴다. 이 단계에서는 Dev 명령으로만 켜 볼 수 있게 하고 보통 밤에는 켜지 않는다(BT4에서 켬). 전·후 사진을 남긴다.
 - [ ] BT4 이월·1일차 0%·재시작 복원 연결 — 유니티 `_Game/Scripts/Direction/NightRun.Battery.cs`의 `BeginBattery`, `NightRun.cs` 410~420행(스냅샷에 싣는 것)과 806~821행(재시작 때 `RaiseTo`), `night/notes/B4h.md` 「고칠 때 주의」. `BatteryService.ResetNight`를 밤 시작에 그대로 부르면 안 된다. 붙잡힘·밤 종료·재시작의 `CancelSwap`(v16)은 유지한다. Play 확인: ① 1일차 0% → 책상에서 주워 갈아 끼우면 켜짐 ② 2일차로 충전·예비 이월 ③ 재시작하면 밤 시작 충전량까지만 올라가고 주운 칸이 스냅샷대로 돌아감 ④ Dev로 3일차부터 바로 시작했을 때의 값이 유니티와 같음.
@@ -26,9 +26,14 @@
 
 ## 기준선
 - **복사본 v16(2026-12-24):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play `RunAllTests` 11종 실패 0. E0 실측(2026-12-24): Sensor 65 · Core 183 · Inspection 233 · Program 372 · FinalRule 169 · Duty 99 · Tension 2566 · DirectionFx 59 · Camp 85 · Body 45 · Paradox 529, 콘솔 오류 0.
+- **복사본 v17(2026-12-24, BT1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` **12종** 실패 0. v16과 다른 것은 Core 189(새 Core 모듈 3개의 purity 검사 +6)와 새 Battery 250뿐, 콘솔 오류 0.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **BT1(2026-12-24) → BT2:** 새 모듈은 서버 `Core/BatteryPlan`·`FlashlightBattery`·`DeskKit`(셋 다 `SnapshotKey`·`CaptureState`·`RestoreState`가 있어 `NightSnapshot` 부품으로 바로 실린다). 아직 아무 데서도 부르지 않는다.
+- BT1: 칸은 `BatteryPlan.Cache(id, weight, isLocker, starter, space)`(space는 `Vocabulary.SpaceId` 번호)로 만들고 `BatteryPlan.new(day, 전날 Placed, NetCompat.NetRandom.new(seed))` → `Fill(칸 목록)` → `Holds`/`Take`. 난수는 필수 인자다(유니티는 null 허용).
+- BT1: 유니티 속성 중 `IsEmpty`·`PocketFull`·`BatteryOnDesk`·`Remaining`은 Luau에서 **메서드**(`:`로 부름)이고, `Charge`·`Spare`·`FlashlightOnDesk`·`BatteryCount`·`Placed`·`Unlocked`는 필드다.
+- BT1: 칸 거르기는 `BatteryRules.Upright(upY)`. 실제 충전량·예비는 지금도 `BatteryService`(Player 속성)가 들고 있다 — BT2의 줍기는 `BatteryService.AddSpare`로 넣고, `FlashlightBattery`로 합치는 것은 BT4에서 정한다.
 - **E0(2026-12-24) → BT1:** 기준선과 모두 같다. `RunAllTests`는 서버 `start()` → 클라 `task.wait(50)` → 서버 `read()`를 한 응답에 넣으면 한 번에 끝난다.
 - E0: `game.PlaceVersion`은 편집·Play 모두 0이라 버전 확인에 못 쓴다. 저장 버전은 `save_place` 결과의 version으로 본다.
 - **2026-12-24 조사:** 프리팹 실측 — 몹은 모두 `SkinnedMeshRenderer`. 삼각형/뼈: 검은 남자·피날레 4,920/22 · 모형 4,956/21 · 소년과 다리 8,968/66 · 소녀 9,684/91 · 노란 얼굴(`mob.duck`·`mob.windowman`) 14,844/68 · `mob.humantree` 19,999(메시 8개) · `mob.tree` 38,078(메시 10개, 가장 큰 것 15,072). 재질은 모두 Lit, 블렌드 셰이프 없음.
@@ -69,8 +74,13 @@
 - **E0(2026-12-24):** 기준선을 다시 쟀다. 코드·인스턴스 변경 없음.
   - 편집 rbx_check 실패 0/경고 2(기준선과 같은 2건) · Play `RunAllTests` 11종 실패 0, 종목별 수 모두 같음, 콘솔 오류 0.
   - 저장 안 함. v16 번호는 직접 확인 못 함(`PlaceVersion`이 0). 간접 근거: 플레이스 갱신 시각 2026-12-24 04:41(KST), v16에서 넣은 `linkBody`·`CancelSwap`이 Studio에 있음(단 Rojo 동기화로 들어왔을 수도 있음).
+- **BT1(2026-12-24):** 배터리 Core 3개(`FlashlightBattery`·`DeskKit`·`BatteryPlan`)를 이식하고, `BatteryRules`의 DT 숫자를 `CoreData.Battery`로 합쳤다. 게임에는 연결하지 않았고 Play에서 100%·예비 0으로 시작하는 것을 확인했다.
+  - 골든(유니티 덤프): 자리 뽑기 시드 40개 × 1~5일차, 충전량 연산 10×300개, 빛 규칙 0~100% 모두 일치. `RunAllTests` 12종 실패 0(Battery 250) · 편집 rbx_check 실패 0/경고 2 · 콘솔 오류 0.
+  - 저장: 복사본 **v17**.
 
 ## 결정 기록
+- BT1: `BatteryTests.cs` 중 `NightRun`을 거치는 3개(재시작 되돌리기·다음 밤 이월·배터리 꺼짐)는 밤 연결이 필요해 BT4에서 옮긴다. 지금은 스냅샷에 싣고 되돌리는 것만 테스트했다.
+- BT1: `CoreData`·`CoreGolden` 재생성은 줄이 추가되기만 했고 기존 내용은 그대로라 확인 없이 반영했다. `SwapBlockCharge`는 `FlashlightPower.cs` 값이라 덤프에 넣지 않고 그대로 두었다.
 
 ## 스크린샷
 (`- <단계ID> night/shots/<파일> — 무엇이 보이는지`)
