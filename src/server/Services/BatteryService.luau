@@ -106,6 +106,10 @@ function BatteryService.BlackoutEnd(player)
 end
 
 local function onSwap(player)
+	if player:GetAttribute("NoFlashlight") then
+		notice(player, Rules.Desk.NoFlashlight) -- 손에 손전등이 없으면 예비를 쓰지 않는다
+		return
+	end
 	local c, spare = BatteryService.Get(player)
 	local refusal = Rules.SwapRefusal(c, spare, player:GetAttribute("BatterySwapping"), player:GetAttribute("BatterySwapBlocked"))
 	if refusal ~= nil then
@@ -138,11 +142,11 @@ local function step(dt)
 		if c > 0 and FlashlightService.IsOn(player) then
 			c = math.max(0, c - dt / Rules.FullSeconds)
 			charge[player] = c
+			publish(player, false)
 			if c <= 0 then
 				FlashlightService.Set(player, false)
-				notice(player, Rules.Text.Empty)
+				notice(player, Rules.EmptyHint(player)) -- 예비 R · 책상 · 남은 배터리 찾기
 			end
-			publish(player, false)
 		end
 	end
 end
@@ -175,7 +179,7 @@ function BatteryService.Start()
 	end)
 	-- 빈 배터리·교체 중에는 켜기를 아예 거부한다(켰다가 되돌리면 판정 신호에 가짜 true→false가 들어간다). 서버가 최종.
 	FlashlightService.CanTurnOn = function(player)
-		return (charge[player] or 0) > 0 and not player:GetAttribute("BatterySwapping") and not player:GetAttribute("BlackoutDark")
+		return (charge[player] or 0) > 0 and not player:GetAttribute("NoFlashlight") and not player:GetAttribute("BatterySwapping") and not player:GetAttribute("BlackoutDark")
 	end
 	Remotes.BatterySwap.OnServerEvent:Connect(onSwap)
 	RunService.Heartbeat:Connect(step)

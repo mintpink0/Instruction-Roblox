@@ -29,6 +29,7 @@ local BatteryRules = {
 	Glint = B.Glint, -- 놓인 배터리의 반짝임·가까운 외곽선(DT Fx 421002, 거리는 m)
 	StartCharge = B.StartCharge, -- 1일차 책상 손전등의 시작 충전량(DT 390256)
 	DeskBatteries = B.DeskBatteries, -- 1일차 책상 위 예비 수
+	Desk = B.Desk, -- 책상 물품의 외곽선 거리(m)·알림 시간·문구(DeskStarterKit)
 
 	DryFlashSeconds = 0.2, -- 0%에서 켜기: 딱깍 + 희미한 빛
 	DryFlashIntensity = 0.12 / 1.5, -- 유니티 세기 0.12 / 기본 1.5
@@ -37,8 +38,7 @@ local BatteryRules = {
 	Text = {
 		TooFull = "아직 충분하다",
 		Blackout = "정전 중에는 배터리를 갈 수 없습니다",
-		Empty = "손전등 배터리가 비었습니다 — 서랍·사물함·책장·탁자에서 배터리를 찾으십시오 (경비실 지도에 표시)",
-		EmptyNoneLeft = "손전등 배터리가 비었습니다 — 오늘 밤 남은 배터리가 없습니다",
+		FlashlightReady = "[좌클릭] 손전등 켜기",
 		Pickup = "[E] 배터리 줍기",
 		PocketFull = "예비 배터리가 가득 찼습니다",
 	},
@@ -156,7 +156,21 @@ function BatteryRules.MaxPerSpace(space)
 	return B.MaxPerSpace[Vocabulary.SpaceIdName[space]] or math.huge
 end
 
--- R 교체 가능? (가능하면 nil, 아니면 이유 문구 또는 false)
+-- 다 닳은 손전등의 안내(DeskStarterKit.EmptyHintText). 다 닳지 않았으면 nil. player: 서버가 배터리 속성을 적어 두는 Player(서버·클라이언트가 같은 문구를 쓴다).
+function BatteryRules.EmptyHint(player)
+	if (player:GetAttribute("BatteryCharge") or 1) > 0 then
+		return nil
+	elseif player:GetAttribute("NoFlashlight") then
+		return B.Desk.NoFlashlight
+	elseif (player:GetAttribute("BatterySpare") or 0) > 0 then
+		return B.Desk.EmptySwap
+	elseif (player:GetAttribute("DeskBatteries") or 0) > 0 then
+		return B.Desk.EmptyDesk
+	end
+	return if player:GetAttribute("BatteriesLeft") == 0 then B.Desk.EmptyNoneLeft else B.Desk.EmptySearch
+end
+
+-- R 교체 가능?(가능하면 nil, 아니면 이유 문구 또는 false)
 function BatteryRules.SwapRefusal(charge, spare, swapping, blocked)
 	if swapping or spare <= 0 then
 		return false

@@ -44,12 +44,18 @@ local function cylinder(model, name, y, height, diameter, color, material)
 	return p
 end
 
-local function build(id)
+-- 배터리 모양(원점, Y축이 꼭지 쪽). 책상 배터리(DeskStarterController)도 같은 모양이다. 반환: 모델, 몸통
+function BatteryStashController.NewModel()
 	local model = Instance.new("Model")
 	model.Name = "battery"
 	model.WorldPivot = CFrame.identity
 	local body = cylinder(model, "body", 0, 0.08, 0.036, Color3.new(0.42, 0.16, 0.07), Enum.Material.SmoothPlastic)
 	cylinder(model, "cap", 0.042, 0.008, 0.028, Color3.new(0.78, 0.62, 0.28), Enum.Material.Metal)
+	return model, body
+end
+
+local function build(id)
+	local model, body = BatteryStashController.NewModel()
 	model:SetAttribute("DutyAction", "battery")
 	model:SetAttribute("DutyArg", id)
 

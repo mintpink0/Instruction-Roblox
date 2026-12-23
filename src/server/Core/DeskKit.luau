@@ -1,6 +1,6 @@
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- 경비실 책상 위 시작 물품(유니티 DeskKit): 손전등과 예비 배터리. 어느 날 놓는지는 DT Day_Table.Desk_Flashlight.
--- 재시작 스냅샷에 실린다 — 줍기 전으로 돌아가면 책상에 다시 놓인다. 아직 게임에 연결하지 않았다.
+-- 재시작 스냅샷에 실린다 — 줍기 전으로 돌아가면 책상에 다시 놓인다. 밤과 잇는 것은 NightRunBattery, 줍기는 DeskStarterService.
 local BatteryRules = require(Shared.Config.BatteryRules)
 
 local DeskKit = {}

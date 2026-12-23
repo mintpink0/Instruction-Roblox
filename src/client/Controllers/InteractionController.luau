@@ -21,6 +21,7 @@ local Rules = require(ReplicatedStorage.Shared.Config.InteractionRules)
 local ClientState = require(ReplicatedStorage.Shared.ClientState)
 local DutyController = require(script.Parent.DutyController)
 local BatteryStashController = require(script.Parent.BatteryStashController)
+local DeskStarterController = require(script.Parent.DeskStarterController)
 local remote = ReplicatedStorage.Shared.Remotes.InteractRequest
 local dutyRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("DutyAction")
 
@@ -63,6 +64,10 @@ local function aim()
 	local dutyCard = DutyController.AimedCard(camera) -- 출입 카드가 서랍·교탁보다 먼저([E]가 서랍을 같이 닫지 않게)
 	if dutyCard then
 		return dutyCard
+	end
+	local deskItem = DeskStarterController.AimedItem(camera)
+	if deskItem then
+		return deskItem
 	end
 	local battery = BatteryStashController.AimedBattery(camera)
 	if battery then

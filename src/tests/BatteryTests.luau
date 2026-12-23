@@ -249,6 +249,37 @@ local function suiteStash()
 	run:FillBatteryPlan(list)
 	for _, id in run.BatteryPlan.Placed do check(`전날 칸을 피함/{id}`, table.find(first, id) == nil) end
 
+	-- BT3: 책상 물품. 보통 밤에는 놓이지 않고, Dev로 놓은 1일차에만 손전등이 책상에 있다.
+	check("2일차 책상 안 놓음", run:HasFlashlight() and not run:DebugPlaceDesk() and run.DeskKit == nil)
+	check("책상 없음/줍기 거절", not run:PickUpFlashlight() and not run:TakeDeskBattery(false))
+	run:BeginNight(1, function() return 0 end)
+	check("보통 1일차는 손전등 있음", run:HasFlashlight() and run.DeskKit == nil)
+	check("책상 놓음", run:DebugPlaceDesk() and not run:HasFlashlight())
+	check("책상 손전등 한 번", run:PickUpFlashlight() and run:HasFlashlight() and not run:PickUpFlashlight())
+	check("책상 배터리/주머니 참", not run:TakeDeskBattery(true) and run.DeskKit.BatteryCount == Rules.DeskBatteries)
+	check("책상 배터리/둘", run:TakeDeskBattery(false) and run:TakeDeskBattery(false) and not run:TakeDeskBattery(false))
+	run:BeginNight(2, function() return 0 end)
+	check("다음 밤은 책상 빔", run.DeskKit == nil)
+
+	local desk = MapData.DeskKit
+	eq("책상 배터리 자리", #desk.Batteries, Rules.DeskBatteries)
+	local template = game:GetService("ReplicatedStorage"):FindFirstChild("DeskFlashlight")
+	check("책상 손전등 모양", template ~= nil and #template:GetChildren() == 2)
+
+	-- 빈 손전등 안내(DeskStarterKit.EmptyHintText 순서)
+	local who, D = Instance.new("Folder"), Rules.Desk
+	local function hint(name, attrs, want)
+		for k, v in attrs do who:SetAttribute(k, v) end
+		eq("빈 안내/" .. name, Rules.EmptyHint(who), want)
+	end
+	hint("남음", { BatteryCharge = 0.01, NoFlashlight = true, BatterySpare = 1, DeskBatteries = 1, BatteriesLeft = 2 }, nil)
+	hint("손전등 없음", { BatteryCharge = 0 }, D.NoFlashlight)
+	hint("예비", { NoFlashlight = false }, D.EmptySwap)
+	hint("책상", { BatterySpare = 0 }, D.EmptyDesk)
+	hint("찾기", { DeskBatteries = 0 }, D.EmptySearch)
+	hint("남은 것 없음", { BatteriesLeft = 0 }, D.EmptyNoneLeft)
+	who:Destroy()
+
 	local size, light = Rules.GlintFor(false, Rules.Glint.Seconds + 0.01, 0)
 	check("반짝임 사이에는 꺼짐", size == 0 and light == 0)
 	size, light = Rules.GlintFor(false, Rules.Glint.Seconds / 2, 0)

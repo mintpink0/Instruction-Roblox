@@ -128,4 +128,11 @@ return table.freeze({
 		{Id = "Interior/science classroom/TeacherTable (12)", Weight = 1.72506, Locker = false, Starter = true, Space = "ScienceRoom", Open = false, Position = Vector3.new(-79.9866, 7.4778, 45.0384), Axis = Vector3.new(0, 0, 1)},
 		{Id = "Interior/science classroom/TeacherTable (5)", Weight = 1.98966, Locker = false, Starter = true, Space = "ScienceRoom", Open = false, Position = Vector3.new(-94.7897, 7.2659, 44.4279), Axis = Vector3.new(-0.0155, 0.0143, 0.9998)},
 	},
+	DeskKit = {
+		Flashlight = {Position = Vector3.new(-40.3571, 7.6506, 64.5714), Look = Vector3.new(-0.9397, 0, 0.342)},
+		Batteries = {
+			{Position = Vector3.new(-41, 7.5893, 63.5), Axis = Vector3.new(0.9397, 0, 0.342)},
+			{Position = Vector3.new(-41.0714, 7.5893, 63.7143), Axis = Vector3.new(0.9397, 0, 0.342)},
+		},
+	},
 })

@@ -161,6 +161,7 @@ local function build()
 	button(list, "조도 축 +25(눈 깜빡임)", 13, function() fire("axis", "Illuminance") end)
 	button(list, "배치 축 +25", 13, function() fire("axis", "Layout") end)
 	button(list, "경비실 버티기 +30초", 13, function() fire("camp", 30) end)
+	button(list, "1일차 책상에 손전등·배터리 놓기", 13, function() fire("desk") end)
 	button(list, "시계 → 02:00(120, 일지)", 10, function() fire("minute", 120) end)
 	label(list, "연출 신호(수칙 판정 시험)", 15, HEAD)
 	local cues = { { "빨간불", "cue.redlight" }, { "유리", "cue.glass" }, { "빈 방", "cue.emptyroom" }, { "전화벨", "cue.phone.ring" } }

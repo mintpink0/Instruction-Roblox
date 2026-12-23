@@ -304,6 +304,9 @@ local function onCommand(player, cmd, arg)
 	elseif cmd == "unavoidable" then -- 오늘 회피 불가 역설을 지금 건다(유니티 DebugStageUnavoidable)
 		local run = NightService.RunOf(player)
 		say(player, run and run:DebugStageUnavoidable() and ("회피 불가 역설 — " .. tostring(run.Unavoidable.Def)) or "걸 수 없음(밤 없음·편성 없음·이미 걸림)")
+	elseif cmd == "desk" then -- 1일차 책상 물품을 놓는다(보통 밤에는 아직 놓지 않는다)
+		local run = NightService.RunOf(player)
+		say(player, run and run:DebugPlaceDesk() and "책상에 손전등·배터리를 놓음" or "놓을 수 없음(밤 없음·1일차 아님)")
 	elseif cmd == "endnight" then
 		say(player, NightService.End(player) and "밤 정산(04:00)" or "정산할 밤이 없음")
 	elseif cmd == "restart" then

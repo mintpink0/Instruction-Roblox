@@ -148,6 +148,16 @@ return table.freeze({
 		LowFlicker = {3, 6},
 		StatusCells = 3,
 		Glint = {SeeRange = 11, LitRange = 6, Period = 2.4, Seconds = 0.28, OutlineRange = 2.5, OutlineStrength = 0.35},
+		Desk = {
+			HintRange = 6,
+			NoticeSeconds = 2.8,
+			PickupFlashlight = "[E] 손전등 줍기",
+			NoFlashlight = "손전등이 없습니다 — 경비실 책상을 확인하십시오",
+			EmptySwap = "[R] 배터리 갈아 끼우기",
+			EmptyDesk = "손전등 배터리가 비어 있습니다 — 책상 위 배터리를 주우십시오",
+			EmptySearch = "손전등 배터리가 비었습니다 — 서랍·사물함·책장·탁자에서 배터리를 찾으십시오 (경비실 지도에 표시)",
+			EmptyNoneLeft = "손전등 배터리가 비었습니다 — 오늘 밤 남은 배터리가 없습니다",
+		},
 	},
 	DayFloor = {LastDay = 5, ByDay = {[0] = 0, [1] = 0, [2] = 1, [3] = 1, [4] = 2, [5] = 3, [6] = 3, [7] = 3, [8] = 3}},
 	NightClock = {
