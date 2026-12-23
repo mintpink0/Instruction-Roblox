@@ -23,6 +23,9 @@
 - [x] M3 몹 자세·움직임 자료(코드 수정 없음) — 낮에 업로드한 뒤 움직임을 옮길 자료를 만든다. ① 유니티가 코드로 움직이는 것: `_Game/Flow/Direction/ProceduralIdle.cs`·`BoyHeadBang.cs`·`DoorDuck.cs`·`TreeHeads.cs`, `_Game/Scripts/Direction/FixedMobStare.cs`가 어느 뼈를 어떤 축·각도 범위로 돌리는지 ② 클립으로 움직이는 것(`*.loop`·`*.walk`·`Wind_Sway_6s`)의 길이·뼈 수·키 수 ③ 대역마다 「코드로 뼈를 돌림 / 클립을 옮겨야 함 / 몸 전체 이동이면 충분」 중 무엇이 맞는지. `night/notes/M3.md`에 표로 적고, 다음 단계 나누기 제안을 5줄 이내로 붙인다.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
+- [ ] B4j Play 검증(코드 수정·저장 없음): M2에서 장면으로 못 본 모형 급습(`MannequinRush`)과 원거리 힐끗(`DistantGlimpse`) — Play에서만 만든 시험용 템플릿(`night/notes/M2.md` 방식)을 넣고 실제 조우(`enc`, 번호는 `CoreData`에서 확인)로 세운다. 모델이 `Body`를 따라 움직이는지, 숨길 때 모델의 모든 파트가 숨는지, 끝난 뒤와 새 밤에 남는 것이 없는지를 템플릿이 없을 때(상자)와 나란히 표로 `night/notes/B4j.md`에 적는다. 사진 최대 4장. 버그는 재현 방법과 원인 추정만 적는다.
+- [ ] B4k 조사 메모(코드·저장본 수정 없음): 손전등이 뚫는 벽의 범위 — B4g는 벽 한 곳만 쟀다(`night/notes/V6.md` 「B4g 결론」). ① 편집 모드에서 읽기만 해서 두께 0인 벽 메시의 수를 메시 종류별로 세고, 벽이 한 장인 곳과 두 장이 맞붙은 곳을 나눈다 ② Play에서 B4g와 같은 방법(DevLight 끔, 맵 등 끔, 바꾼 뒤 12초 대기, 손전등 끔/켬 밝기 비교)으로 한 장 벽·두 장 벽·닫힌 문을 1곳씩 잰다. 사진 최대 8장. 고칠 방법은 정하지 말고, 사용자가 고를 때 쓸 표만 `night/notes/B4k.md`에 적는다.
+- [ ] B4l Play 검증(코드 수정·저장 없음): BT4·R1 뒤 실제 소등과 겹칠 때 — 새 Play에서 실제 소등 조우(`enc`, 번호는 `CoreData`에서 확인)를 일으킨다. ① 손전등이 꺼지고 켜기·R이 막혔다가 끝난 뒤 풀리는지, 충전량·예비가 `run.Battery`와 Player 속성에서 같은지, 배터리를 갈던 중에 소등이 오면 어떻게 되는지(유니티 `FlashlightPower.cs`와 비교) ② 소등과 복도 등 깜빡임이 끝난 뒤 1-1·1-3 교실 등은 꺼짐, 나머지 등은 원래 값인지. 서버·클라 값으로 재서 `night/notes/B4l.md`에 표로 적고 사진은 찍지 않는다. 버그는 재현 방법과 원인 추정만 적는다.
 
 ## 기준선
 - **복사본 v16(2026-12-24):** 편집 rbx_check 실패 0/경고 2(SpawnLocation 위치, 수칙 기준점 4개) · Play `RunAllTests` 11종 실패 0. E0 실측(2026-12-24): Sensor 65 · Core 183 · Inspection 233 · Program 372 · FinalRule 169 · Duty 99 · Tension 2566 · DirectionFx 59 · Camp 85 · Body 45 · Paradox 529, 콘솔 오류 0.
