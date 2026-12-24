@@ -126,6 +126,32 @@ local function run()
 	eq("glimpse 8m 안", G.ShouldLeave(0, false, 1, 3, 7.9), true)
 	eq("glimpse 8m 딱", G.ShouldLeave(0, false, 1, 3, 8), false)
 
+	-- 8b. 원거리 힐끗이 숨을 자리(FindBlindSpot·HiddenFrom): 맵 밖 공중에 바닥과 벽을 세운다. 기준은 발 자리(몸 가운데가 아님)
+	local M = 1 / 0.28
+	local stage = Instance.new("Folder")
+	stage.Name = "힐끗 시험"
+	local function block(position, size)
+		local part = Instance.new("Part")
+		part.Anchored, part.Size, part.Position = true, size, position
+		part.Parent = stage
+	end
+	local origin = Vector3.new(0, 600, 0) -- 바닥 윗면
+	block(origin - Vector3.new(0, 0.5, 0), Vector3.new(200, 1, 200))
+	local eye = origin + Vector3.new(0, 1.4 * M, 15 * M)
+	stage.Parent = workspace
+	check("glimpse 벽 없음 → 자리 없음", G.FindBlindSpot(origin, eye) == nil)
+	eq("glimpse 벽 없음 → 보임", G.HiddenFrom(eye, origin), false)
+	block(origin + Vector3.new(3 * M, 1.5 * M, 1 * M), Vector3.new(3 * M, 3 * M, 1)) -- 몹 옆 앞쪽 벽
+	local spot = G.FindBlindSpot(origin, eye)
+	check("glimpse 벽 뒤 자리 찾음", spot ~= nil)
+	if spot then
+		near("glimpse 자리는 바닥 높이", spot.Y, origin.Y)
+		eq("glimpse 자리는 가려짐", G.HiddenFrom(eye, spot), true)
+	end
+	block(origin + Vector3.new(-6 * M, 0.7 * M, 1 * M), Vector3.new(3 * M, 1.4 * M, 1)) -- 몸은 가리고 머리는 보이는 낮은 벽
+	eq("glimpse 낮은 벽 뒤는 보임", G.HiddenFrom(eye, origin + Vector3.new(-6 * M, 0, 0)), false)
+	stage:Destroy()
+
 	-- 9. 불 꺼진 교실(RoomDarkness): 두 교실 등만 끄고, 물든 동안만 켜고, 다른 코드가 되켜도 다시 끈다
 	local Dark = require(Controllers.RoomDarkness)
 	local function lampAt(x, y, z)

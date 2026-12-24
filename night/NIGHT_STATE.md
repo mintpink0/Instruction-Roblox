@@ -12,7 +12,7 @@
 > **숫자·문구**는 유니티 코드·DT를 따른다. 뼈 움직임(걷기·숨쉬기·고개)은 이번 범위가 아니다.
 
 - [x] U1 올린 몹 모델 확인과 저장 — `night/notes/M2.md` 「실제 모델로 볼 것」. ① 편집 모드 검사: 모델 8개의 이름·Bone 수·MeshPart 수·크기를 `export/mob__manifest.json`과 `StandInModelInfo`에 대조하고, 스크립트가 섞여 있지 않은지 본다 ② Play에서 대역마다(나눠 쓰는 이름 포함) 세워 본다: 앞쪽 방향, 발·천장 높이, 메시끼리 어긋남, 나무가 커질 때 뼈와 메시가 같이 커지는지, 숨김, 새 밤의 정리, 「크기가 GLB와 다름」 경고 ③ 소녀 머리카락과 나무 뿌리에 뚫려 보이는 면이 있는지 ④ 시체의 머리 방향은 사진과 유니티 `CorpseDrop.Spawn` 계산을 적기만 한다(뒤집지 않음). 사진은 게임 조명 1~2장, 나머지는 DevLight 켬. 코드 쪽 잘못은 `StandInModel`에서 고친다. 모델 자체가 잘못된 것은 그 모델만 `StandInModels`에서 빼서 상자로 두고(에셋은 남아 있음) 「인스턴스 변경」에 적는다. 검사를 통과하면 저장한다. 결과 표는 `night/notes/U1.md`.
-- [ ] F1 원거리 힐끗이 숨을 자리 찾기 — 원인·잰 값·고칠 방향은 `night/notes/B4j.md` 「버그」. `src/client/Controllers/DistantGlimpse.luau`의 `flee`·`hiddenFrom`과 트인 거리 계산이 발 높이를 쓰게 한다(`PivotTo`에는 몸 가운데). 유니티 `DistantGlimpse.cs`와 대조한다. 확인: B4j와 같은 자리에서 `enc fake.glimpse`를 10번, 숨을 자리를 찾은 횟수와 사라질 때 가려졌는지를 고치기 전(0/10)과 비교. 가능하면 테스트도 추가.
+- [x] F1 원거리 힐끗이 숨을 자리 찾기 — 원인·잰 값·고칠 방향은 `night/notes/B4j.md` 「버그」. `src/client/Controllers/DistantGlimpse.luau`의 `flee`·`hiddenFrom`과 트인 거리 계산이 발 높이를 쓰게 한다(`PivotTo`에는 몸 가운데). 유니티 `DistantGlimpse.cs`와 대조한다. 확인: B4j와 같은 자리에서 `enc fake.glimpse`를 10번, 숨을 자리를 찾은 횟수와 사라질 때 가려졌는지를 고치기 전(0/10)과 비교. 가능하면 테스트도 추가.
 - [ ] F2 소등 중 예비 0개에서 R 안내 — 원인은 `night/notes/B4l.md` 3절. `BatteryRules.SwapRefusal`의 순서를 유니티 `FlashlightPower.cs`(`Update` → `BeginSwap`)와 같게 한다. 같은 원인인 「충전 90% 이상, 예비 0개」도 함께 확인한다. `BatteryTests`에 두 경우를 추가하고 Play에서 실제 R로 확인한다.
 - [ ] F3 몹 요약 파일의 빠진 항목(Studio·`src` 변경 없음, 저장 안 함) — 유니티 저장소 `Builds/RobloxTest/tools/check_mob_glb.py` 72행은 주석 `# use = …`가 같은 줄의 `ok`·`sizeMB`·`triangles`·`boneCount`를 삼켜 `export/mob__manifest.json`에 이 네 항목이 없다. 주석을 앞줄로 옮기고 같은 인자로 다시 돌린다(파일 순서와 그림은 그대로). 확인: 네 항목이 14개 파일에 모두 있고, 나머지 값이 전과 같고, `M1.md` 표의 삼각형·뼈 수와 맞는지.
 
@@ -23,9 +23,14 @@
 - 이번 실행에는 E0이 없다. U1의 검사를 이 줄과 비교한다. 모델이 들어가 달라진 것이 있으면 이유를 적는다.
 
 - **복사본 v23(2026-12-24, U1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0(DirectionFx 119, Battery 376, Paradox 529). F1·F2는 이 줄과 비교한다.
+- **복사본 v24(2026-12-24, F1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0(DirectionFx 125, Battery 376), 콘솔 오류 0. F2는 이 줄과 비교한다.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **F1(2026-12-24) → F2:** 비교할 기준선은 v24다. `StandInModels`는 8개 그대로다.
+- F1: 원거리 힐끗은 이제 `active.feet`(발 자리)로 계산하고 모델에는 `lift`를 더해 넣는다. 콘솔에 `[Glimpse] 사각지대로 …`가 찍히고, 자리가 없으면 `(없음 — 반대쪽)`이 붙는다.
+- F1: 숨을 자리가 없을 때(10번 중 3번)는 3초 동안 달아나다 보이는 채로 사라진다. 유니티 코드도 자리가 없으면 이렇게 한다.
+- F1: `night/_f1.py`·`night/_f1_docs.py`는 기록용 일회 스크립트다. 삭제가 금지라 남겼다.
 - **U1(2026-12-24) → F1·F2:** `StandInModels`에 모델 8개가 모두 있는 것이 정상이다(v23 저장). 저장 전에 개수 8만 보면 된다. 비교할 기준선은 v23이다.
 - U1: 손전등과 등이 켜져 있어도 사진이 거의 검게 나왔다(바닥·벽 포함, 5fps, 새 Play에서 약 25초 대기). 원인 미확인. F1은 DevLight를 켜고 찍는다.
 - U1: 대역은 서버에서 `Remotes.Direction:FireClient(p,"spawn",{id=,standIn=,cframe=,scale=1})`로 바로 세운다. 공중(y=300)에 임시 바닥을 두면 가림 없이 볼 수 있다. 몸은 `대역.Visual`, 이동은 `PrimaryPart`(Body).
@@ -115,10 +120,14 @@
 - **U1:** 올린 모델 8개를 GLB·이름 13개로 대조하고, 여러 메시 모델의 자리를 틀던 `StandInModel` 계산을 고쳤다. 뺀 모델 없음. 게임 조명 모습은 사진이 검어 확인하지 못했다. 표는 `night/notes/U1.md`.
   - 편집 rbx_check 실패 0/경고 2(같은 2건) · RunAllTests 12종 실패 0(DirectionFx 112 → 119, 나머지 확인). 콘솔 오류는 TexturePack 429 하나.
   - 저장: 복사본 v23.
+- **F1:** 원거리 힐끗이 몸 가운데 대신 발 자리로 숨을 곳을 찾게 고쳤다. 같은 자리에서 10번씩: 숨을 자리로 간 것 0 → 7번, 사라질 때 몸·머리가 모두 가려진 것 0 → 7번. 나머지 3번은 자리를 못 찾아 반대쪽으로 달아났다.
+  - 편집 rbx_check 실패 0/경고 2(같은 2건) · RunAllTests 12종 실패 0(DirectionFx 119 → 125) · 콘솔 오류 0.
+  - 저장: 복사본 v24.
 
 ## 결정 기록
 - U1: 게임 조명 사진을 못 얻었지만 저장했다. 바닥·벽도 함께 어두워 모델만의 문제로 보이지 않았고, 저장 조건인 검사는 모두 통과했다.
 - U1: 시체는 발이 플레이어 쪽이다. 유니티 회전 계산과 같고 주석과는 다르다 → 어느 쪽이 맞는지 사용자 결정.
+- F1: 고치기 전 장면은 사진 대신 같은 측정 10번으로 남겼다. 달아나는 순간은 1초 미만이라 사진으로 비교하기 어렵다.
 
 ## 스크린샷
 (`- <단계ID> night/shots/<파일> — 무엇이 보이는지`)
@@ -129,6 +138,7 @@
 - U1 night/shots/U1_6_corpse_feet_to_player.jpg — 교실에 떨어진 시체, 발이 플레이어 쪽, DevLight 켬
 - U1 night/shots/U1_9_girl_hair_back.jpg — 소녀 머리카락 뒤쪽, 등에 검은 면, DevLight 켬
 - U1 night/shots/U1_10_game_light_dark.jpg — 복도 대역 4개, 손전등 켬인데 거의 검음(문제 장면), DevLight 끔
+- F1 night/shots/F1_1_glimpse_standing.jpg — 복도 끝에 선 노란 얼굴(18.6m), (20,7.9,47)에서 yaw 105, 고친 뒤, DevLight 켬
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)

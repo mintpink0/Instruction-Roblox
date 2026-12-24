@@ -38,7 +38,7 @@ local LATER = { "mob.boy.stand", "mob.girl.stand", "mob.duck", "mob.blackman.gli
 local player = Players.LocalPlayer
 local random = Random.new()
 local folder, build
-local active -- { model, light, lightOffset, aim, age, life, stare, seen, fleeing, fleeAge, run }
+local active -- { model, feet(발 자리), lift(발 → 모델 피벗 높이), light, lightOffset, aim, age, life, stare, seen, fleeing, fleeAge, run }
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -141,8 +141,8 @@ local function findSpot(camera)
 	return nil
 end
 
--- 플레이어 눈에서 몸·머리가 모두 가려지는 가장 가까운 바닥 점(FindBlindSpot).
-local function findBlindSpot(from, eye)
+-- 플레이어 눈에서 몸·머리가 모두 가려지는 가장 가까운 바닥 점(FindBlindSpot). from은 발 자리.
+function DistantGlimpse.FindBlindSpot(from, eye)
 	local D = DistantGlimpse
 	local baseDist = flat(from - eye).Magnitude
 	local start = random:NextNumber(0, 360)
@@ -183,17 +183,23 @@ local function vanish()
 	end
 end
 
--- 시선이 닿지 않게 숨었는가(HiddenFrom).
-local function hiddenFrom(eye, model)
-	local p = model:GetPivot().Position
-	return blocked(eye, p + UP * S(1.2)) and blocked(eye, p + UP * S(1.6))
+-- 시선이 닿지 않게 숨었는가(HiddenFrom). feet은 발 자리.
+function DistantGlimpse.HiddenFrom(eye, feet)
+	return blocked(eye, feet + UP * S(1.2)) and blocked(eye, feet + UP * S(1.6))
+end
+
+-- 발 자리로 옮긴다. 모델 피벗은 몸 가운데라 lift만큼 올린다(유니티 transform.position은 발 자리).
+local function place(g, feet, dir)
+	g.feet = feet
+	g.model:PivotTo(CFrame.lookAlong(feet + UP * g.lift, dir))
 end
 
 local function flee(camera)
 	local g = active
 	local eye = camera.CFrame.Position
-	local from = g.model:GetPivot().Position
-	local spot = findBlindSpot(from, eye)
+	local from = g.feet
+	local spot = DistantGlimpse.FindBlindSpot(from, eye)
+	local found = spot ~= nil
 	if not spot then
 		local away = flat(from - eye)
 		away = away.Magnitude > S(0.1) and away.Unit or g.model:GetPivot().LookVector
@@ -201,9 +207,10 @@ local function flee(camera)
 	end
 	local dir = flat(spot - from)
 	dir = dir.Magnitude > 1e-3 and dir.Unit or g.model:GetPivot().LookVector
-	g.model:PivotTo(CFrame.lookAlong(from, dir))
+	place(g, from, dir)
 	g.fleeing, g.fleeAge = true, 0
 	g.run = { target = spot, dir = dir, t = 0, untilT = math.max(0.3, DistantGlimpse.FleeMaxSeconds), stutter = 1, nextStutter = 0 }
+	print(("[Glimpse] 사각지대로 %s%d,%d,%d (%.1fm)"):format(found and "" or "(없음 — 반대쪽) ", spot.X, spot.Y, spot.Z, UnityFrame.ToMeters((spot - from).Magnitude)))
 end
 
 -- StandInExit.RunTo: 기괴한 걸음으로 목표까지 — 화면 밖·가려짐이면 사라진다.
@@ -215,17 +222,17 @@ local function runStep(camera, dt)
 		run.nextStutter = run.t + random:NextNumber(0.15, 0.3)
 		run.stutter = random:NextNumber(D.StutterMin, D.StutterMax)
 	end
-	local pos = g.model:GetPivot().Position
+	local pos = g.feet
 	local step = run.dir * S(D.RunSpeed) * run.stutter * dt
 	local left = flat(run.target - pos)
 	if left.Magnitude <= step.Magnitude then
 		step = left
 	end
-	g.model:PivotTo(CFrame.lookAlong(pos + step, run.dir))
-	g.light.Parent.CFrame = CFrame.new(pos + step + g.lightOffset)
-	local x, y, z = viewport(camera, pos + step + UP * S(1.2))
+	place(g, pos + step, run.dir)
+	g.light.Parent.CFrame = CFrame.new(g.feet + g.lightOffset)
+	local x, y, z = viewport(camera, g.feet + UP * S(1.2))
 	local seen = z > 0 and x > -0.1 and x < 1.1 and y > -0.1 and y < 1.1
-	if (run.t > 0.15 and (not seen or hiddenFrom(camera.CFrame.Position, g.model))) or run.t >= run.untilT then
+	if (run.t > 0.15 and (not seen or DistantGlimpse.HiddenFrom(camera.CFrame.Position, g.feet))) or run.t >= run.untilT then
 		vanish()
 	end
 end
@@ -274,7 +281,7 @@ function DistantGlimpse.Play(day)
 	holder.Parent = folder
 
 	active = {
-		model = model, light = light, lightOffset = offset, aim = at + UP * S(1.2),
+		model = model, feet = at, lift = model:GetPivot().Position.Y - at.Y, light = light, lightOffset = offset, aim = at + UP * S(1.2),
 		age = 0, life = random:NextNumber(2.5, 4), stare = 0, seen = false, fleeing = false, fleeAge = 0,
 	}
 	print(("[Glimpse] %s @%d,%d,%d (%.1fm)"):format(id, at.X, at.Y, at.Z, UnityFrame.ToMeters((at - eye).Magnitude)))
