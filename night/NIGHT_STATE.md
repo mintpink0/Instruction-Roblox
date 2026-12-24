@@ -26,7 +26,7 @@
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 - [x] B4p Play 검증(코드 수정·저장 없음): 뼈 움직임을 실제 조우로 이어 보기 — 끝난 K 단계의 대역을 3·4·5일차 실제 조우로 일으킨다. 한 밤에서 다음 밤으로 넘어갈 때와 붙잡힘 재시작 때 뼈 자세·매 프레임 연결·`Workspace.DirectionLocal`에 남는 것이 없는지, 두 대역이 동시에 있을 때 서로의 자세가 섞이지 않는지를 클라 값으로 재서 `night/notes/B4p.md`에 표로 적는다. 사진 최대 6장. 버그는 재현 방법과 원인 추정만 적는다.
-- [ ] B4q 조사 메모(코드·저장본 수정 없음): 닫힌 문이 손전등 빛을 새게 하는지 — L2가 `[x]`일 때만 한다(아니면 `[!]`). `night/notes/B4k.md`에서 결론을 못 낸 문 07을 L2 뒤 상태에서 다시 재고, 문 자리까지 가린 사진과 비교한다. 다른 종류의 문 1개도 같은 방법으로 잰다. 결과는 `night/notes/B4q.md`. 사진 최대 8장.
+- [!] B4q 앞 단계 L2 막힘(문 07을 다시 잴 「L2 뒤 상태」가 없음) — 원래 할 일: 조사 메모(코드·저장본 수정 없음): 닫힌 문이 손전등 빛을 새게 하는지 — L2가 `[x]`일 때만 한다(아니면 `[!]`). `night/notes/B4k.md`에서 결론을 못 낸 문 07을 L2 뒤 상태에서 다시 재고, 문 자리까지 가린 사진과 비교한다. 다른 종류의 문 1개도 같은 방법으로 잰다. 결과는 `night/notes/B4q.md`. 사진 최대 8장.
 
 ## 기준선
 - **복사본 v25(2026-12-24, F2 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 125, Battery 378, Paradox 529), 콘솔 오류 0. C1은 이 줄과 비교한다.
@@ -44,6 +44,7 @@
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다. 아래는 지난 실행에서 아직 쓸모 있는 것만 남긴 것이다)
+- **B4q(2026-12-24, 막힘) → 다음:** 아무것도 재지 않았다. 다시 하려면 L1 → L2를 `[x]`로 끝낸 뒤 B4q 줄을 `[ ]`로 되돌린다. Studio는 편집 모드다.
 - **B4p(2026-12-24) → 다음:** 고칠 것 1건: 근무가 끝나면(`endnight`) 현관 나무가 다음 밤까지 굳는다. `DirectionController.clearAll`의 `ClipPlayer.Clear()`가 남아 있는 나무의 재생까지 지운다. 표와 재현은 `night/notes/B4p.md` 4절.
 - B4p: Play 클라에서 `PlayerScripts`에 임시 LocalScript를 만들어 `Source`를 넣으면 게임이 쓰는 모듈을 그대로 `require`한다(`execute_luau`의 사본 문제가 없다). 결과는 BindableFunction으로 받는다. Play를 끄면 사라진다.
 - B4p: `FaceLook`의 yaw는 `math.deg(math.atan2(-dx, -dz))`다(90 = -X쪽, 180 = +Z쪽). pitch는 위가 +.
@@ -219,6 +220,11 @@
 - `src`와 플레이스를 바꾸지 않아 rbx_check·RunAllTests는 돌리지 않았다. Play를 끈 뒤 편집 모드에 임시 인스턴스가 없는 것을 확인했다. 콘솔 오류는 시험 코드의 오타 1건뿐이다.
 - 저장하지 않음(복사본 v35 그대로).
 
+### B4q (막힘)
+- L2가 `[!]`라 단계 규칙대로 시작하지 않았다. 닫힌 문이 손전등 빛을 새게 하는지는 여전히 결론이 없다.
+- 바꾼 것이 없어 rbx_check·RunAllTests와 촬영은 하지 않았다. Studio가 편집 모드인 것만 확인했다.
+- 저장하지 않음(B4q에서 플레이스를 건드리지 않음).
+
 ## 결정 기록
 - K9: 얼굴을 켜는 구간(`HeadsBand`)은 DT 값이라 유니티 덤프 `nightduty_rbx_coredump.cs`에 한 항목을 더하고 `CoreData`를 다시 만들었다. 비교하니 늘어난 것은 이 한 줄뿐이었다.
 - K9: 유니티 저장소에 새 파일 `Builds/RobloxTest/tools/nightduty_rbx_treegolden.cs`와 `export/TreeHeadsGolden.luau`를 만들고, `tools/nightduty_rbx_coredump.cs`·`export/core_data.json`을 고치고, `tools/README_tools.md`에 1줄 더했다. 야간 커밋에는 들어가지 않는다.
@@ -277,3 +283,4 @@
 - K8: 없음(`src`만 바뀜).
 - K9: 없음(`src`만 바뀜).
 - B4p: 없음(시험용 스크립트는 Play에서만 만들었다).
+- B4q: 없음(시작하지 않음).
