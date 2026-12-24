@@ -25,7 +25,7 @@
 - [x] K9 나무 흔들림과 얼굴 — `mob.tree.loop`과 `TreeHeads.cs`(얼굴 7개, 켜는 조건 `HumanTreeGrowth.HeadsBand`)를 `HumanTree`에 잇는다. 나무는 배율이 바뀌므로 뼈의 위치 값에도 배율이 맞게 들어가는지 배율 3개로 본다. 뼈 계산에 걸리는 시간을 `os.clock`으로 재서(한 프레임 평균·최대, 나무만/다른 대역과 함께) `night/notes/K9.md`에 적는다. 평균 1ms를 넘으면 멀거나 화면 밖일 때 계산을 줄인다. fps는 무인 실행에서 5 안팎이라 기준으로 쓰지 않는다.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
-- [ ] B4p Play 검증(코드 수정·저장 없음): 뼈 움직임을 실제 조우로 이어 보기 — 끝난 K 단계의 대역을 3·4·5일차 실제 조우로 일으킨다. 한 밤에서 다음 밤으로 넘어갈 때와 붙잡힘 재시작 때 뼈 자세·매 프레임 연결·`Workspace.DirectionLocal`에 남는 것이 없는지, 두 대역이 동시에 있을 때 서로의 자세가 섞이지 않는지를 클라 값으로 재서 `night/notes/B4p.md`에 표로 적는다. 사진 최대 6장. 버그는 재현 방법과 원인 추정만 적는다.
+- [x] B4p Play 검증(코드 수정·저장 없음): 뼈 움직임을 실제 조우로 이어 보기 — 끝난 K 단계의 대역을 3·4·5일차 실제 조우로 일으킨다. 한 밤에서 다음 밤으로 넘어갈 때와 붙잡힘 재시작 때 뼈 자세·매 프레임 연결·`Workspace.DirectionLocal`에 남는 것이 없는지, 두 대역이 동시에 있을 때 서로의 자세가 섞이지 않는지를 클라 값으로 재서 `night/notes/B4p.md`에 표로 적는다. 사진 최대 6장. 버그는 재현 방법과 원인 추정만 적는다.
 - [ ] B4q 조사 메모(코드·저장본 수정 없음): 닫힌 문이 손전등 빛을 새게 하는지 — L2가 `[x]`일 때만 한다(아니면 `[!]`). `night/notes/B4k.md`에서 결론을 못 낸 문 07을 L2 뒤 상태에서 다시 재고, 문 자리까지 가린 사진과 비교한다. 다른 종류의 문 1개도 같은 방법으로 잰다. 결과는 `night/notes/B4q.md`. 사진 최대 8장.
 
 ## 기준선
@@ -44,6 +44,10 @@
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다. 아래는 지난 실행에서 아직 쓸모 있는 것만 남긴 것이다)
+- **B4p(2026-12-24) → 다음:** 고칠 것 1건: 근무가 끝나면(`endnight`) 현관 나무가 다음 밤까지 굳는다. `DirectionController.clearAll`의 `ClipPlayer.Clear()`가 남아 있는 나무의 재생까지 지운다. 표와 재현은 `night/notes/B4p.md` 4절.
+- B4p: Play 클라에서 `PlayerScripts`에 임시 LocalScript를 만들어 `Source`를 넣으면 게임이 쓰는 모듈을 그대로 `require`한다(`execute_luau`의 사본 문제가 없다). 결과는 BindableFunction으로 받는다. Play를 끄면 사라진다.
+- B4p: `FaceLook`의 yaw는 `math.deg(math.atan2(-dx, -dz))`다(90 = -X쪽, 180 = +Z쪽). pitch는 위가 +.
+- B4p: B4q는 L2가 `[!]`라 단계 규칙대로 막으면 된다. 복사본은 v35 그대로, 편집 모드이고 임시 인스턴스는 없다.
 - **K9(2026-12-24) → B4p:** 나무는 `HumanTree.plant`가 `TreeHeads.Attach`를 부른다. 값은 `night/notes/K9.md`. 게임 쪽 나무는 `Workspace.DirectionLocal["lobby.tree"]`이고 뼈의 `Transform` 각도로 본다(얼굴이 꺼져 있으면 3° 이하).
 - K9: 3일차 현관에서는 얼굴이 꺼져 있고 4일차부터 켜진다. 3일차에 (-43,7.9,63), `FaceLook` yaw 90에서 `enc 120011`을 치니 24초 안에 복도 (-77,57)로 나와 얼굴이 켜졌다(1번).
 - K9: 나무 앞 카메라 자리는 (-14,10,52)·(-28,10,52)에서 (-21,10,61)을 본다. 캐릭터는 (-18,8.4,38)에 두면 끌리지 않는다.
@@ -210,6 +214,11 @@
 - 편집 rbx_check 실패 0/경고 2, `RunAllTests` 12종 실패 0(DirectionFx 722 → 779), 서버·클라 콘솔 오류 0.
 - 복사본 v35에 저장.
 
+### B4p
+- 3·4·5일차 조우를 이어 돌려 보니 새 밤·붙잡힘 재시작 뒤에 이전 대역의 자세나 매 프레임 연결이 남지 않았고, 대역 2~4개가 함께 있어도 자세가 섞이지 않았다. **버그 1건: 근무가 끝나면 현관 나무가 다음 밤까지 굳는다**(고치지 않음). 급습이 한창 달리는 중의 재시작, 창밖 얼굴이 달아나는 중의 전환, 교탁 옆 사람은 보지 못했다. 표는 `night/notes/B4p.md`.
+- `src`와 플레이스를 바꾸지 않아 rbx_check·RunAllTests는 돌리지 않았다. Play를 끈 뒤 편집 모드에 임시 인스턴스가 없는 것을 확인했다. 콘솔 오류는 시험 코드의 오타 1건뿐이다.
+- 저장하지 않음(복사본 v35 그대로).
+
 ## 결정 기록
 - K9: 얼굴을 켜는 구간(`HeadsBand`)은 DT 값이라 유니티 덤프 `nightduty_rbx_coredump.cs`에 한 항목을 더하고 `CoreData`를 다시 만들었다. 비교하니 늘어난 것은 이 한 줄뿐이었다.
 - K9: 유니티 저장소에 새 파일 `Builds/RobloxTest/tools/nightduty_rbx_treegolden.cs`와 `export/TreeHeadsGolden.luau`를 만들고, `tools/nightduty_rbx_coredump.cs`·`export/core_data.json`을 고치고, `tools/README_tools.md`에 1줄 더했다. 야간 커밋에는 들어가지 않는다.
@@ -252,6 +261,7 @@
 - K9 night/shots/K9_3_day3_heads_off.jpg — 3일차 현관 나무(키 1.5m), 얼굴이 돌아보지 않음. (-15.6,9.5,54)에서 봄, DevLight 켬
 - K9 night/shots/K9_1_day4_heads_right.jpg — 4일차 현관 나무(키 2.17m), 얼굴 일곱이 카메라를 봄. (-14,10,52)에서 봄, DevLight 켬
 - K9 night/shots/K9_2_day4_heads_left.jpg — 같은 나무, 카메라를 반대편 (-28,10,52)로 옮기니 얼굴이 따라옴. DevLight 켬
+- B4p night/shots/B4p_2_tree_frozen_after_end.jpg — 4일차 근무 종료 글이 떠 있는 동안 현관 나무가 가려지지 않고 보임(이때 나무는 굳어 있음, 뼈 값으로 확인). (-14,10,52)에서 봄, DevLight 켬
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
@@ -266,3 +276,4 @@
 - K7: 없음(`src`만 바뀜).
 - K8: 없음(`src`만 바뀜).
 - K9: 없음(`src`만 바뀜).
+- B4p: 없음(시험용 스크립트는 Play에서만 만들었다).
