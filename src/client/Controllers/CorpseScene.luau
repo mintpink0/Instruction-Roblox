@@ -210,7 +210,7 @@ function CorpseScene.Drop(id)
 	local toPlayer = flat(feetOf() - floor)
 	toPlayer = toPlayer.Magnitude > S(0.1) and toPlayer.Unit or Vector3.zAxis
 	local height = math.clamp(top - S(0.25), floor.Y + S(1.9), floor.Y + S(2.9))
-	-- 머리(상자의 +X)가 플레이어 쪽·아래로 오게 눕혀 기울인다.
+	-- 발이 플레이어 쪽·아래로, 머리가 반대쪽으로 가게 눕혀 기울인다(유니티 CorpseDrop.Spawn의 계산과 같다. 그쪽 주석의 「머리가 플레이어 쪽」은 실제와 다름).
 	local dir = toPlayer * math.sin(math.rad(70)) - UP * math.cos(math.rad(70))
 	local model = build("mob.corpse", CFrame.new())
 	local part = model.PrimaryPart
