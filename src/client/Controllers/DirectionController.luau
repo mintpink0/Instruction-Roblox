@@ -32,6 +32,7 @@ local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
 local ClipPlayer = require(script.Parent.ClipPlayer)
 local DoorDuck = require(script.Parent.DoorDuck)
+local ProceduralIdle = require(script.Parent.ProceduralIdle)
 local DistantGlimpse = require(script.Parent.DistantGlimpse)
 local HumanTree = require(script.Parent.HumanTree)
 local HallFigure = require(script.Parent.HallFigure)
@@ -165,6 +166,7 @@ local function buildStandIn(standIn, cframe, scale)
 		then StandInModel.CorpseOrigin(standIn, scale)
 		else CFrame.new(0, -S(shape.CenterY * scale), 0)
 	if StandInModel.Attach(model, standIn, scale, origin) then
+		ProceduralIdle.Attach(model, standIn) -- StandInFactory.Create
 		return model
 	end
 

@@ -823,7 +823,100 @@ local function run()
 	eq("head 상자는 그대로", Clip.Playing(headBox), nil)
 	headBox:Destroy()
 
-	return { pass = pass, fail = fail, lines = lines, headWorst = headWorst, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
+	-- 19. 서 있을 때의 숨·흔들림: ProceduralIdle.LateUpdate와 같은 뼈 자리(IdleGolden, 차이 0.02m 이하). Loop 클립 위, 고개 돌림 아래.
+	local Idle = require(Controllers.ProceduralIdle)
+	local Idles = require(script.Parent.IdleGolden)
+	local idleWorst = 0
+	local function quiet(s) -- 움직임을 정해 둔다(무작위 고쳐 앉기 없음)
+		s.nextShift = math.huge
+		return s
+	end
+	for i, row in ipairs(Idles) do
+		turning(`숨 {row.standIn} {i}`, row.standIn, function(model, camera)
+			local s = quiet(Idle.Attach(model, row.standIn))
+			s.seed, s.period, s.shiftFrom, s.shiftDur = row.seed, row.period, row.from, row.dur
+			s.shiftPrev, s.shift = Vector2.new(row.prev[1], row.prev[2]), Vector2.new(row.shift[1], row.shift[2])
+			local p = Clip.Playing(model)
+			p.speed = 0
+			p.t = row.loop
+			local eye = still
+			if row.eye then
+				Duck.Attach(model)
+				eye = camera(row.eye)
+				Clip.Update(eye, 5)
+				Clip.Update(eye, 5) -- 고개를 다 돌린다
+			end
+			for _ = 1, 3 do -- 되풀이해도 쌓이지 않는다
+				s.t = row.t
+				Clip.Update(eye, 0)
+			end
+			local most, where = 0, ""
+			for j, name in Idles.Probes do
+				local bone = Stand.Bone(model, name).TransformedWorldCFrame
+				for k, point in { bone.Position, bone * tip } do
+					local n = (j - 1) * 6 + (k - 1) * 3
+					local gap = (point - at * feet * (Vector3.new(row.at[n + 1], row.at[n + 2], -row.at[n + 3]) * M)).Magnitude / M
+					if gap > most then
+						most, where = gap, name
+					end
+				end
+			end
+			idleWorst = math.max(idleWorst, most)
+			check(`idle 자리 {row.standIn} {i}`, most <= 0.02, `{where} 차이 {most}m`)
+		end)
+	end
+	turning("숨 걷기", "mob.duck", function(model)
+		quiet(Idle.Attach(model, "mob.duck"))
+		local loop, walk = Clip.Clip("mob.duck", "Loop"), Clip.Clip("mob.duck", "Walk")
+		local chest = Stand.Bone(model, "Chest")
+		eq("idle Loop를 틂", Clip.Playing(model).clip, loop)
+		Clip.Update(still, 1)
+		local got = chest.Transform
+		Clip.Sample(model, loop, 1)
+		check("idle Loop 위에 숨이 더해짐", not got:FuzzyEq(chest.Transform, 1e-3))
+		Clip.Walk(model, "mob.duck", 4.6)
+		Clip.Update(still, 1)
+		got = chest.Transform
+		Clip.Sample(model, walk, Clip.Playing(model).t)
+		check("idle 걷는 동안 쉼", got:FuzzyEq(chest.Transform, 1e-4))
+	end)
+	turning("숨 소년", "mob.boy", function(model)
+		model.Name = "mob.boy"
+		local s = Idle.Attach(model, "mob.boy")
+		local spine, headBone = Stand.Bone(model, "Spine"), Stand.Bone(model, "Head")
+		local moved, spineMost, headMost, last, jump = 0, 0, 0, nil, 0
+		for _ = 1, 60 * 60 do -- 60초: 고쳐 앉기까지 포함해 한도 안에 머물고 튀지 않는다
+			local before = s.nextShift
+			Clip.Update(still, 1 / 60)
+			moved += if s.nextShift ~= before then 1 else 0
+			local _, a = spine.Transform:ToAxisAngle()
+			local _, b = headBone.Transform:ToAxisAngle()
+			spineMost, headMost = math.max(spineMost, math.deg(math.abs(a))), math.max(headMost, math.deg(math.abs(b)))
+			if last then
+				local _, step = last:ToObjectSpace(headBone.Transform):ToAxisAngle()
+				jump = math.max(jump, math.deg(math.abs(step)))
+			end
+			last = headBone.Transform
+		end
+		check("idle 고쳐 앉음 횟수", moved >= 3 and moved <= 7, tostring(moved))
+		check("idle 60초 뒤에도 작다", spineMost > 0.3 and spineMost < 1.2 and headMost > 0.3 and headMost < 4, `{spineMost} {headMost}`)
+		check("idle 튀지 않음", jump < 0.2, tostring(jump))
+		Bang.ClipState(model)
+		eq("idle 머리 박기가 시작하면 끝남", Clip.Playing(model), nil)
+	end)
+	for standIn, plays in { ["mob.boy.stand"] = true, ["mob.girl.stand"] = true, ["mob.girl"] = false, ["mob.blackman.glimpse"] = false, ["mob.dummy.stand"] = false, ["mob.tree"] = false } do
+		turning("Loop " .. standIn, standIn, function(model)
+			eq("idle 숨 없음 " .. standIn, Idle.Attach(model, standIn), nil)
+			local s = Clip.Playing(model)
+			eq("idle Loop " .. standIn, s and s.clip, plays and Clip.Clip(standIn, "Loop") or nil)
+		end)
+	end
+	local idleBox = newStand(at, Vector3.new(2, 6, 2))
+	eq("idle 상자는 숨 없음", Idle.Attach(idleBox, "mob.duck"), nil)
+	eq("idle 상자는 그대로", Clip.Playing(idleBox), nil)
+	idleBox:Destroy()
+
+	return { pass = pass, fail = fail, lines = lines, idleWorst = idleWorst, headWorst = headWorst, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
 end
 
 return { run = run }

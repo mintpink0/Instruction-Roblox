@@ -21,7 +21,7 @@
 - [x] K5 클립 재생기와 소년 머리 박기 — 클라에 클립 재생기(시각 → 뼈 자세, 반복, 속도, 섞기, 멈춤)를 만든다. 한 프레임의 순서는 유니티와 같게 클립 → 숨 → 고개이며, 뒤의 둘은 K7·K8이 끼울 자리만 둔다. K4의 정답과 비교하는 테스트를 추가한다(위치 차이 0.02m 이하). 이어서 `BoyHeadBang`이 몸 상자 전체를 숙이는 대신 클립을 쓰게 하고 고개 돌림(`HeadTurnMaxDegrees` 등)을 넣는다. 박는 소리·화면 툭·놀람은 닿는 순간에 맞춘다. 확인: `night 4`, 120002.
 - [x] K6 걷기 4종과 옆걸음 소녀 — 걷기 클립을 이동하는 대역(원거리 힐끗, 창밖 얼굴이 달아남, 교탁 옆 사람 등 유니티가 `Walk`를 쓰는 곳)에 잇고, 옆걸음 소녀는 `mob.girl.loop`과 `DirectionWalker`를 쓴다. 재생 속도는 `이동 속도 ÷ naturalSpeed`. 어느 대역이 언제 걷는지는 유니티 호출부를 따른다. 확인: 대역마다 발이 닿아 있는 동안 미끄러진 거리, 사라질 때와 새 밤에 남는 것.
 - [x] K7 고개 돌림 — `DoorDuck.cs`를 문 여는 노란 얼굴과 창밖 얼굴에 잇는다(좌우·위아래 한도, 도는 속도, 달아날 때 되돌림). `ScareFace.Stare`는 유니티에서 쓰는 곳을 먼저 확인하고, Roblox에 이미 이식된 연출에서 쓰는 것만 넣는다. 붙잡힘 컷신과 CCTV 얼굴처럼 아직 없는 연출은 만들지 말고 노트에 적는다. 확인: 플레이어가 좌우로 움직일 때 머리 각도가 한도 안에서 따라오는지.
-- [ ] K8 서 있을 때의 숨과 흔들림 — `ProceduralIdle.cs`를 유니티가 붙이는 세 대역(`mob.duck`·`mob.windowman`·`mob.boy`)에만 넣고, `Loop` 클립을 유니티에서 애니메이터가 트는 대역에 잇는다(나무는 K9). 머리 박기·걷기 중에는 쉰다. K7의 고개와 겹쳐도 각도가 쌓이지 않는지 테스트로 본다.
+- [x] K8 서 있을 때의 숨과 흔들림 — `ProceduralIdle.cs`를 유니티가 붙이는 세 대역(`mob.duck`·`mob.windowman`·`mob.boy`)에만 넣고, `Loop` 클립을 유니티에서 애니메이터가 트는 대역에 잇는다(나무는 K9). 머리 박기·걷기 중에는 쉰다. K7의 고개와 겹쳐도 각도가 쌓이지 않는지 테스트로 본다.
 - [ ] K9 나무 흔들림과 얼굴 — `mob.tree.loop`과 `TreeHeads.cs`(얼굴 7개, 켜는 조건 `HumanTreeGrowth.HeadsBand`)를 `HumanTree`에 잇는다. 나무는 배율이 바뀌므로 뼈의 위치 값에도 배율이 맞게 들어가는지 배율 3개로 본다. 뼈 계산에 걸리는 시간을 `os.clock`으로 재서(한 프레임 평균·최대, 나무만/다른 대역과 함께) `night/notes/K9.md`에 적는다. 평균 1ms를 넘으면 멀거나 화면 밖일 때 계산을 줄인다. fps는 무인 실행에서 5 안팎이라 기준으로 쓰지 않는다.
 
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
@@ -39,9 +39,14 @@
 - **복사본 v31(2026-12-24, K5 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 502, 나머지는 v30과 같음), 서버·클라 콘솔 오류 0.
 - **복사본 v32(2026-12-24, K6 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 549, 나머지는 v31과 같음), 서버·클라 콘솔 오류 0(에셋을 못 불러왔다는 `ContentId`·`TexturePack` 줄은 빼고 셈).
 - **복사본 v33(2026-12-24, K7 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 637, 나머지는 v32와 같음), 서버·클라 콘솔 오류 0.
+- **복사본 v34(2026-12-24, K8 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 722, 나머지는 v33과 같음), 서버·클라 콘솔 오류 0.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다. 아래는 지난 실행에서 아직 쓸모 있는 것만 남긴 것이다)
+- **K8(2026-12-24) → K9:** 대역을 세우는 `buildStandIn`이 `ProceduralIdle.Attach`를 부르고, 거기서 `Walk`가 있는 대역만 `Loop`를 튼다. 나무도 이 길로 세워지지만 `Head` 뼈가 없어 바로 빠진다. K9는 `HumanTree`에서 `ClipPlayer.Play(model, ClipPlayer.Clip("mob.tree", "Loop"))`를 부르고 `TreeHeads`를 `head` 자리에 끼우면 된다.
+- K8: 유니티 `Mathf.PerlinNoise(x, y)` = `(math.noise(x, y) + 0.69) / 1.483`. 자세한 값은 `night/notes/K8.md`.
+- K8: 유니티 정답은 `tools/nightduty_rbx_idlegolden.cs`(클립 `SampleAnimation` → 숨 → 고개를 되풀이). 나무도 클립 → `TreeHeads`로 같은 방법이 된다. 편집 모드의 `Time.time`은 바꿀 수 없다.
+- K8 → B4p: 붙잡힘 재시작, 교탁 옆 사람, 실제 놀람 얼굴의 `Loop`는 Play에서 보지 않았다.
 - **K7(2026-12-24) → K8:** 고개는 `DoorDuck.Attach(model)`이 `ClipPlayer`의 `head` 자리에 끼운다. K8은 `spawnStandIn`에서 `Loop`를 틀고 `breath` 자리를 쓰면 된다. 걷기로 바뀔 때 숨과 고개가 섞기 시작 자세에 들어가지 않게 `Play`를 고쳐 두었다. 값은 `night/notes/K7.md`.
 - K7: 유니티는 놀람 얼굴(`ScareFace`)과 노란 얼굴에서 애니메이터가 계속 돈다. K8에서 `Loop`를 어디에 틀지 정할 때 놀람 얼굴도 본다(지금은 파일 자세로 멈춰 있음).
 - K7: **소녀의 놀람 얼굴이 화면 아래로 벗어난다**(얼굴 자리를 상자로 어림한 탓으로 보임, 고치지 않음). `K7.md` 5절.
@@ -190,7 +195,14 @@
 - 편집 rbx_check 실패 0/경고 2, `RunAllTests` 12종 실패 0(DirectionFx 549 → 637), 서버·클라 콘솔 오류 0.
 - 복사본 v33에 저장.
 
+### K8
+- 노란 얼굴·창밖 얼굴·앉은 소년이 숨을 쉬고 머리가 조금씩 흔들린다. 유니티 애니메이터가 `Loop`를 트는 서 있는 소년·소녀도 이제 움직인다. 걷기와 머리 박기 중에는 쉬고, 고개 돌림과 겹쳐도 쌓이지 않는다. 뼈 자리는 유니티와 0.0022m 이하 차이다. 실제 4일차 소년은 앉자마자 머리를 박아서, 앉은 숨은 시험용으로 세운 소년으로 봤다. 붙잡힘 재시작은 돌려 보지 않았다.
+- 편집 rbx_check 실패 0/경고 2, `RunAllTests` 12종 실패 0(DirectionFx 637 → 722), 서버·클라 콘솔 오류 0.
+- 복사본 v34에 저장.
+
 ## 결정 기록
+- K8: 숨은 단계에 적힌 세 대역에만, `Loop`는 유니티처럼 놀람 얼굴을 포함해 `buildStandIn`으로 세우는 대역에 넣었다. 옆걸음 소녀(`mob.girl`)는 `Loop`가 걸음이라 뺐다. 유니티는 `mob.girl`을 걷기 없이 세우면 제자리에서 `Loop`가 돌지만, Roblox에서는 그런 경우 멈춰 선다.
+- K8: 유니티 저장소에 새 파일 `Builds/RobloxTest/tools/nightduty_rbx_idlegolden.cs`와 `export/IdleGolden.luau`를 만들고 `tools/README_tools.md`에 1줄 더했다. 야간 커밋에는 들어가지 않는다.
 - K7: 소녀의 놀람 얼굴 자리는 고치지 않았다. 단계 범위가 고개 돌림이고, 고치려면 유니티에서 얼굴 크기를 새로 뽑아야 한다. 따로 단계로 넣을지는 사용자가 정할 일이다.
 - K7: 붙잡힘 컷신·CCTV 얼굴의 고개 돌림은 연출이 없어 만들지 않았다. `DoorDuck`의 「문 안으로 몇 걸음」은 유니티에서도 부르는 곳이 없어 옮기지 않았다.
 - K7: 유니티 저장소에 새 파일 `Builds/RobloxTest/tools/nightduty_rbx_headgolden.cs`와 `export/HeadTurnGolden.luau`를 만들고 `tools/README_tools.md`에 1줄 더했다. 야간 커밋에는 들어가지 않는다.
@@ -224,6 +236,7 @@
 - K7 night/shots/K7_1_duck_head_turn.jpg — 2일차 실제 조우의 문 여는 노란 얼굴, 몸은 정면이고 고개만 카메라를 봄. (35,9,43)에서 봄, DevLight 켬
 - K7 night/shots/K7_2_scare_before.jpg — 놀람 얼굴 고개 돌림 전, 멈춰 세운 시험용 소년(왼쪽)과 소녀(오른쪽 아래, 머리 위만 보임). 실제 조우 장면이 아니다. DevLight 켬
 - K7 night/shots/K7_3_scare_after.jpg — 같은 대역, 고개를 카메라로 돌린 뒤. DevLight 켬
+- K8 night/shots/K8_1_duck_idle.jpg — 2일차 실제 조우의 문 여는 노란 얼굴, 숨·`Loop`·고개가 함께 들어간 자세(정상 대표). (34,10,45)에서 봄, DevLight 켬
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
@@ -236,3 +249,4 @@
 - K5: 없음(`src`만 바뀜).
 - K6: 없음(`src`만 바뀜).
 - K7: 없음(`src`만 바뀜).
+- K8: 없음(`src`만 바뀜).
