@@ -18,7 +18,7 @@
 - [x] K2 복도 끝 모형 목 꺾임 — `HallFigure.cs`의 목·머리(응시 시간은 `FixedMobStare`). 지금 서버 `DirectionService`의 `sampleHall`이 이 모형을 다루고 목 꺾임만 빠져 있다. 응시로 붙잡히는 것은 유니티에서 이미 빠졌으니 넣지 않는다. 재시작하면 목이 쉬는 자세로 돌아간다. 확인: 모형이 서는 밤에 바라보기 전·꺾이는 중·꺾인 뒤의 머리 각도를 재서 유니티 상수와 비교하고, 눈을 뗐을 때의 동작도 유니티와 비교한다.
 - [x] K3 모형 급습 달리기 — `MannequinRush.cs` `LateUpdate`의 뼈 자세(지켜봄 → 고개를 홱 돌림 → 달리기)를 클라 `MannequinRush.luau`에 넣는다. 걸음 위상은 이미 있는 값을 쓴다. 확인: 5일차 급습을 손전등 켬/끔으로 한 번씩 일으켜 발이 바닥에 닿는 때와 걸음 소리 시점, 끝난 뒤 남는 것이 없는지를 본다(세우는 법은 「인계 메모」 B4j·B4m).
 - [x] K4 클립 덤프와 생성기(게임 동작은 바꾸지 않음) — `M3.md` 3절의 클립을 `Wind_Sway_6s`만 빼고 옮긴다. ① 유니티 저장소 `Builds/RobloxTest/tools/`에 읽기 전용 덤프 `.cs`와 생성기 `.py`를 만들고 결과는 `export/`에 둔다. ② 생성기는 파일 자세 기준 회전으로 바꾸고, 움직이지 않는 뼈와 필요 없는 키를 줄인다(원본과 1° 이내). 회전 값이 같은 오리·창밖 남자 클립은 하나로 쓴다. 걷기의 골반 위치, 옆걸음 소녀의 `RedGirl_Skeleton` 위치, 머리 박기의 닿는 순간(`StandInClips`), 걸음 속도(`naturalSpeed`)도 싣는다. ③ `src/shared/Shared/MobClips/`에 클립마다 모듈 하나로 낸다. 첫 줄은 `-- 생성 파일`, 모듈 하나는 20만 자를 넘기지 않는다. ④ 클립마다 시각 5개의 유니티 뼈 위치를 정답으로 함께 뽑아 `src/tests/`에 둔다. 확인: 모듈이 모두 `require`되고 뼈 이름이 올린 모델에 있는지(빠진 `Pinky3.R`은 예외). 모듈 크기 표는 `night/notes/K4.md`. 유니티 저장소의 새 파일은 야간 커밋에 들어가지 않으니 「결정 기록」에 경로를 적는다.
-- [ ] K5 클립 재생기와 소년 머리 박기 — 클라에 클립 재생기(시각 → 뼈 자세, 반복, 속도, 섞기, 멈춤)를 만든다. 한 프레임의 순서는 유니티와 같게 클립 → 숨 → 고개이며, 뒤의 둘은 K7·K8이 끼울 자리만 둔다. K4의 정답과 비교하는 테스트를 추가한다(위치 차이 0.02m 이하). 이어서 `BoyHeadBang`이 몸 상자 전체를 숙이는 대신 클립을 쓰게 하고 고개 돌림(`HeadTurnMaxDegrees` 등)을 넣는다. 박는 소리·화면 툭·놀람은 닿는 순간에 맞춘다. 확인: `night 4`, 120002.
+- [x] K5 클립 재생기와 소년 머리 박기 — 클라에 클립 재생기(시각 → 뼈 자세, 반복, 속도, 섞기, 멈춤)를 만든다. 한 프레임의 순서는 유니티와 같게 클립 → 숨 → 고개이며, 뒤의 둘은 K7·K8이 끼울 자리만 둔다. K4의 정답과 비교하는 테스트를 추가한다(위치 차이 0.02m 이하). 이어서 `BoyHeadBang`이 몸 상자 전체를 숙이는 대신 클립을 쓰게 하고 고개 돌림(`HeadTurnMaxDegrees` 등)을 넣는다. 박는 소리·화면 툭·놀람은 닿는 순간에 맞춘다. 확인: `night 4`, 120002.
 - [ ] K6 걷기 4종과 옆걸음 소녀 — 걷기 클립을 이동하는 대역(원거리 힐끗, 창밖 얼굴이 달아남, 교탁 옆 사람 등 유니티가 `Walk`를 쓰는 곳)에 잇고, 옆걸음 소녀는 `mob.girl.loop`과 `DirectionWalker`를 쓴다. 재생 속도는 `이동 속도 ÷ naturalSpeed`. 어느 대역이 언제 걷는지는 유니티 호출부를 따른다. 확인: 대역마다 발이 닿아 있는 동안 미끄러진 거리, 사라질 때와 새 밤에 남는 것.
 - [ ] K7 고개 돌림 — `DoorDuck.cs`를 문 여는 노란 얼굴과 창밖 얼굴에 잇는다(좌우·위아래 한도, 도는 속도, 달아날 때 되돌림). `ScareFace.Stare`는 유니티에서 쓰는 곳을 먼저 확인하고, Roblox에 이미 이식된 연출에서 쓰는 것만 넣는다. 붙잡힘 컷신과 CCTV 얼굴처럼 아직 없는 연출은 만들지 말고 노트에 적는다. 확인: 플레이어가 좌우로 움직일 때 머리 각도가 한도 안에서 따라오는지.
 - [ ] K8 서 있을 때의 숨과 흔들림 — `ProceduralIdle.cs`를 유니티가 붙이는 세 대역(`mob.duck`·`mob.windowman`·`mob.boy`)에만 넣고, `Loop` 클립을 유니티에서 애니메이터가 트는 대역에 잇는다(나무는 K9). 머리 박기·걷기 중에는 쉰다. K7의 고개와 겹쳐도 각도가 쌓이지 않는지 테스트로 본다.
@@ -36,9 +36,15 @@
 - **복사본 v28(2026-12-24, K2 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 246, Program 380, 나머지는 v27과 같음), 서버·클라 콘솔 오류 0.
 - **복사본 v29(2026-12-24, K3 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 290, 나머지는 v28과 같음), 서버·클라 콘솔 오류 0.
 - **복사본 v30(2026-12-24, K4 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 336, 나머지는 v29와 같음), 서버·클라 콘솔 오류 0.
+- **복사본 v31(2026-12-24, K5 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 502, 나머지는 v30과 같음), 서버·클라 콘솔 오류 0.
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다. 아래는 지난 실행에서 아직 쓸모 있는 것만 남긴 것이다)
+- **K5(2026-12-24) → K6~K9:** 재생기는 클라 `ClipPlayer`, 쓰는 법은 `night/notes/K5.md`. K6은 `Clip(대역, "Walk")`로 받아 `Play(model, clip, 이동 속도 ÷ NaturalSpeed)`를 부르면 된다. `Loop`·`Walk`를 트는 곳은 아직 없다.
+- K5: K7·K8은 `ClipPlayer.SetLayer(model, "head"·"breath", fn)`에 끼운다. 매 프레임 바탕 자세부터 다시 놓으므로 `TurnBone`만 부르면 쌓이지 않는다. 머리 박기가 시작하면 그 대역의 재생과 덧붙이기는 `Stop`으로 끝난다.
+- K5: `HallFigure`·`MannequinRush`·`BoyHeadBang`은 스스로 자세를 놓는다. 같은 대역에 `ClipPlayer.Play`를 같이 걸지 않는다.
+- K5: `SetBone`은 이동에 대역 배율을 곱한다. 배율 0.5에서도 모든 클립이 유니티 자리와 맞았다(K9의 배율 확인은 다른 배율 몇 개만 더 보면 된다).
+- K5: 소년은 (-87.3,7.9,29.6)에서 `FaceLook` yaw 90으로 등을 돌리고 `enc 120002`를 치면 앉는다. 자리는 (-88.5,7.8,26.6)이다. 카메라 가운데 16° 안에 3초 두면 놀람으로 사라지니 사진은 빨리 찍거나 멈춰 세운 대역으로 찍는다.
 - **K4(2026-12-24) → K5·K6·K9:** 클립은 `Shared.MobClips`(목차)와 그 자식 모듈이다. 형식과 크기는 `night/notes/K4.md`. 값은 이미 Roblox 좌표라 `UnityRotation`을 거치지 않고, 키 사이는 `CFrame:Lerp`로 잇는다.
 - K4: `SetBone`은 회전만 넣는다. K5는 이동 `p`까지 넣게 넓혀야 한다(걷기의 골반, 옆걸음 소녀의 `Root`). `RedGirl_Skeleton`의 움직임은 `Root`에 합쳐 두었다.
 - K4: 정답은 `src/tests/MobClipGolden.luau`(클립마다 시각 5개, 모든 뼈). 임시 코드로 비교하니 가장 큰 차이가 0.0054m였다. K5가 재생기로 같은 비교를 테스트에 넣는다. 오리의 `Pinky3.R`은 모델에 없으니 건너뛴다.
@@ -158,7 +164,15 @@
 - 편집 rbx_check 실패 0/경고 2, `RunAllTests` 12종 실패 0(DirectionFx 290 → 336), 서버·클라 콘솔 오류 0.
 - 복사본 v30에 저장.
 
+### K5
+- 클립 재생기 `ClipPlayer`를 만들고, 앉은 소년이 클립으로 머리를 박게 했다. 박자가 바뀌고, 바라보면 빨라지고, 한 번 멈춰 고개를 플레이어 쪽으로 돌린다. 뼈 자리는 유니티와 0.0054m 이하 차이다. C2 위반으로 시작하는 박기와 붙잡힘 재시작은 Play에서 일으켜 보지 않았다.
+- 편집 rbx_check 실패 0/경고 2, `RunAllTests` 12종 실패 0(DirectionFx 336 → 502), 서버·클라 콘솔 오류 0. 소리는 에셋이 없어 콘솔 시점으로 봤다.
+- 복사본 v31에 저장.
+
 ## 결정 기록
+- K5: 바라봄을 재는 머리 자리를 상자 어림에서 실제 머리 뼈로 바꿨다(유니티와 같음). 몸 상자를 더는 숙이지 않아 어림값이 맞지 않기 때문이다. 각도·거리·시간 기준은 그대로다.
+- K5: 덮친 뒤 사라진 소년은 박기를 멈추게 했다(유니티는 그때 대역을 지운다).
+- K5: 유니티 저장소에 새 파일 `Builds/RobloxTest/tools/nightduty_rbx_banggolden.cs`와 `export/BoyBangGolden.luau`를 만들고 `tools/README_tools.md`에 1줄 더했다. 야간 커밋에는 들어가지 않는다.
 - K4: 유니티 저장소에 새 파일 `Builds/RobloxTest/tools/nightduty_rbx_clips.cs`·`mob_clips_payload.py`와 `export/mob_clips.json`(약 9MB)·`export/MobClips/`·`export/MobClipGolden.luau`를 만들고 `tools/README_tools.md`에 2줄 더했다. 야간 커밋에는 들어가지 않는다.
 - K4: `RedGirl_Skeleton`의 위치는 따로 싣지 않고 맨 위 뼈 `Root`의 이동에 합쳤다(올린 모델에 그 오브젝트가 없어서). 키는 30fps가 아니라 1/240초(느린 클립은 1/60초)로 잰 시각에서 골랐다. 30fps로는 머리 박기가 7.4° 어긋났다.
 - K3: 유니티 저장소에 새 파일 `Builds/RobloxTest/tools/nightduty_rbx_rushgolden.cs`와 `export/RushPoseGolden.luau`를 만들고 `tools/README_tools.md`에 1줄 더했다. 야간 커밋에는 들어가지 않는다.
@@ -175,6 +189,9 @@
 - K3 night/shots/K3_1_watch.jpg — 5일차 복도 끝 모형, 달려오기 전. (-88,62.7)에서 봄, DevLight 켬
 - K3 night/shots/K3_2_first_step.jpg — 실제 급습의 첫 걸음(한 발을 듦). (-72,62.7)에서 봄, DevLight 켬
 - K3 night/shots/K3_3_run_pose.jpg — 달리기 자세를 멈춰 세운 시험용 대역 3개(왼쪽: 옆모습, 오른쪽: 앞모습, 가운데: 발이 닿는 때). 실제 조우 장면이 아니다. DevLight 켬
+- K5 night/shots/K5_1_seated.jpg — 4일차 실제 조우의 앉은 소년(머리를 든 때). (-81,10,21)에서 봄, DevLight 켬
+- K5 night/shots/K5_2_thud_pose.jpg — 머리가 책상에 닿는 순간을 멈춰 세운 시험용 대역(실제 조우 장면이 아님). DevLight 켬
+- K5 night/shots/K5_3_head_turn.jpg — 한 번 멈춰 고개를 카메라 쪽으로 돌린 자세, 같은 시험용 대역. DevLight 켬
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
@@ -184,3 +201,4 @@
 - K2: 없음(`src`만 바뀜).
 - K3: 없음(`src`만 바뀜).
 - K4: 없음(`src`만 바뀜).
+- K5: 없음(`src`만 바뀜).

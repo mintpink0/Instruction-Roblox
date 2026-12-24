@@ -30,6 +30,7 @@ local EncounterImpact = require(script.Parent.EncounterImpact)
 local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
+local ClipPlayer = require(script.Parent.ClipPlayer)
 local DistantGlimpse = require(script.Parent.DistantGlimpse)
 local HumanTree = require(script.Parent.HumanTree)
 local HallFigure = require(script.Parent.HallFigure)
@@ -115,6 +116,7 @@ local function clearAll()
 	table.clear(boyWaits)
 	table.clear(boyExits)
 	BoyHeadBang.Clear()
+	ClipPlayer.Clear()
 	for m in walkers do
 		m:Destroy()
 	end
@@ -498,6 +500,7 @@ end
 local function boyScare(model)
 	return ViolationScare.Play(model, BOY_FACE, ProgramCatalog.BoyBang, function()
 		StandInModel.Vanish(model)
+		BoyHeadBang.Stop(model)
 	end, true)
 end
 
@@ -553,6 +556,7 @@ local function onFrame(dt)
 	DistantGlimpse.Update(camera, dt)
 	HumanTree.Update(camera, dt)
 	HallFigure.Update(camera, dt)
+	ClipPlayer.Update(camera, dt) -- 자리를 옮긴 뒤에 자세를 놓는다
 	GuardRoomCamp.Update(dt)
 	BodyMeter.Update(dt)
 	for id, w in boyWaits do

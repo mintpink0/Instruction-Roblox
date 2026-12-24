@@ -156,11 +156,30 @@ function StandInModel.TurnBone(model, name, turn)
 	end
 end
 
--- 바탕(파일) 자세 기준 로컬 회전을 넣는다: 유니티 Inverse(바탕 localRotation) * localRotation을 UnityRotation으로 바꾼 값.
-function StandInModel.SetBone(model, name, rotation)
+-- 바탕(파일) 자세 기준 로컬 자세를 넣는다. 회전 = 유니티 Inverse(바탕 localRotation) * localRotation을 UnityRotation으로 바꾼 값, 이동 = stud(배율 1 기준).
+function StandInModel.SetBone(model, name, pose)
 	local bone = StandInModel.Bone(model, name)
 	if bone then
-		bone.Transform = rotation.Rotation
+		bone.Transform = pose.Rotation + pose.Position * visuals[model].scale
+	end
+end
+
+-- 지금 뼈 자세를 적어 둔다(BlendFrom용).
+function StandInModel.GetPose(model)
+	StandInModel.Bone(model, "") -- 뼈 목록을 만들어 둔다
+	local pose = {}
+	local v = visuals[model]
+	for key, bone in v and v.bones or {} do
+		pose[key] = bone.Transform
+	end
+	return pose
+end
+
+-- 적어 둔 자세에서 지금 자세로 섞는다(weight 1 = 지금 자세 그대로).
+function StandInModel.BlendFrom(model, pose, weight)
+	for key, from in pose do
+		local bone = visuals[model].bones[key]
+		bone.Transform = from:Lerp(bone.Transform, weight)
 	end
 end
 

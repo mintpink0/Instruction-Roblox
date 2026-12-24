@@ -528,7 +528,179 @@ local function run()
 		check(`clip 쓰임 {m.Name}`, used[m.Name] == true)
 	end
 
-	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst }
+	-- 15. 클립 재생기(ClipPlayer): 클립마다 시각 5개의 모든 뼈 자리가 유니티와 같다(MobClipGolden, 차이 0.02m 이하). 배율을 바꿔도 같다.
+	local Clip = require(Controllers.ClipPlayer)
+	local clipWorst = {}
+	local function clipGap(model, base, want, row, scale)
+		local most, where = 0, ""
+		for i, name in want.Bones do
+			local bone = Stand.Bone(model, name)
+			if bone then
+				local n = (i - 1) * 3
+				local exp = base * (Vector3.new(row.at[n + 1], row.at[n + 2], -row.at[n + 3]) * M * scale)
+				local gap = (bone.TransformedWorldCFrame.Position - exp).Magnitude / M
+				if gap > most then
+					most, where = gap, name
+				end
+			end
+		end
+		return most, where
+	end
+	local feet = CFrame.new(0, -3, 0)
+	for name, want in ClipGolden do
+		local model = newStand(at, Vector3.new(2, 6, 2))
+		local clipOk, clipErr = pcall(function()
+			eq("play 모델 붙음 " .. name, Stand.Attach(model, want.StandIn, 1, feet), true)
+			local clip = require(Clips[name])
+			for _, scale in { 1, 0.5 } do
+				Stand.Fit(model, scale, feet)
+				for i, row in ipairs(want) do
+					Clip.Sample(model, clip, row.t)
+					Clip.Sample(model, clip, row.t) -- 되풀이해도 쌓이지 않는다
+					local most, where = clipGap(model, at * feet, want, row, scale)
+					clipWorst[name] = math.max(clipWorst[name] or 0, most)
+					check(`play 자리 {name} {i} 배율 {scale}`, most <= 0.02, `{where} 차이 {most}m`)
+				end
+			end
+		end)
+		check("play 오류 없음 " .. name, clipOk, tostring(clipErr))
+		model:Destroy()
+	end
+
+	local walker = newStand(at, Vector3.new(2, 6, 2))
+	local walkOk, walkErr = pcall(function()
+		Stand.Attach(walker, "mob.boy.stand", 1, feet)
+		local walk, loop = Clip.Clip("mob.boy.stand", "Walk"), Clip.Clip("mob.boy.stand", "Loop")
+		eq("play 없는 클립", Clip.Clip("mob.dummy.stand", "Walk"), nil)
+		local thigh = Stand.Bone(walker, "Thigh.L")
+		local function poseOf(clip, t)
+			Clip.Sample(walker, clip, t)
+			return thigh.Transform
+		end
+		local function same(label, want)
+			check(label, thigh.Transform:FuzzyEq(want, 1e-3))
+		end
+		local camera = { CFrame = at }
+		local w3, w5, l2 = poseOf(walk, 0.3), poseOf(walk, 0.5), poseOf(loop, 0.2)
+		Clip.Play(walker, walk, 2)
+		Clip.Update(camera, 0.15)
+		same("play 속도 2배", w3)
+		Clip.Update(camera, walk.Length / 2)
+		same("play 되풀이", w3)
+		Clip.Play(walker, walk, 1)
+		Clip.Update(camera, 0.2)
+		same("play 같은 클립은 이어서", w5)
+		Clip.SetSpeed(walker, 0)
+		Clip.Update(camera, 5)
+		same("play 멈춤", w5)
+		Clip.Play(walker, loop, 1, 0.4)
+		Clip.Update(camera, 0.2)
+		same("play 섞기 절반", w5:Lerp(l2, 0.5))
+		Clip.Update(camera, 0.2)
+		same("play 섞기 끝", (poseOf(loop, 0.4)))
+		local order = {}
+		local neck = Stand.Bone(walker, "Neck")
+		Clip.SetLayer(walker, "head", function(m)
+			table.insert(order, "head")
+			Stand.TurnBone(m, "Neck", CFrame.Angles(0, 0.3, 0))
+		end)
+		Clip.SetLayer(walker, "breath", function()
+			table.insert(order, "breath")
+		end)
+		Clip.SetSpeed(walker, 0)
+		Clip.Update(camera, 0.1)
+		local once = neck.Transform
+		Clip.Update(camera, 0.1)
+		eq("play 순서 숨 → 고개", table.concat(order, " "), "breath head breath head")
+		check("play 덧붙인 회전이 쌓이지 않음", neck.Transform:FuzzyEq(once, 1e-4))
+		Clip.Stop(walker)
+		Clip.Update(camera, 0.1)
+		eq("play 끝낸 뒤 부르지 않음", #order, 4)
+		Clip.Play(walker, walk)
+		walker.Parent = nil
+		Clip.Update(camera, 0.1)
+		eq("play 지운 모델은 잊음", Clip.Playing(walker), nil)
+	end)
+	check("play 재생 오류 없음", walkOk, tostring(walkErr))
+	walker:Destroy()
+
+	-- 16. 소년 머리 박기(클립): 유니티 BoyHeadBang.PlayClip과 같은 뼈 자리(BoyBangGolden, 차이 0.02m 이하)와 박자
+	local BangGolden = require(script.Parent.BoyBangGolden)
+	local boy, boyBody = newStand(at, Vector3.new(2, 6, 2))
+	boy.Name = "mob.boy"
+	local bangWorst = 0
+	local bangOk, bangErr = pcall(function()
+		eq("bang 상자는 클립 없음", Bang.ClipState(boy), nil)
+		eq("bang 모델 붙음", Stand.Attach(boy, "mob.boy", 1, feet), true)
+		local base = at * feet
+		local c = Bang.ClipState(boy)
+		near("bang 한 바퀴", c.cycle, BangGolden.Cycle)
+		local function world(v)
+			return base * (Vector3.new(v[1], v[2], -v[3]) * M)
+		end
+		for i, row in ipairs(BangGolden) do
+			c.t, c.pauseAt, c.turn = row.t, row.t, row.turn
+			for _ = 1, 3 do -- 되풀이해도 쌓이지 않는다
+				(if row.pause then Bang.PausePose else Bang.BangPose)(boy, c, 0, world(row.eye))
+			end
+			local most, where = 0, ""
+			for j, name in BangGolden.Probes do
+				local frame = Stand.Bone(boy, name).TransformedWorldCFrame
+				for k, point in { frame.Position, frame * tip } do
+					local n = (j - 1) * 6 + (k - 1) * 3
+					local gap = (point - world({ row.at[n + 1], row.at[n + 2], row.at[n + 3] })).Magnitude / M
+					if gap > most then
+						most, where = gap, name
+					end
+				end
+			end
+			bangWorst = math.max(bangWorst, most)
+			check(`bang 자세 {i}`, most <= 0.02, `{where} 차이 {most}m`)
+		end
+
+		-- 60fps로 돌린다. seenAt(t) = 그때 바라보는가
+		local eyeAt = world({ 2, 1.2, 1 })
+		local function simulate(seconds, untilGone, seenAt)
+			local s = { t = 0, played = 0, untilGone = untilGone, clip = Bang.ClipState(boy) }
+			local log = { thuds = {}, offBeat = 0, paused = 0, fastest = 0, maxTurn = 0, ended = 0, s = s }
+			for _ = 1, seconds * 60 do
+				s.t += 1 / 60
+				local before = s.clip.t
+				Bang.PlayClip(boy, s, 1 / 60, seenAt(s.t), eyeAt, function(index)
+					table.insert(log.thuds, s.t)
+					if index ~= #log.thuds - 1 or s.clip.t - before > 0.1 then
+						log.offBeat += 1
+					end
+				end, function()
+					log.ended += 1
+				end)
+				log.paused += if s.t < s.clip.pauseUntil then 1 / 60 else 0
+				log.fastest = math.max(log.fastest, s.clip.speed)
+				log.maxTurn = math.max(log.maxTurn, s.clip.turn)
+			end
+			return log
+		end
+		local never, always = function() return false end, function() return true end
+		local gone = simulate(20, true, never)
+		check("bang 조우는 계속 박음", not gone.s.stopped and #gone.thuds > 35 and gone.thuds[#gone.thuds] > 19, `{#gone.thuds}번`)
+		check("bang 첫 박기는 첫 닿는 순간", math.abs(gone.thuds[1] - c.thuds[1]) <= 1 / 60 + 1e-3, tostring(gone.thuds[1]))
+		eq("bang 번호 차례대로", gone.offBeat, 0)
+		check("bang 한 번 멈춤", gone.paused >= 0.85 and gone.paused <= 1.55, tostring(gone.paused))
+		eq("bang 멈춘 동안 고개를 다 돌림", gone.maxTurn, 1)
+		eq("bang 안 보면 속도 1", gone.fastest, 1)
+		eq("bang 고개를 다시 풂", gone.s.clip.turn, 0)
+		eq("bang 보면 가장 빠른 속도까지", simulate(6, true, always).fastest, 3.2)
+		local c2 = simulate(10, false, never)
+		check("bang C2 6초 뒤 멈춤", c2.s.stopped and c2.thuds[#c2.thuds] >= 6 and c2.ended == 0, tostring(c2.thuds[#c2.thuds]))
+		check("bang 멈춘 자세는 닿은 순간", table.find(c.thuds, c2.s.clip.holdAt) ~= nil)
+		local c2Seen = simulate(18, false, always)
+		check("bang C2 끝까지 보면 놀람", c2Seen.s.stopped and c2Seen.thuds[#c2Seen.thuds] >= 14 and c2Seen.ended == 1, `{c2Seen.ended}`)
+		eq("bang 몸은 그대로", boyBody.CFrame, at)
+	end)
+	check("bang 오류 없음", bangOk, tostring(bangErr))
+	boy:Destroy()
+
+	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
 end
 
 return { run = run }
