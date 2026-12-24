@@ -7,7 +7,8 @@
 
   자기 전 체크: 전원 연결 · 노트북 덮개 열어 두기 · Windows 업데이트 일시 중지 · 쿨링팬
               rojo serve 별도 창 · Studio(야간 근무) 하나 + Rojo 플러그인 연결 · Unity 열림(모달 없음)
-  잠자기 방지는 스크립트가 실행되는 동안만 켠다(끝나면 자동으로 원래대로 돌아감). 화면은 꺼져도 된다.
+  잠자기 방지는 스크립트가 실행되는 동안만 켠다(끝나면 자동으로 원래대로 돌아감). Studio 화면을 찍어야 해서 모니터도 켜 둔다.
+              Studio 창은 최소화하지 말 것(최소화되면 단계 시작 때 자동으로 복원한다). Win+L로 잠그지 말 것.
   중단: 이 창에서 Ctrl+C(보고서는 그래도 작성된다).
 #>
 param(
@@ -15,9 +16,9 @@ param(
   [int]$MaxRuns = 999,
   [int]$RunTimeoutMin = 75,
   [int]$LimitWaitMin = 30,
-  [string]$Model = "opus",
-  [string]$EscalateModel = "opus",
-  [int]$MaxTurns = 60
+  [string]$Model = "claude-opus-5-6",
+  [string]$EscalateModel = "claude-opus-5-6",
+  [int]$MaxTurns = 90
 )
 
 $ErrorActionPreference = "Continue"
@@ -50,7 +51,36 @@ function WriteText([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t, $Ut
 
 # ---- 잠자기 방지(이 프로세스가 살아 있는 동안만) ----
 Add-Type -Namespace NightRun -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
-[NightRun.Power]::SetThreadExecutionState([uint32]2147483649) | Out-Null   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+[NightRun.Power]::SetThreadExecutionState([uint32]2147483651) | Out-Null   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+
+# ---- Studio 창 복원(최소화되면 3D를 그리지 않아 스크린샷이 빈 화면이 된다) ----
+Add-Type -Namespace NightRun -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'
+function Restore-Studio {
+  foreach ($p in @(Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue)) {
+    if ($p.MainWindowHandle -ne 0 -and [NightRun.Win]::IsIconic($p.MainWindowHandle)) {
+      [NightRun.Win]::ShowWindow($p.MainWindowHandle, 4) | Out-Null   # SW_SHOWNOACTIVATE: 포커스는 뺏지 않음
+      Log "Studio 창이 최소화돼 있어 복원함"; Start-Sleep -Seconds 3
+    }
+  }
+}
+
+# ---- 스크린샷 옮기기: night/shots/COPY.txt의 「이름|원본 경로」 줄을 읽는다(원본은 Claude 도구 결과 폴더의 그림만) ----
+function Save-Shots {
+  $dir = Join-Path $Night "shots"; $list = Join-Path $dir "COPY.txt"
+  if (-not (Test-Path $list)) { return }
+  $base = [IO.Path]::GetFullPath((Join-Path $env:USERPROFILE ".claude\projects")) + "\"
+  $n = 0
+  foreach ($line in ((ReadText $list) -split "`r?`n")) {
+    $f = $line.Split("|", 2); if ($f.Count -ne 2) { continue }
+    $name = $f[0].Trim()
+    try { $src = [IO.Path]::GetFullPath($f[1].Trim()) } catch { continue }
+    if ($name -notmatch '^[\w-]+\.(jpg|jpeg|png)$' -or $src -notmatch '\\tool-results\\[^\\]+\.(jpg|jpeg|png)$' -or
+        -not $src.StartsWith($base, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $src)) { Log "스크린샷 건너뜀: $line"; continue }
+    Copy-Item -LiteralPath $src -Destination (Join-Path $dir $name) -Force; $n++
+  }
+  Remove-Item -LiteralPath $list -Force
+  Log "스크린샷 $n 장 저장(night/shots)"
+}
 
 # ---- 단계 표 읽기 ----
 function Get-StepMatches { [regex]::Matches((ReadText $State), '(?m)^- \[( |x|!)\] (\S+)') }
@@ -200,7 +230,9 @@ try {
     if (-not $attempts.ContainsKey($step)) { $attempts[$step] = 0 }
     $model = if ($attempts[$step] -ge 2) { $EscalateModel } else { $Model }
     Log "실행 $($script:runs + 1): $step (시도 $($attempts[$step] + 1)/3, $model)"
+    Restore-Studio
     $r = Invoke-Claude (Build-Prompt $step $attempts[$step]) $model $step
+    Save-Shots
     if ($r.TimedOut) { $script:timeouts++ }
     if ($r.Text -match '(?i)Failed to authenticate|OAuth session expired|Please run /login|Invalid API key') {
       Log "로그인 만료로 진행 불가 → 중단(아침에 터미널에서 claude 실행 후 /login)"; break

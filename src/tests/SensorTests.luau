@@ -65,6 +65,25 @@ function M.run()
 	local phone = UnityFrame.PointToRoblox(Vector3.new(31.292, 2.11, 47.475))
 	check(near(phone, MapData.ShiftEndPhone, 0.01), "ShiftEndPhone 오프셋 대조", tostring(phone) .. " vs " .. tostring(MapData.ShiftEndPhone))
 
+	-- 2b. 사다리 방 기본 빛(DirectionService.Start): 하나만, 유니티 자리(52.3, 5.0, 33.9). 서버 시작이 중간에 멈추면 여기서 걸린다.
+	local lamps = {}
+	for _, c in workspace:GetChildren() do
+		if c.Name == "사다리 방 기본 빛" then
+			table.insert(lamps, c)
+		end
+	end
+	check(#lamps == 1, "사다리 방 빛 하나", tostring(#lamps))
+	check(lamps[1] and near(UnityFrame.PointToUnity(lamps[1].Position), Vector3.new(52.3, 5, 33.9), 0.01), "사다리 방 빛 자리")
+
+	-- 2c. 무대 자리마다 방향(Look)이 있어야 대역이 플레이어가 아니라 씬이 정한 쪽을 본다(DirectionService.spawnStandIn)
+	local noLook = {}
+	for _, a in MapData.StageAnchors do
+		if typeof(a.Look) ~= "Vector3" or math.abs(a.Look.Magnitude - 1) > 0.001 then
+			table.insert(noLook, a.Id)
+		end
+	end
+	check(#MapData.StageAnchors > 0 and #noLook == 0, "무대 자리 방향", table.concat(noLook, ", "))
+
 	-- 3. yaw 부호: Roblox 방향 → 유니티 동서남북(북=+Z 0°, 동=+X 90°)
 	local function yawIs(look, want, name)
 		local got = UnityFrame.YawDegrees(look)
@@ -191,6 +210,16 @@ function M.run()
 		BatteryService.BlackoutStart(player, 60)
 		check(player:GetAttribute("BatterySwapBlocked") == true, "소등: 끝을 더 불러도 다음 소등은 정상")
 		BatteryService.BlackoutEnd(player)
+		-- 갈던 중 취소(새 밤·붙잡힘·재시작): 예비를 돌려주되 주머니 상한을 넘지 않는다
+		player:SetAttribute("BatterySwapping", true)
+		player:SetAttribute("BatterySpare", 1)
+		BatteryService.CancelSwap(player)
+		check(player:GetAttribute("BatterySwapping") == false and player:GetAttribute("BatterySpare") == 2, "교체 취소: 예비 돌려줌")
+		BatteryService.CancelSwap(player)
+		check(player:GetAttribute("BatterySpare") == 2, "교체 취소: 갈던 중이 아니면 그대로")
+		player:SetAttribute("BatterySwapping", true)
+		BatteryService.CancelSwap(player)
+		check(player:GetAttribute("BatterySpare") == BatteryRules.PocketMax, "교체 취소: 주머니 상한")
 		for a, v in keep do
 			player:SetAttribute(a, v)
 		end
@@ -198,6 +227,26 @@ function M.run()
 			FlashlightService.Set(player, true)
 		end
 	end
+
+	-- 막힌 문은 닫힌 자세 · 교탁 서랍은 몸통과 이어짐(DoorService.register)
+	local ajar, unlinked, drawers = {}, {}, 0
+	for _, model in game:GetService("CollectionService"):GetTagged("Openable") do
+		for _, p in model:GetDescendants() do
+			local closed = p:IsA("BasePart") and p:GetAttribute("ClosedCFrame")
+			if not closed then continue end
+			if model:GetAttribute("Kind") == "Sealed" and (not near(p.Position, closed.Position, 0.01) or p.CFrame.LookVector:Dot(closed.LookVector) < 0.9999) then
+				table.insert(ajar, model.Name)
+			end
+			if string.find(p.Name, "TeacherTable_Drawer", 1, true) then
+				drawers += 1
+				local body = model:FindFirstChild("AimBody")
+				local back = body and body.Value and body.Value:FindFirstChild("InteractTarget")
+				if not back or back.Value ~= model then table.insert(unlinked, model.Name) end
+			end
+		end
+	end
+	check(#ajar == 0, "막힌 문은 닫힌 채 시작", table.concat(ajar, ", "))
+	check(drawers > 0 and #unlinked == 0, "교탁 몸통과 서랍 연결", table.concat(unlinked, ", "))
 
 	table.insert(lines, 1, string.format("SensorTests: 통과 %d / 실패 %d", pass, fail))
 	return { pass = pass, fail = fail, lines = lines }

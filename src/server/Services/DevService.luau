@@ -295,6 +295,15 @@ local function onCommand(player, cmd, arg)
 	elseif cmd == "duty" then
 		say(player, NightService.ForceDuty(player) and "근무 지시 발송" or "낼 근무 지시 없음(밤이 없거나 진행 중인 지시가 있음)")
 		print("[Dev] " .. NightService.Describe(player))
+	elseif cmd == "paradox" and type(arg) == "string" then -- 오늘 모호 역설을 그 수칙(예 "110006")으로 바꿔 곧바로 문자(유니티 DebugSendParadox)
+		local run = NightService.RunOf(player)
+		say(player, run and run:DebugSendParadox(arg) and ("역설 문자 발송 — " .. arg) or "보낼 수 없음(밤 없음·덱에 없음·문구 없음)")
+	elseif cmd == "saferead" then
+		local run = NightService.RunOf(player)
+		say(player, run and run:DebugSafeRead() and "안전한 읽기 완료" or "받은 역설 문자 없음")
+	elseif cmd == "unavoidable" then -- 오늘 회피 불가 역설을 지금 건다(유니티 DebugStageUnavoidable)
+		local run = NightService.RunOf(player)
+		say(player, run and run:DebugStageUnavoidable() and ("회피 불가 역설 — " .. tostring(run.Unavoidable.Def)) or "걸 수 없음(밤 없음·편성 없음·이미 걸림)")
 	elseif cmd == "endnight" then
 		say(player, NightService.End(player) and "밤 정산(04:00)" or "정산할 밤이 없음")
 	elseif cmd == "restart" then
@@ -314,6 +323,24 @@ local function onCommand(player, cmd, arg)
 			-- 연출 신호는 아직 어느 시스템도 만들지 않는다 → 개발자 모드가 대신 넣는다(P3-3a 검증용).
 			run:Send(cmd == "cue" and JudgeSignal.Cue(arg, nil) or JudgeSignal.CueEnd(arg))
 			say(player, ("%s %s"):format(cmd == "cue" and "연출 시작" or "연출 끝", arg))
+		end
+	elseif cmd == "axis" and type(arg) == "string" then
+		-- 몸 계기 시험: 감각 축 하나를 25 올린다(붙잡히지 않게 99까지).
+		local run, axis = NightService.RunOf(player), Vocabulary.FearAxis[arg]
+		if not run or not run:IsNightActive() or run:IsCaptured() or not axis or axis == Vocabulary.FearAxis.Trust then
+			say(player, "진행 중인 밤 없음")
+		else
+			local now = run.Axes:GetValue(axis)
+			run.Axes:Apply(axis, math.min(25, 99 - now), "dev.axis", run:CurrentSpace())
+			say(player, ("%s %d → %d"):format(arg, now, run.Axes:GetValue(axis)))
+		end
+	elseif cmd == "camp" and type(arg) == "number" then
+		local run = NightService.RunOf(player)
+		if not run or not run:IsNightActive() then
+			say(player, "진행 중인 밤 없음")
+		else
+			run:DebugAddCampSeconds(math.clamp(arg, 0, 300))
+			say(player, ("경비실 버티기 %.0f초 · 단계 %d · 세는 중 %s"):format(run:CampSeconds(), run:CampStage(), tostring(run:CampCounting())))
 		end
 	elseif cmd == "enc" and type(arg) == "string" then
 		encounterCommand(player, arg)

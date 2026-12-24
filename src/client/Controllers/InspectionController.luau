@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClientState = require(ReplicatedStorage.Shared.ClientState)
 local SensingRules = require(ReplicatedStorage.Shared.Core.SensingRules)
+local DaySummary = require(ReplicatedStorage.Shared.Core.DaySummary)
 
 local NORMAL_KEY, ANOMALY_KEY = Enum.KeyCode.Z, Enum.KeyCode.X
 local WHITE = Color3.new(1, 1, 1)
@@ -114,6 +115,7 @@ local function buildTempHud()
 	layout.Parent = column
 
 	local hud = {
+		column = column,
 		ring = textBlock(column, 18, 0),
 		orders = textBlock(column, 18, 1),
 		log = textBlock(column, 15, 2),
@@ -140,6 +142,8 @@ local function summaryRows(s)
 	for i, line in s.lines do
 		local text = escape(line.text)
 		if line.struck then text = '<font color="#E06464"><s>' .. text .. "</s></font>" end
+		if line.mark ~= "" then text ..= '  <font color="#9AA5AB">— ' .. line.mark .. "</font>" end
+		if line.note ~= "" then text ..= '  <font color="#7FA6B8">(' .. escape(line.note) .. ")</font>" end
 		table.insert(rows, ("%d. %s"):format(i, text))
 	end
 	return rows
@@ -176,10 +180,11 @@ function InspectionController.Start()
 			for i = math.max(1, #payload - 3), #payload do table.insert(rows, escape(payload[i])) end
 			setBlock(hud.log, rows)
 		elseif kind == "rules" then
-			for i, text in payload do table.insert(rows, ("%d. %s"):format(i, escape(text))) end
+			for i, text in payload do table.insert(rows, ("%d. %s"):format(i, DaySummary.RichText(text))) end
 			setBlock(hud.rules, rows)
 		elseif kind == "summary" then
 			setBlock(hud.summary, payload and summaryRows(payload) or {})
+			hud.column.Visible = payload == nil -- 좁은 화면에서 요약이 오른쪽 목록을 덮는다. 밤이 끝났으니 목록은 감춘다
 		elseif kind == "duty" then
 			-- 벨 소리 에셋이 아직 없어 글로 알린다(임시).
 			setBlock(hud.ring, payload.ringing and { "[임시] 전화벨" } or {})

@@ -270,7 +270,7 @@ function TensionDirector:NotifySeenOutside(encounterId)
 	return false
 end
 
--- ── 회피 불가 역설(연결은 뒤 단계) ─────────────────────────
+-- ── 회피 불가 역설(NightRunUnavoidable이 부른다) ─────────────────────────
 function TensionDirector:SetUnavoidable(def)
 	table.clear(self._held)
 	self._gateRule = ""

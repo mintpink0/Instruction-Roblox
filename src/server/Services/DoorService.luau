@@ -7,7 +7,8 @@
 	상태 속성(서버가 씀): IsOpen, Locked, Prompt
 
 	규칙
-	- Sealed는 잠김 → [E]는 덜컹만(「잠겨 있습니다」).
+	- Sealed는 잠김 → [E]는 덜컹만(「잠겨 있습니다」). OpenedAtStart가 있어도 닫힌 채 시작한다(DoorHandle.ShutIfAjar).
+	- 교탁(TeacherTable)은 몸통을 겨눠도 서랍이 열린다(유니티는 DoorScript가 몸통에 붙어 있다). linkBody가 몸통과 서랍 모델을 잇는다.
 	- 라커룸 사물함도 기본 잠김(밤마다 몇 개 푼는 건 게임 규칙 쪽에서 SetLocked로).
 	- 여닫는 중에도 다시 누르면 그 자리에서 반대로 움직인다(벤더 문과 같음).
 
@@ -34,6 +35,8 @@ DoorService.Accepted = Signal.new()
 
 local RATTLE_TIME = 0.35
 local RATTLE_DEGREES = 2.5
+local BODY_SUFFIX = "_TeacherTable_TeacherTable" -- 교탁 몸통 메시 이름(장식용 _static은 제외)
+local BODY_REACH = 2.2 -- 서랍 중심에서 자기 몸통 중심까지(stud, 실측 1.97~1.98)
 
 -- model -> { parts = {...}, progress, from, to, t0, dur, rattleT }
 local doors = {}
@@ -194,6 +197,28 @@ local function step()
 	end
 end
 
+-- 교탁 몸통 ↔ 서랍 모델: 몸통의 InteractTarget은 클라이언트 조준이, 모델의 AimBody는 서버 거리 검증이 쓴다.
+local function linkBody(model, drawer)
+	local at = drawer:GetAttribute("ClosedCFrame").Position
+	local body, best = nil, BODY_REACH
+	for _, p in workspace:GetPartBoundsInRadius(at, BODY_REACH) do
+		local d = (p.Position - at).Magnitude
+		if d <= best and string.find(p.Name, BODY_SUFFIX, 1, true) then
+			body, best = p, d
+		end
+	end
+	if not body then
+		warn("[DoorService] 교탁 몸통을 못 찾음:", model:GetFullName())
+		return
+	end
+	for name, pair in { InteractTarget = { body, model }, AimBody = { model, body } } do
+		local link = Instance.new("ObjectValue")
+		link.Name = name
+		link.Value = pair[2]
+		link.Parent = pair[1]
+	end
+end
+
 local function register(model)
 	if doors[model] then
 		return
@@ -212,6 +237,9 @@ local function register(model)
 	local locked = kind == "Sealed" or (path:find("LockerRoom/Locker", 1, true) ~= nil)
 	local start = model:GetAttribute("OpenedAtStart")
 	local progress = type(start) == "number" and start or (start == true and 1 or 0)
+	if kind == "Sealed" then
+		progress = 0
+	end
 	doors[model] = { parts = parts, progress = progress, startProgress = progress, startLocked = locked }
 	model:SetAttribute("IsOpen", progress > 0.5) -- 시작 자세와 상태 속성을 맞춘다
 	model:SetAttribute("Locked", locked)
@@ -219,6 +247,9 @@ local function register(model)
 	refreshPrompt(model)
 	CollectionService:AddTag(model, "Interactable")
 	pose(doors[model], doors[model].progress, 0)
+	if string.find(parts[1].Name, "TeacherTable_Drawer", 1, true) then
+		linkBody(model, parts[1])
+	end
 end
 
 local function onInteract(player, model)

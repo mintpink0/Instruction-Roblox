@@ -2,13 +2,14 @@
 -- 근무 지시(문자·완료 보상·점검 지시와 번갈아) · 조기 퇴근 조건 · 태블릿 수칙 목록(가짜 줄 포함).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 지시 문자는 Bus.DutySent({Id, DutyId, Space, Text, Minute})로 나간다.
 -- 조우 앞 지시(W15·W2 예약)는 NightRunLeads.luau.
--- 아직 없음(그 시스템이 생기는 단계에서): 경비실 버티기 · 역설 문자 뒤 쉼.
+-- 역설 문자 뒤 쉼(NoteMessage)은 NightRunParadox.luau가 건다.
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local DutyCatalog = require(Shared.DutyCatalog)
 local FakeRuleCatalog = require(Shared.FakeRuleCatalog)
 local ProgramCatalog = require(Shared.ProgramCatalog)
 local NetCompat = require(Shared.NetCompat)
+local CoreData = require(Shared.CoreData)
 local F32 = require(Shared.F32)
 local DutyDispatcher = require(script.Parent.DutyDispatcher)
 local InspectionDispatcher = require(script.Parent.InspectionDispatcher)
@@ -17,7 +18,7 @@ local F = F32.r
 local D = DutyCatalog.D
 local A, Space = Vocabulary.FearAxis, Vocabulary.SpaceId
 local Outcome = DutyDispatcher.Outcome
-local FINALE_DAY = 5 -- 유니티 FinaleWatch.Day
+local FINALE_DAY = CoreData.Encounter.Finale.Day
 
 return function(NightRun)
 	-- ── 상태 ────────────────────────────────────────────────
@@ -171,6 +172,7 @@ return function(NightRun)
 			if def.Kind ~= "LogSign" then self:_noteInstruction(true) end
 			self:_pacerImpulse(Vocabulary.PacerImpulse.Order)
 		elseif ev.Outcome == Outcome.Done then
+			self:_campNoteDone() -- 104차: 지시를 하나 끝내면 경비실 체류 0으로
 			if not ev.Tainted then self:_lowerByDuty(def) end
 			text = DutyCatalog.DoneText(def, minute)
 			if not ev.Tainted and self:_grantDutyTrust(def) > 0 and self:_takeTrustLine() then text ..= "\n" .. D.TrustLine end
@@ -185,9 +187,9 @@ return function(NightRun)
 	-- ── 틱 · 신호 ───────────────────────────────────────────
 	function NightRun:_dutiesTick(realSeconds)
 		if self.Duties == nil or self:IsCaptured() or self.Sandbox then return end
-		local backlog = self.Board:IssuedPendingCountExcept(self.BannedSpace)
+		local backlog = self.Board:IssuedPendingCountExcept(self.Unavoidable.Banned)
 		-- 지시받은 점검을 너무 미루면 기다리지 않고 다음 근무 지시를 낸다(독촉 문자는 유니티에서 꺼져 있다).
-		local stalled = backlog > 0 and self.Orders ~= nil and self.Orders:OldestPendingSeconds(self.BannedSpace) >= D.InspectionStallSeconds
+		local stalled = backlog > 0 and not self.Finale.Active and self.Orders ~= nil and self.Orders:OldestPendingSeconds(self.Unavoidable.Banned) >= D.InspectionStallSeconds
 		if self._sinceStallNag < math.huge then self._sinceStallNag = F(self._sinceStallNag + F(realSeconds)) end
 		if D.StallNagEnabled and stalled and self._sinceStallNag >= D.StallNagRepeatSeconds then
 			self._sinceStallNag = 0
@@ -203,7 +205,7 @@ return function(NightRun)
 			DirectorBusy = self:DirectorBusy(),
 			InspectionBacklog = if stalled then 0 else backlog,
 			SinceInspection = if stalled or self.Orders == nil then math.huge else self.Orders:SinceActivity(),
-			Finale = false,
+			Finale = self.Finale.Active,
 			InspectionTurn = not stalled and self:_inspectionTurnNow(),
 			HoldNew = self:_leadDutyDue(minute) or (not stalled and self.Orders ~= nil and self.Orders:SpaceUnfinished()), -- 85차: 조우 앞 지시를 낼 때는 새 평소 지시를 쉰다
 		}))
@@ -235,11 +237,11 @@ return function(NightRun)
 	-- 전화로 일찍 끝낼 수 있는지: 점검표를 전부 보고했고 남은 근무 지시·조우가 없다.
 	function NightRun:CanEndShiftEarly()
 		return self._nightOpen and not self:IsCaptured() and self.Board:Total() > 0
-			and self.Board:RemainingCountExcept(self.BannedSpace) == 0 and not self:DutiesPending() and not self:EncountersPending()
+			and self.Board:RemainingCountExcept(self.Unavoidable.Banned) == 0 and not self:DutiesPending() and not self:EncountersPending()
 	end
 
 	function NightRun:InstructionsPending()
-		return self._nightOpen and (self.Board:RemainingCountExcept(self.BannedSpace) > 0 or self:DutiesPending())
+		return self._nightOpen and (self.Board:RemainingCountExcept(self.Unavoidable.Banned) > 0 or self:DutiesPending())
 	end
 
 	-- ── 지시 물건 ───────────────────────────────────────────
@@ -294,8 +296,10 @@ return function(NightRun)
 	function NightRun:DisplayDeck()
 		local list = {}
 		if self.Program == nil then return list end
+		-- 변조·검은 줄(10단계)은 태블릿에 보이는 글만 바꾼다 — 판정은 원본(def.Text)으로 한다(유니티 RuleCardText).
+		local paradox = self.Paradox.Plan
 		for _, def in self.Program.Deck do
-			table.insert(list, {Id = def.Id, Space = def.Space, Text = def.Text, Fake = false})
+			table.insert(list, {Id = def.Id, Space = def.Space, Text = self:ShownRuleText(def.Id, paradox:DisplayTextOf(def.Id) or def.Text), Fake = false})
 		end
 		for k = 0, FakeRuleCatalog.CountFor(self.Day) - 1 do
 			local text = FakeRuleCatalog.ForDay(self.Day, k, self.FakeRunOffset)
@@ -305,21 +309,21 @@ return function(NightRun)
 		end
 		if self.Day >= FINALE_DAY then
 			local blank = ProgramCatalog.Rule(ProgramCatalog.FinaleBlankRule)
-			if blank then table.insert(list, {Id = blank.Id, Space = blank.Space, Text = blank.Text, Fake = false}) end
+			if blank then table.insert(list, {Id = blank.Id, Space = blank.Space, Text = if self.FinaleBlankFilled then CoreData.Encounter.Finale.BlankFilledText else blank.Text, Fake = false}) end
 		end
 		return list
 	end
 
-	-- 근무일지 줄(유니티 BuildDutyLog): 덱 순서대로 어김/준수/해당 없음. 역설 「지시를 따름」·「불가피」는 역설 단계에서.
+	-- 근무일지 줄(유니티 BuildDutyLog): 덱 순서대로 어김/준수/해당 없음 · 역설 「지시를 따름」(+「확인함 → …」). 「불가피」는 NightRunUnavoidable.
 	function NightRun:_buildDutyLog()
 		local log = {}
 		if self.Program == nil then return log end
 		for i, def in self.Program.Deck do
 			local judge = self.Final and self.Final:Judge(def.Id)
 			table.insert(log, {
-				Number = i, RuleId = def.Id, Space = def.Space, Text = def.Text,
+				Number = i, RuleId = def.Id, Space = def.Space, Text = self:ShownRuleText(def.Id, def.Text),
 				Verdict = if judge == nil or not judge.Triggered then "NotTriggered" elseif judge.Violated then "Violated" else "Complied",
-				Instructed = false, Note = "", Unavoidable = false,
+				Instructed = self:ParadoxSentFor(def.Id), Note = self:ParadoxNoteFor(def.Id), Unavoidable = self:UnavoidableBrokeFor(def.Id),
 			})
 		end
 		return log

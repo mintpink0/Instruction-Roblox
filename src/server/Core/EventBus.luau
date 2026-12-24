@@ -23,6 +23,9 @@ function EventBus.new()
 		FinalRuleSettled = Signal.new(),    -- (result) 수칙 정산 한 건(위반·위협 성공·밤 종료 준수·기록)
 		EncounterRequested = Signal.new(),  -- (encounterId) 판정이 다음 밤 조우를 요청했다(S3·L3 — 예약은 뒤 단계)
 		DirectionEmitted = Signal.new(),    -- (e {Kind, Phase, SourceId, CueId, Space, Intensity, Point, Duration, Text}) 긴장 디렉터의 연출 알림
+		MessageSent = Signal.new(),         -- (m {Id, CardId, Space, Text, Minute}) 역설 문자·답장(유니티 ParadoxMessage)
+		ParadoxEnded = Signal.new(),        -- (ruleId) 받은 역설이 끝났다 — 태블릿이 그 문자를 지운다
+		SafeReadConfirmed = Signal.new(),   -- (reveal {RuleId, Space, HasAnomaly, Label}) 안전한 읽기
 	}, EventBus)
 end
 

@@ -33,6 +33,7 @@ local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local SensorService = require(script.Parent.SensorService)
 local DoorService = require(script.Parent.DoorService)
+local BatteryService = require(script.Parent.BatteryService)
 
 local K = Vocabulary.SignalKind
 
@@ -83,7 +84,8 @@ local function pushSummary(player, summary)
 	local times, lines = {}, {}
 	for _, m in summary.ViolationMinutes do table.insert(times, DaySummary.FormatMinutes(m)) end
 	for _, row in summary.DutyLog do
-		table.insert(lines, { text = row.Text, struck = row.Verdict == "Violated" }) -- 유니티 결과창: 어긴 수칙은 빨간 줄, 나머지는 표시 없음
+		-- 유니티 결과창(NightDutyResultMapper): 어긴 수칙은 빨간 줄 + 「지시를 따름」·「불가피」, 안전한 읽기를 마쳤으면 「확인함 → …」
+		table.insert(lines, { text = row.Text, struck = row.Verdict == "Violated", mark = DaySummary.MarkOf(row), note = row.Note })
 	end
 	hudRemote:FireClient(player, "summary", {
 		day = summary.Day,
@@ -116,6 +118,7 @@ function NightService.Begin(player, day, seed)
 		run.Bus.InspectionReported:Connect(push)
 		run.Bus.NightRestarted:Connect(push)
 		run.DutiesEnabled = true
+		run.LobbyStareEnabled = true
 		local entry = e
 		run.Bus.DutySent:Connect(function(m)
 			-- 유도 문자의 취소선 알림(Text "-")은 임시 문자함에 줄로 넣지 않는다(태블릿 P4에서 취소선으로).
@@ -123,11 +126,22 @@ function NightService.Begin(player, day, seed)
 			table.insert(entry.log, { dutyId = m.DutyId, text = m.Text })
 			pushLog(player, entry)
 		end)
+		-- 역설 문자·답장: 재시작해도 남고, 역설이 끝나면 그 문자를 지운다(태블릿 P4에서는 지지직거리며 사라짐).
+		run.Bus.MessageSent:Connect(function(m)
+			table.insert(entry.log, { paradoxId = m.Id, text = m.Text })
+			pushLog(player, entry)
+		end)
+		run.Bus.ParadoxEnded:Connect(function(ruleId)
+			for i = #entry.log, 1, -1 do -- 그 역설의 문자는 모두 지운다(답장 paradox.ack.*은 남는다)
+				if entry.log[i].paradoxId == "paradox." .. ruleId then table.remove(entry.log, i) end
+			end
+			pushLog(player, entry)
+		end)
 		-- 재시작: 되돌린 스냅샷에서 끝난 지시의 문자만 남긴다(퇴근 알림은 다시 온다).
 		run.Bus.NightRestarted:Connect(function()
 			local kept = {}
 			for _, m in entry.log do
-				if m.dutyId ~= DutyCatalog.D.ShiftReadyId and run:DutyRecordStands(m.dutyId) then table.insert(kept, m) end
+				if m.paradoxId ~= nil or (m.dutyId ~= DutyCatalog.D.ShiftReadyId and run:DutyRecordStands(m.dutyId)) then table.insert(kept, m) end
 			end
 			entry.log = kept
 			pushLog(player, entry)
@@ -143,6 +157,7 @@ function NightService.Begin(player, day, seed)
 	e.day =math.max(1, math.floor(day))
 	e.real = 0
 	e.log = {}
+	BatteryService.CancelSwap(player) -- 지난 밤에 갈던 배터리가 새 밤에서 끝나지 않게
 	placeAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
@@ -163,6 +178,7 @@ end
 function NightService.Restart(player)
 	local e = runs[player]
 	if not e then return nil end
+	BatteryService.CancelSwap(player)
 	local result = e.run:RestartAfterCapture()
 	if result.StartMinute >= 0 then
 		e.real = NightClock.RealSecondsAt(result.StartMinute, e.day)
@@ -213,7 +229,7 @@ function NightService.Describe(player)
 	if run.Orders then
 		local issued = {}
 		for _, order in run.Orders.Orders do table.insert(issued, run.Orders.OrderText(order)) end
-		table.insert(rows, ("  %s%s"):format(run.Orders:Describe(run:NightMinute(), run.BannedSpace), run:StartHeld() and " · 시작 붙듦" or ""))
+		table.insert(rows, ("  %s%s"):format(run.Orders:Describe(run:NightMinute(), run.Unavoidable.Banned), run:StartHeld() and " · 시작 붙듦" or ""))
 		table.insert(rows, "  낸 지시: " .. table.concat(issued, " / "))
 	end
 	local duties = run.Duties
@@ -268,7 +284,7 @@ function NightService.Start()
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)
-		for _, e in pairs(runs) do
+		for player, e in pairs(runs) do
 			local run = e.run
 			if run:IsNightActive() and not run:IsCaptured() then
 				run:Tick(dt)
@@ -276,6 +292,8 @@ function NightService.Start()
 				if minuteOf(e) >= NightClock.ShiftEnd then
 					run:RequestEndNight()
 				end
+			else
+				BatteryService.CancelSwap(player) -- 붙잡혔거나 끝난 밤에서는 갈기가 취소된다(FlashlightPower.Update의 live)
 			end
 		end
 	end)

@@ -1,7 +1,7 @@
 --[[
 	DutyController — 근무 지시 물건의 겉모습과 겨눔 상자(내 화면에만). 정본: DutyPickupItem.cs · DutyCards.cs · DutyLogBook.cs · ShiftEndPhone.cs · PhoneRinger.cs.
 	서버(DutyService)가 Remotes.NightHud "duty"로 보낸 상태를 그대로 반영한다(멱등). [E]는 InteractionController가 DutyAction 속성을 보고 서버에 보낸다.
-	물건: 근무일지·전화(맵 메시에 외곽선) · 도서관 biology 책(맵에 메시가 없어 임시 파트) · 출입 카드(과학실 교탁 위 / 1-3 서랍 속) · 열쇠함.
+	물건: 근무일지·전화(맵 메시에 외곽선) · 도서관 biology 책(맵 메시 — 주우면 내 화면에서만 숨김) · 출입 카드(과학실 교탁 위 / 1-3 서랍 속) · 열쇠함.
 ]]
 
 local Players = game:GetService("Players")
@@ -17,7 +17,7 @@ local Rules = require(Shared.Config.InteractionRules)
 local M = 1 / 0.28
 local Duty = MapData.Duty
 local CARD = Duty.CardSize
-local CARD_AIM = CARD + Vector3.one * (0.09 * M) -- DutyCards.CardAimSlack
+local CARD_AIM_SLACK = 0.09 * M -- DutyCards.CardAimSlack
 local SEEN_DISTANCE = 16 * M -- 눈앞에서 카드가 생기지 않게
 local KEYBOX_OUT = Vector3.zAxis -- 카드함 앞면 방향(맵에서 레이로 확인)
 
@@ -25,8 +25,9 @@ local DutyController = {}
 
 local folder, state
 local targets = {} -- 이름 -> 겨눔 상자
-local libraryBook, card, cardKind, placedCard
+local card, cardKind, placedCard
 local outlineCache = {}
+local nextSearch = {} -- 이름 -> 다시 찾을 시각
 
 local function part(name, size, cf, color, transparency)
 	local p = Instance.new("Part")
@@ -62,11 +63,16 @@ local function setTarget(action, on, prompt, outline)
 end
 
 -- 맵 메시(외곽선용). 스트리밍으로 아직 없으면 nil — 다음 상태에서 다시 찾는다.
-local function mapMesh(key, point, namePart)
+local function mapMesh(key, point, namePart, reach)
 	local found = outlineCache[key]
 	if found and found:IsDescendantOf(workspace) then return found end
-	for _, p in workspace:GetPartBoundsInRadius(point, 0.8) do
-		if p.Name:find(namePart, 1, true) then
+	local now = os.clock()
+	if now < (nextSearch[key] or 0) then return nil end
+	nextSearch[key] = now + 1
+	-- 책 같은 작은 소품은 CanQuery가 꺼져 있어 공간 질의에 안 잡힌다 → 이름과 거리로 찾는다.
+	local map = workspace:FindFirstChild("RobloxTest_Map")
+	for _, p in map and map:GetDescendants() or {} do
+		if p:IsA("BasePart") and p.Name:find(namePart, 1, true) and (p.Position - point).Magnitude <= reach then
 			outlineCache[key] = p
 			return p
 		end
@@ -114,20 +120,14 @@ local function updateCard()
 	local want = state and state.card
 	if cardKind ~= want then removeCard() end
 	local cf, takeable = nil, true
-	local aim, aimSize = nil, CARD_AIM
 	if want == "science" then
 		cf = Duty.ScienceCards[math.clamp(state.day, 1, #Duty.ScienceCards)]
 		if not card and seenNow(cf.Position) then cf = nil end
-		aim = cf
 	elseif want == "classroom" then
 		local _, drawer = DutySpots.ClassroomDrawer()
 		if drawer then
 			cf = DutySpots.ClassroomCard(drawer)
 			takeable = DutySpots.DrawerIsOpen(drawer)
-			-- 서랍 메시의 충돌이 속의 카드를 덮으므로 상자를 서랍 위까지 세운다(앞판은 그대로 겨눌 수 있게 얕게).
-			local at, top = cf.Position, drawer.Position.Y + drawer.Size.Y / 2 + 0.15
-			aimSize = Vector3.new(0.7, top - at.Y, 0.45)
-			aim = CFrame.lookAlong(Vector3.new(at.X, (top + at.Y) / 2, at.Z), drawer:GetAttribute("Move").Unit)
 		end
 	end
 	if cf and not card then
@@ -136,24 +136,46 @@ local function updateCard()
 		card:PivotTo(cf)
 	end
 	if card and cf then
-		targets.take.Size, targets.take.CFrame = aimSize, aim
 		setTarget("take", takeable, "[E] 출입 카드 줍기", card)
 	else
 		setTarget("take", false, "", nil)
 	end
+	targets.take.CanQuery = false -- 카드는 레이가 아니라 AimedCard로 겨눈다
+end
+
+-- 카드를 겨눴으면 그 대상(DutyCards.AimedCard): 조준선에서 떨어진 거리로 보고, 눈에서 카드까지 서랍 말고 가린 것이 없을 때.
+function DutyController.AimedCard(camera)
+	local target = targets.take
+	if not card or not target or not target:GetAttribute("Enabled") then return nil end
+	local origin, forward = camera.CFrame.Position, camera.CFrame.LookVector
+	local delta = card.PrimaryPart.Position + Vector3.new(0, 0.008 * M, 0) - origin
+	local along = delta:Dot(forward)
+	if along <= 0 or along > DutySpots.Reach.Pickup then return nil end
+	if (delta - forward * along).Magnitude > CARD_AIM_SLACK + 0.03 * along then return nil end
+	local ignore = { Players.LocalPlayer.Character, folder }
+	if cardKind == "classroom" then
+		local _, drawer = DutySpots.ClassroomDrawer()
+		table.insert(ignore, drawer)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	if workspace:Raycast(origin, delta.Unit * (delta.Magnitude - 0.005 * M), params) then return nil end
+	return target
 end
 
 local function apply()
 	local log, phone = Duty.LogBook, MapData.ShiftEndPhone
-	setTarget("sign", state.sign, "[E] 근무일지 서명", mapMesh("log", log.Center, "BookOpen"))
+	setTarget("sign", state.sign, "[E] 근무일지 서명", mapMesh("log", log.Center, "BookOpen", 0.8))
 
-	libraryBook.Transparency = state.bookTaken and 1 or 0
+	local libraryBook = mapMesh("book", Duty.LibraryBook.Center, "Book16", 0.8)
+	if libraryBook then libraryBook.Transparency = state.bookTaken and 1 or 0 end
 	setTarget("book", state.book and not state.bookTaken, "[E] biology 책 줍기", libraryBook)
 
-	setTarget("deliver", state.carried, "[E] 출입 카드 넣기", mapMesh("keybox", Duty.KeyBoxDrawer.Center, "LibraryCardCatalog"))
+	setTarget("deliver", state.carried, "[E] 출입 카드 넣기", mapMesh("keybox", Duty.KeyBoxDrawer.Center, "LibraryCardCatalog", 2))
 
 	-- 전화: 아직 못 끝내면 안내 문장만 보인다([E]는 서버가 무시).
-	setTarget("phone", state.phone ~= "", state.phone, mapMesh("phone", phone, "Telephone"))
+	setTarget("phone", state.phone ~= "", state.phone, mapMesh("phone", phone, "Telephone", 0.8))
 
 	if state.placed and not placedCard then
 		local box = Duty.KeyBoxDrawer
@@ -172,10 +194,9 @@ function DutyController.Start()
 
 	local Reach = DutySpots.Reach
 	local log, book, keys = Duty.LogBook, Duty.LibraryBook, Duty.KeyBoxDrawer
-	libraryBook = part("duty.library.book", book.Size, CFrame.new(book.Center), Color3.fromRGB(46, 82, 56))
 	aimBox("sign", log.Size, CFrame.new(log.Center), Reach.Sign)
 	aimBox("book", book.Size + Vector3.new(0.1, 0.15, 0.1), CFrame.new(book.Center), Reach.Pickup)
-	aimBox("take", CARD_AIM, CFrame.new(), Reach.Pickup)
+	aimBox("take", CARD, CFrame.new(), Reach.Pickup)
 	aimBox("deliver", Vector3.new(keys.Size.X * 1.35, keys.Size.Y + 0.06 * M, keys.Size.Z * 1.35), CFrame.new(keys.Center + Vector3.new(0, 0.02 * M, 0)), Reach.Pickup)
 	aimBox("phone", Vector3.new(1.3, 0.7, 1.3), CFrame.new(MapData.ShiftEndPhone + Vector3.new(0, 0.28, 0)), Reach.Phone)
 

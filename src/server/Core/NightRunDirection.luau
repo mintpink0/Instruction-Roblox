@@ -1,8 +1,7 @@
 -- NightRun에 붙이는 부분(유니티 NightRun.Direction.cs): 긴장 디렉터를 밤에 잇는다.
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 연출 알림은 Bus.DirectionEmitted로 나가고 판정 단서는 NightRun:Send로 들어간다.
 -- 유도 문자·03:30 붙듦·앞선 지시 문(EncounterGate)·조우에 맞춘 점검 묶기는 NightRunLeads.luau.
--- 아직 없음(그 시스템이 생기는 단계에서): 그날의 빈 칸(SetWildcard) · CCTV 자리 채널 · 회피 불가 역설.
---   TriggerStanding의 피날레 중 거절(_finale.Active)은 FinaleWatch가 없어 빠졌다.
+-- 아직 없음(그 시스템이 생기는 단계에서): CCTV 자리 채널.
 --   놓친 조우의 수칙 거두기(Missed)는 고정 편성 밤에는 일어나지 않아 옮기지 않았다.
 -- 연출 쪽이 켜는 것(기본 끔 — 유니티 코어 시험 흐름): EncounterSightGating · DeepInSpaceProbe · CorpseOnReport(+보고 키 알림 NoteReportHold).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
@@ -20,6 +19,8 @@ local E = CoreData.Encounter
 local A, Space = Vocabulary.FearAxis, Vocabulary.SpaceId
 local State, Run = Vocabulary.InspectionState, Vocabulary.EncounterRunState
 local Kind, Phase, Impulse = Vocabulary.DirectionEventKind, Vocabulary.DirectionPhase, Vocabulary.PacerImpulse
+local NightClock = require(Shared.NightClock)
+local WILDCARD = E.Wildcard -- 104차 그날의 빈 칸(DT Day_Table.Wildcard · 390174 · 축별 후보)
 local FAKE_QUIET_RADIUS = F32.r(E.FakeQuietRadius)
 local CORPSE_ROOM_RADIUS = F32.r(E.CorpseLadderRoomRadius)
 
@@ -40,6 +41,7 @@ return function(NightRun)
 		self.DeepInSpaceProbe = nil  -- function(space, margin) → bool
 		self.CorpseOnReport = false
 		self._directionRng = NetCompat.NetRandom.new(if seed then seed + 3000 else Random.new():NextInteger(1, 2147483646))
+		self._wildcardRng = NetCompat.NetRandom.new(if seed then seed + 4000 else Random.new():NextInteger(1, 2147483646)) -- 유니티 s_wildcardRoll(따로 굴림)
 		self._flushingDirection = false
 		self._standingFired = {}      -- 밤새 서 있던 조우를 걸었는지(그 시도 안에서)
 		-- 감각 축이 오르면 긴장도에 싣는다(디버그·처벌 제외).
@@ -86,6 +88,37 @@ return function(NightRun)
 		t.DeepInSpace =function(space, margin) return self.DeepInSpaceProbe == nil or self.DeepInSpaceProbe(space, margin) end
 		t.FakeBlocked = function(feet) return self:_fakeBlockedAt(feet) end
 		t.InspectionPendingIn = function(space) return self:_spacePending(space) end
+		self:_planWildcard() -- 104차: 그날의 빈 칸
+	end
+
+	-- 가장 높은 감각 축. 동점이면 청각 > 조도 > 배치.
+	function NightRun:HighestSensory()
+		local axes = self.Axes
+		local best, bestValue = A.Auditory, axes:GetValue(A.Auditory)
+		for _, a in {A.Illuminance, A.Layout} do
+			local v = axes:GetValue(a)
+			if v > bestValue then best, bestValue = a, v end
+		end
+		return best
+	end
+
+	-- 104차: 그날 빈 칸 후보 — 가장 높은 감각 축마다(DT 덤프 Encounter.Wildcard.Pool, 축 순서).
+	function NightRun.WildcardPool(axis)
+		return WILDCARD.Pool[axis + 1] or WILDCARD.Pool[#WILDCARD.Pool]
+	end
+
+	-- 104차: 고정 편성 밤(2일차부터)에 가장 높은 감각 축의 후보 중 하나를 01:00 + 0~390174분 사이 한 번.
+	-- 재시작은 _beginDirection을 다시 부르지 않으므로 그 밤의 빈 칸이 유지된다(디렉터 ResetToRest가 발동 여부를 되감음).
+	function NightRun:_planWildcard()
+		local t = self.Tension
+		local byDay = WILDCARD.ByDay
+		if t == nil or not t.Sequential or not byDay[math.clamp(self.Day, 1, #byDay)] then return end -- DT Day_No ≥ day 첫 행, 없으면 마지막 행
+		local axis = self:HighestSensory()
+		local pool = NightRun.WildcardPool(axis)
+		local pick = pool[self._wildcardRng:Next(#pool) + 1]
+		local at = F32.r(NightClock.Call1 + F32.r(F32.r(self._wildcardRng:NextDouble()) * F32.r(WILDCARD.Window)))
+		t:SetWildcard(pick, at)
+		print(`[NightRun] 그날의 빈 칸 — {pick} (가장 높은 축 {axis}, {NightClock.Clock(at)} 뒤)`)
 	end
 
 	-- 점검 항목의 보고 키를 누르기 시작했다(사다리 보고 도중 시체 낙하의 방아쇠). InspectionFocus가 부른다.
@@ -153,7 +186,7 @@ return function(NightRun)
 		local highest = math.max(axes:GetValue(A.Auditory), axes:GetValue(A.Illuminance), axes:GetValue(A.Layout))
 		local auditory = self.Bands.Shown:GetBand(A.Auditory)
 		-- 자동 연출을 꺼도 진행 중인 단계는 흐르게 — 시각을 「판정 밖」(-1)으로 넘겨 새 조우·단서만 막는다.
-		local minute = if self.DirectorAutoRun and not self.Sandbox then self:NightMinute() else -1
+		local minute = if self.DirectorAutoRun and not self.Sandbox and not self.Finale.Active then self:NightMinute() else -1
 		t:Tick(minute, F32.r(realSeconds), highest, auditory, self:IsCaptured())
 		self:_flushDirection()
 	end
@@ -175,6 +208,7 @@ return function(NightRun)
 
 	-- 밤을 닫는다(진행 중인 조우·단서는 끝 단서 없이 거둔다).
 	function NightRun:_closeNight()
+		if self.Finale.Active then self.Finale:End() end
 		if self.Tension then self.Tension:AbortAll("밤 닫힘") end
 		self._nightOpen = false
 	end
@@ -199,19 +233,6 @@ return function(NightRun)
 		if self.Tension then self.Tension.Pacer:Impulse(kind) end
 	end
 
-	-- 경비실 조우가 예고~정리 중이거나 경비실 수칙 단서가 울리는 중인지(K3 머문 시간 판정을 쉰다).
-	function NightRun:_guardRoomDirectionLive()
-		local t = self.Tension
-		if t == nil then return false end
-		for _, r in t:Runs() do
-			if Vocabulary.Canonical(r.Def.Space) ~= Space.SecurityRoom then continue end
-			if r.State == Run.Foreshadow or r.State == Run.Active or r.State == Run.Presenting or r.State == Run.Releasing then return true end
-		end
-		for _, r in t:RuleRuns() do
-			if r.Running and Vocabulary.Canonical(r.Script.Space) == Space.SecurityRoom then return true end
-		end
-		return false
-	end
 
 	-- ── 연출 쪽이 알리는 것 ─────────────────────────────────
 	function NightRun:EncounterSeen(encounterId)
@@ -230,7 +251,7 @@ return function(NightRun)
 	-- 104차: 밤새 서 있던 조우를 곧바로 건다(연출 쪽 — 복도 끝 모형이 손전등을 받으면).
 	-- 그날 서 있는 것이 아니거나 이미 걸었거나 다른 조우가 진행 중이면 false. 걸었다는 기억은 밤 시작·재시작마다 비운다(_beginCore).
 	function NightRun:TriggerStanding(encounterId)
-		if not self._nightOpen or self:IsCaptured() or self.Tension == nil or not self:IsStandingTonight(encounterId) then return false end
+		if not self._nightOpen or self:IsCaptured() or self.Tension == nil or self.Finale.Active or not self:IsStandingTonight(encounterId) then return false end
 		if self._standingFired[encounterId] then return false end
 		if not self.Tension:StartNow(encounterId) then return false end
 		self._standingFired[encounterId] = true

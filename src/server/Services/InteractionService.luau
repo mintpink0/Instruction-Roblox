@@ -4,7 +4,7 @@
 	다른 서비스가 등록한다:
 	  InteractionService.Register("Door", function(player, target) ... end)
 
-	검증: 태그·Enabled · 요청 간격 · 머리에서 대상 상자까지 거리 ≤ Range + 여유.
+	검증: 태그·Enabled · 요청 간격 · 머리에서 대상 상자(AimBody가 있으면 그 몸통도, 가까운 쪽)까지 거리 ≤ Range + 여유.
 	자세한 규칙(잠김·열쇠 등)은 각 핸들러가 판단한다.
 ]]
 
@@ -63,7 +63,12 @@ local function onRequest(player, target)
 	end
 
 	local range = (target:GetAttribute("Range") or Rules.DefaultRange) + Rules.ServerRangeSlack
-	if InteractionService.DistanceTo(target, head.Position) > range then
+	local distance = InteractionService.DistanceTo(target, head.Position)
+	local body = target:FindFirstChild("AimBody")
+	if body and body.Value then
+		distance = math.min(distance, InteractionService.DistanceTo(body.Value, head.Position))
+	end
+	if distance > range then
 		return
 	end
 
