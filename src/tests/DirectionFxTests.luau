@@ -450,7 +450,44 @@ local function run()
 	Hall.Update({ CFrame = at }, 1)
 	plainBox:Destroy()
 
-	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst }
+	-- 13. 모형 급습 뼈 자세: 유니티 MannequinRush.LateUpdate와 같은 뼈 자리(RushPoseGolden, 차이 0.02m 이하)
+	local Rush = require(Controllers.MannequinRush)
+	local RushGolden = require(script.Parent.RushPoseGolden)
+	local runner, runnerBody = newStand(at, Vector3.new(2, 6, 2))
+	local rushWorst = 0
+	local rushOk, rushErr = pcall(function()
+		eq("rush 모형 붙음", Stand.Attach(runner, "mob.dummy.stand", 1, CFrame.new(0, -3, 0)), true)
+		local base = at * CFrame.new(0, -3, 0)
+		for i, row in ipairs(RushGolden) do
+			local bob = Rush.Bob(row.phase, row.runT, row.gait)
+			near(`rush 들썩임 {i}`, bob, row.bob)
+			runnerBody.CFrame = at + Vector3.yAxis * bob * M
+			local eye = base * (Vector3.new(row.eye[1], row.eye[2], -row.eye[3]) * M)
+			for _ = 1, 3 do -- 되풀이해도 쌓이지 않는다
+				Rush.Pose(runner, row.phase, row.t, row.runT, row.gait, eye)
+			end
+			local most, where = 0, ""
+			for j, name in RushGolden.Probes do
+				local frame = Stand.Bone(runner, name).TransformedWorldCFrame
+				for k, point in { frame.Position, frame * tip } do
+					local n = (j - 1) * 6 + (k - 1) * 3
+					local gap = (point - base * (Vector3.new(row.at[n + 1], row.at[n + 2], -row.at[n + 3]) * M)).Magnitude / M
+					if gap > most then
+						most, where = gap, name
+					end
+				end
+			end
+			rushWorst = math.max(rushWorst, most)
+			check(`rush 자세 {i} {row.phase}`, most <= 0.02, `{where} 차이 {most}m`)
+		end
+	end)
+	check("rush 오류 없음", rushOk, tostring(rushErr))
+	runner:Destroy()
+	local rushBox = newStand(at, Vector3.new(2, 6, 2)) -- 상자 대역은 아무 일도 없어야 한다
+	Rush.Pose(rushBox, "Run", 1, 1, 1, at.Position)
+	rushBox:Destroy()
+
+	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst }
 end
 
 return { run = run }
