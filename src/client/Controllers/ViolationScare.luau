@@ -17,6 +17,7 @@ local ClientState = require(Shared.ClientState)
 local CameraController = require(script.Parent.CameraController)
 local BodyMeter = require(script.Parent.BodyMeter)
 local StandInModel = require(script.Parent.StandInModel)
+local ClipPlayer = require(script.Parent.ClipPlayer)
 
 local S = UnityFrame.ToStuds
 
@@ -40,6 +41,7 @@ local SETTLE_SECONDS = 0.14 -- ScareFace.SettleSeconds
 local OVERSHOOT = 0.62 -- ScareFace.Overshoot
 local CREEP = 0.86 -- ScareFace.Creep
 local TILT_DEGREES = 7 -- ScareFace.TiltDegrees
+local STARE_WEIGHT = 0.85 -- ScareFace.Stare.Weight
 local FOV_PUNCH, FOV_HOLD = 16, 7 -- ScareFace.FovPunch · FovHold
 local STINGER_SOUND = "stinger.strong" -- StingerSound
 local GASP_SOUND = "capture.gasp"
@@ -203,6 +205,23 @@ local function pose(face, home, distance, tiltDeg, jitter, w)
 	face:PivotTo(home:Lerp(toCam, w))
 end
 
+-- 놀람 얼굴의 머리를 카메라 쪽으로(ScareFace.Stare.Apply): 몸 앞을 보던 방향이 카메라를 보게 STARE_WEIGHT만큼 돌린다. 막 세운(바탕 자세) 모델에 붙인다.
+function ViolationScare.Stare(model)
+	local head = StandInModel.Bone(model, "Head")
+	if not head then
+		return
+	end
+	local axis = head.TransformedWorldCFrame:VectorToObjectSpace(model.PrimaryPart.CFrame.LookVector)
+	ClipPlayer.SetLayer(model, "head", function(_, _, camera)
+		local at = head.TransformedWorldCFrame
+		local face, to = at:VectorToWorldSpace(axis), camera.CFrame.Position - at.Position
+		local around = face:Cross(to)
+		if around.Magnitude > 1e-4 then
+			StandInModel.TurnBone(model, "Head", CFrame.fromAxisAngle(around.Unit, math.atan2(around.Magnitude, face:Dot(to)) * STARE_WEIGHT))
+		end
+	end)
+end
+
 -- mob(대역 모델)의 놀람 연출. faceStandIn = 놀람 모델 대역. 시작하지 못하면 false.
 function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 	if ViolationScare.Busy or not mob or not mob.Parent or not buildStandIn then
@@ -219,6 +238,7 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 		local home = mob:GetPivot()
 		local face = buildStandIn(faceStandIn, home * CFrame.new(0, -mob.PrimaryPart.Size.Y / 2, 0))
 		face.Name = "놀람 얼굴 · " .. faceStandIn
+		ViolationScare.Stare(face)
 		local faceHome = face:GetPivot()
 		playAt(STINGER_SOUND, camera.CFrame.Position + camera.CFrame.LookVector * S(0.4))
 		BodyMeter.Startle()

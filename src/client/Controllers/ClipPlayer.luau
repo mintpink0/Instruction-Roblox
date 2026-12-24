@@ -53,6 +53,18 @@ function ClipPlayer.Sample(model, clip, t)
 	end
 end
 
+-- 덧붙이기를 뺀 지금 자세(클립과 섞기, 클립이 없으면 바탕).
+local function place(model, s)
+	if not s.clip then
+		StandInModel.ResetPose(model)
+		return
+	end
+	ClipPlayer.Sample(model, s.clip, s.t)
+	if s.from then
+		StandInModel.BlendFrom(model, s.from, math.min(1, s.faded / s.fade))
+	end
+end
+
 -- 되풀이해서 튼다. 이미 이 클립을 틀고 있으면 속도만 바꾼다. fade = 지금 자세에서 섞어 들어가는 시간(초).
 function ClipPlayer.Play(model, clip, speed, fade)
 	local s = playing[model]
@@ -63,6 +75,9 @@ function ClipPlayer.Play(model, clip, speed, fade)
 	s.speed = speed or 1
 	if s.clip == clip then
 		return
+	end
+	if next(s.layers) then
+		place(model, s) -- 덧붙인 고개·숨이 섞기 시작 자세에 들어가면 섞는 동안 두 번 더해진다
 	end
 	s.from = if fade and fade > 0 then StandInModel.GetPose(model) else nil
 	s.clip, s.t, s.fade, s.faded = clip, 0, fade, 0
@@ -118,18 +133,12 @@ function ClipPlayer.Update(camera, dt)
 		end
 		if s.clip then
 			s.t = (s.t + dt * s.speed) % s.clip.Length
-			ClipPlayer.Sample(model, s.clip, s.t)
-			if s.from then
-				s.faded += dt
-				local w = math.min(1, s.faded / s.fade)
-				StandInModel.BlendFrom(model, s.from, w)
-				if w >= 1 then
-					s.from = nil
-				end
+			s.faded += dt
+			if s.from and s.faded >= s.fade then
+				s.from = nil
 			end
-		else
-			StandInModel.ResetPose(model)
 		end
+		place(model, s)
 		if s.layers.breath then
 			s.layers.breath(model, dt, camera)
 		end

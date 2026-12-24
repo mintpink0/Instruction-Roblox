@@ -11,7 +11,7 @@
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
 	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾인다(FixedMobStare → "neck"). 사망 컷신 중 숨기는 것은 아직 없음(컷신 없음).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
-	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림(DoorDuck)·사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
+	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림은 클라 DoorDuck. 사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 	사람 나무 = 현관 인체 나무(HumanTreeGrowth, sampleTree → 클라 HumanTree): 안 보는 사이 복도로("treeOut" → "treePlaced") · 조우가 끝나면 현관으로("treeHome").
 	  응시(103차): 클라이언트가 바라본 1초마다 "treeStare" → 여기서 간격·나무가 선 것을 확인하고 감각 축 하나를 올린다(onTreeStare). 끌림·알아봄 소리는 클라이언트 HumanTree. 고개 돌림은 아직 없음.
 	  Remotes.Direction 추가: 서버→클라 tree·treeOut·treeIdle·treeHome·camp·jolt(몸 계기 body·bodySignal은 BodyService) / 클라→서버 "treePlaced"(id, {floor, look, height}) · "treeStare".

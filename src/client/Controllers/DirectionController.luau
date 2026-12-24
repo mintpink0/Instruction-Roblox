@@ -31,6 +31,7 @@ local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
 local ClipPlayer = require(script.Parent.ClipPlayer)
+local DoorDuck = require(script.Parent.DoorDuck)
 local DistantGlimpse = require(script.Parent.DistantGlimpse)
 local HumanTree = require(script.Parent.HumanTree)
 local HallFigure = require(script.Parent.HallFigure)
@@ -204,6 +205,9 @@ local function spawnStandIn(data)
 	end
 	if data.hold then
 		ClipPlayer.Walk(model, data.standIn, 0) -- 걷는 자리: 대면 전까지 걷기 첫 자세로 서 있다(DirectionWalker.Hold)
+	end
+	if data.standIn == "mob.duck" or data.standIn == "mob.windowman" then
+		DoorDuck.Attach(model) -- 문 여는 노란 얼굴(DirectionStage)·창밖 얼굴(WindowFace.Place)
 	end
 	table.insert(stage(data.id).models, model)
 end
@@ -460,6 +464,7 @@ local function startWalk(data)
 		lift = lift, look = dir.Magnitude > 1e-3 and dir.Unit or model:GetPivot().LookVector, scare = data.scare, id = data.id,
 	}
 	ClipPlayer.Walk(model, model.Name, walkers[model].speed)
+	DoorDuck.Leave(model)
 end
 
 local function updateWalkers(camera, dt)

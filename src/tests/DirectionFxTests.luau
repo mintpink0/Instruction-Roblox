@@ -745,7 +745,85 @@ local function run()
 		eq("walk 클립 없는 대역은 그대로", Clip.Playing(model), nil)
 	end)
 
-	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
+	-- 18. 고개 돌림: DoorDuck.LateUpdate·ScareFace.Stare.Apply와 같은 각도·뼈 자리(HeadTurnGolden, 차이 0.02m 이하)
+	local Duck = require(Controllers.DoorDuck)
+	local Turns = require(script.Parent.HeadTurnGolden)
+	local headWorst = 0
+	local function turning(label, standIn, body)
+		local model = newStand(at, Vector3.new(2, 6, 2))
+		local ok, err = pcall(function()
+			eq("head 모델 붙음 " .. label, Stand.Attach(model, standIn, 1, feet), true)
+			body(model, function(v)
+				return { CFrame = CFrame.new(at * feet * (Vector3.new(v[1], v[2], -v[3]) * M)) }
+			end)
+		end)
+		check("head 오류 없음 " .. label, ok, tostring(err))
+		Clip.Stop(model)
+		model:Destroy()
+	end
+	local function headGap(model, bones, row)
+		local most = 0
+		for i, name in bones do
+			local frame = Stand.Bone(model, name).TransformedWorldCFrame
+			for k, point in { frame.Position, frame * tip } do
+				local n = (i - 1) * 6 + (k - 1) * 3
+				most = math.max(most, (point - at * feet * (Vector3.new(row.at[n + 1], row.at[n + 2], -row.at[n + 3]) * M)).Magnitude / M)
+			end
+		end
+		headWorst = math.max(headWorst, most)
+		return most
+	end
+	for name, want in { TurnDegreesPerSecond = Turns.Const.TurnRate, UnwindDegreesPerSecond = Turns.Const.UnwindRate, MaxYaw = Turns.Const.MaxYaw, MaxPitch = Turns.Const.MaxPitch, NeckShare = Turns.Const.NeckShare } do
+		eq("head 상수 " .. name, Duck[name], want)
+	end
+	for i, row in ipairs(Turns.Duck) do
+		turning(`{row.standIn} {i}`, row.standIn, function(model, camera)
+			Duck.Attach(model)
+			Clip.Update(camera(row.eye), 5)
+			Clip.Update(camera(row.eye), 5) -- 되풀이해도 쌓이지 않는다
+			local yaw, pitch = Duck.Angles(model)
+			check(`head 각도 {i}`, math.abs(yaw - row.yaw) < 0.1 and math.abs(pitch - row.pitch) < 0.1, `{yaw},{pitch} ~= {row.yaw},{row.pitch}`)
+			local most = headGap(model, { "Neck", "Head" }, row)
+			check(`head 자리 {i}`, most <= 0.02, `차이 {most}m`)
+		end)
+	end
+	for i, row in ipairs(Turns.Stare) do
+		turning(`놀람 {row.standIn} {i}`, row.standIn, function(model, camera)
+			Scare.Stare(model)
+			Clip.Update(camera(row.eye), 0.1)
+			Clip.Update(camera(row.eye), 0.1)
+			local most = headGap(model, { "Head" }, row)
+			check(`head 놀람 자리 {i}`, most <= 0.02, `차이 {most}m`)
+		end)
+	end
+	turning("달아남", "mob.windowman", function(model, camera)
+		local side = camera({ 1.5, 1.6, -3 })
+		Duck.Attach(model)
+		Clip.Update(side, 0.1)
+		near("head 초당 140도", (Duck.Angles(model)), 14)
+		Clip.Update(side, 5)
+		near("head 좌우 한도", (Duck.Angles(model)), 85)
+		Clip.Walk(model, "mob.windowman", 4.6)
+		Duck.Leave(model)
+		check("head 섞기 시작 자세에 고개가 안 들어감", Stand.Bone(model, "Neck").Transform:FuzzyEq(CFrame.identity, 1e-4))
+		Clip.Update(side, 0.1)
+		near("head 달아날 때 초당 400도로 풂", (Duck.Angles(model)), 45)
+		Clip.Update(side, 0.2)
+		near("head 다 풂", (Duck.Angles(model)), 0)
+		local s = Clip.Playing(model)
+		local neck = Stand.Bone(model, "Neck")
+		local got = neck.Transform
+		Clip.Sample(model, s.clip, s.t)
+		check("head 다 풀면 걷기 자세 그대로", got:FuzzyEq(neck.Transform, 1e-3))
+	end)
+	local headBox = newStand(at, Vector3.new(2, 6, 2)) -- 상자 대역은 아무 일도 없어야 한다
+	Duck.Attach(headBox)
+	Duck.Leave(headBox)
+	Scare.Stare(headBox)
+	eq("head 상자는 그대로", Clip.Playing(headBox), nil)
+	headBox:Destroy()
+
+	return { pass = pass, fail = fail, lines = lines, headWorst = headWorst, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
 end
 
 return { run = run }
