@@ -13,7 +13,7 @@
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
 	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림은 클라 DoorDuck. 사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 	사람 나무 = 현관 인체 나무(HumanTreeGrowth, sampleTree → 클라 HumanTree): 안 보는 사이 복도로("treeOut" → "treePlaced") · 조우가 끝나면 현관으로("treeHome").
-	  응시(103차): 클라이언트가 바라본 1초마다 "treeStare" → 여기서 간격·나무가 선 것을 확인하고 감각 축 하나를 올린다(onTreeStare). 끌림·알아봄 소리는 클라이언트 HumanTree. 고개 돌림은 아직 없음.
+	  응시(103차): 클라이언트가 바라본 1초마다 "treeStare" → 여기서 간격·나무가 선 것을 확인하고 감각 축 하나를 올린다(onTreeStare). 끌림·알아봄 소리는 클라이언트 HumanTree, 얼굴 고개 돌림은 TreeHeads.
 	  Remotes.Direction 추가: 서버→클라 tree·treeOut·treeIdle·treeHome·camp·jolt(몸 계기 body·bodySignal은 BodyService) / 클라→서버 "treePlaced"(id, {floor, look, height}) · "treeStare".
 	경비실 버티기(GuardRoomCamp, sampleCamp): 자리를 코어에 알리고 단계("camp")를 보낸다 · 끝까지 남으면 조도 축으로 붙잡는다. CCTV 얼굴 화면·처형 장면은 아직 없음.
 사다리 방 기본 빛(ensureLadderLight): Start에서 서버가 하나만 세운다(모두에게 같다).
@@ -733,9 +733,10 @@ local function sampleTree(player, st)
 	end
 	local stands = treeStands(st)
 	local length = math.round(treeLength(treeLayout(st.run)) * 100) / 100
-	if stands ~= st.treeStands or length ~= st.treeLen then
-		st.treeStands, st.treeLen = stands, length
-		send(player, "tree", { stands = stands, length = length })
+	local heads = st.run.Bands.Shown:GetBand(Vocabulary.FearAxis.Layout) >= TREE.HeadsBand -- 얼굴들이 돌아보는 밤(HumanTreeGrowth.Tick)
+	if stands ~= st.treeStands or length ~= st.treeLen or heads ~= st.treeHeads then
+		st.treeStands, st.treeLen, st.treeHeads = stands, length, heads
+		send(player, "tree", { stands = stands, length = length, heads = heads })
 	end
 end
 

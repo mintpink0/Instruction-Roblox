@@ -2127,6 +2127,7 @@ return table.freeze({
 		Tree = {
 			AppearDay = 3,
 			AppearLayout = 25,
+			HeadsBand = 2,
 			MinLength = 1.5,
 			MaxLength = 3.5,
 			ShrinkSpeed = 0.5,

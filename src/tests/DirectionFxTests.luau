@@ -916,7 +916,81 @@ local function run()
 	eq("idle 상자는 그대로", Clip.Playing(idleBox), nil)
 	idleBox:Destroy()
 
-	return { pass = pass, fail = fail, lines = lines, idleWorst = idleWorst, headWorst = headWorst, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
+	-- 20. 인체 나무: 흔들림 위에서 얼굴 일곱이 도는 각도·뼈 자리(TreeHeadsGolden, 차이 0.02m 이하). 나무 키마다 배율이 다르다.
+	local Tree = require(Controllers.TreeHeads)
+	local TreeGolden = require(script.Parent.TreeHeadsGolden)
+	local treeWorst = 0
+	for name, want in TreeGolden.Const do
+		eq("tree 상수 " .. name, Tree[name], want)
+	end
+	local function unity(x, y, z)
+		return at * feet * (Vector3.new(x, y, -z) * M)
+	end
+	for i, row in ipairs(TreeGolden) do
+		turning(`나무 {i}`, "mob.tree", function(model, camera)
+			Stand.Fit(model, row.scale, feet)
+			local s = Tree.Attach(model)
+			eq(`tree 얼굴 수 {i}`, #s.heads, #row.heads)
+			Tree.Watch(model, row.eye ~= nil)
+			local p = Clip.Playing(model)
+			p.speed, p.t = 0, row.loop
+			for _ = 1, 3 do -- 되풀이해도 쌓이지 않는다
+				Clip.Update(row.eye and camera(row.eye) or still, 5)
+			end
+			local got = {}
+			for _, h in s.heads do
+				got[h.name] = h
+			end
+			local most, where, turnGap = 0, "", 0
+			for _, h in row.heads do
+				local mine = got[h[1]]
+				turnGap = math.max(turnGap, math.abs(mine.yaw - h[2]), math.abs(mine.pitch - h[3]))
+				local bone = Stand.Bone(model, h[1]).TransformedWorldCFrame
+				for k, point in { bone.Position, bone * tip } do
+					local n = k * 3
+					local gap = (point - unity(h[n + 1], h[n + 2], h[n + 3])).Magnitude / M
+					if gap > most then
+						most, where = gap, h[1]
+					end
+				end
+			end
+			treeWorst = math.max(treeWorst, most)
+			check(`tree 각도 {i}`, turnGap < 0.5, tostring(turnGap))
+			check(`tree 자리 {i}`, most <= 0.02, `{where} 차이 {most}m`)
+		end)
+	end
+	turning("나무 늦음·되돌림", "mob.tree", function(model, camera)
+		local s = Tree.Attach(model)
+		local side = camera({ 2, 1.6, -3 })
+		for k, h in s.heads do
+			check("tree 빠르기·늦음 범위 " .. h.name, h.speed >= 35 and h.speed <= 80 and h.delay >= 0 and h.delay <= 1.8)
+			h.speed, h.delay = 40, (k - 1) * 0.25
+		end
+		Clip.Playing(model).speed = 0
+		Clip.Update(side, 1)
+		eq("tree 끄면 안 돎", s.heads[1].yaw, 0)
+		Tree.Watch(model, true)
+		Clip.Update(side, 0.1)
+		near("tree 늦음 없는 얼굴", s.heads[1].yaw, 4)
+		eq("tree 늦은 얼굴은 아직", s.heads[7].yaw, 0)
+		Clip.Update(side, 5)
+		near("tree 좌우 한도", s.heads[7].yaw, 70)
+		Tree.Watch(model, false)
+		Clip.Update(side, 1)
+		near("tree 초당 30도로 되돌림", s.heads[7].yaw, 40)
+		Clip.Update(side, 3)
+		local bone = Stand.Bone(model, s.heads[7].name)
+		local got = bone.Transform
+		Clip.Sample(model, Clip.Clip("mob.tree", "Loop"), 0)
+		check("tree 다 풀면 흔들림 자세 그대로", got:FuzzyEq(bone.Transform, 1e-4))
+	end)
+	local treeBox = newStand(at, Vector3.new(2, 6, 2))
+	eq("tree 상자는 얼굴 없음", Tree.Attach(treeBox), nil)
+	Tree.Watch(treeBox, true)
+	eq("tree 상자는 그대로", Clip.Playing(treeBox), nil)
+	treeBox:Destroy()
+
+	return { pass = pass, fail = fail, lines = lines, treeWorst = treeWorst, idleWorst = idleWorst, headWorst = headWorst, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
 end
 
 return { run = run }
