@@ -3,6 +3,7 @@
 	Body(PrimaryPart)는 보이지 않는 이동용 파트로 남고, 모델의 MeshPart는 Body에 Weld로 붙어 따라다닌다. 판정·움직임은 계속 Body만 본다.
 	대역을 숨기는 것도 여기 함수로만 한다(MeshPart가 여러 개인 모델이 있다).
 	템플릿 = 올린 모델 그대로(앞 = MeshPart의 -Z). 프리팹 원점은 StandInModelInfo의 상자 중심으로 되찾는다.
+	메시가 여러 개인 모델은 업로드 때 투명한 RootPart(뼈의 부모)와 Motor6D가 생긴다. 크기·앞은 MeshPart로만 재고, Motor6D에 매달린 메시는 RootPart를 따라가게 둔다.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,11 +61,19 @@ function StandInModel.Attach(model, standIn, scale, origin)
 		return false
 	end
 	local root = template:Clone()
-	local meshes = {}
+	local parts, meshes, hung = {}, {}, {}
 	for _, d in root:GetDescendants() do
 		if d:IsA("BasePart") then
-			table.insert(meshes, d)
+			table.insert(parts, d)
+			if d:IsA("MeshPart") then
+				table.insert(meshes, d)
+			end
+		elseif d:IsA("Motor6D") and d.Part0 and d.Part1 then
+			hung[d.Part1] = true
 		end
+	end
+	if #meshes == 0 then
+		meshes = parts -- 메시 없이 파트로만 된 모델(시험용 템플릿)
 	end
 	if #meshes == 0 then
 		warn("[대역 모델] 파트 없음 — 상자로 대신함: " .. standIn)
@@ -77,13 +86,15 @@ function StandInModel.Attach(model, standIn, scale, origin)
 	end
 	local body = model.PrimaryPart
 	local v = { root = root, base = root:GetScale(), box = box, joints = {} }
-	for _, m in meshes do
+	for _, m in parts do
 		m.CanCollide, m.CanQuery, m.CanTouch, m.Massless = false, false, false, true
-		local weld = Instance.new("Weld")
-		weld.Name = "StandInWeld"
-		weld.Part0, weld.Part1 = body, m
-		weld.Parent = body
-		table.insert(v.joints, { weld = weld, rel = center:ToObjectSpace(m.CFrame) })
+		if not hung[m] then
+			local weld = Instance.new("Weld")
+			weld.Name = "StandInWeld"
+			weld.Part0, weld.Part1 = body, m
+			weld.Parent = body
+			table.insert(v.joints, { weld = weld, rel = center:ToObjectSpace(m.CFrame) })
+		end
 		m.Anchored = false
 	end
 	body.Transparency = 1

@@ -254,6 +254,37 @@ local function run()
 		where("stand 시체 앞", top.CFrame.LookVector, cbody.CFrame.UpVector)
 		eq("stand 시체 움직임의 중심", cbody.AssemblyRootPart, cbody)
 		corpse:Destroy()
+
+		-- 메시가 여러 개인 올린 모델의 짜임: 투명한 RootPart에 Motor6D로 매달린 메시. RootPart가 크기·자리를 틀지 않아야 한다.
+		local rig = Instance.new("Model")
+		rig.Name = "mob.girl"
+		local girl = Info.Box["mob.girl"]
+		local hub = Instance.new("Part")
+		hub.Name, hub.Size, hub.Transparency, hub.Parent = "RootPart", Vector3.new(2, 2, 1), 1, rig
+		for i, y in { 0.25, -0.25 } do
+			local p = Instance.new("MeshPart")
+			p.Name, p.Anchored = "메시" .. i, true
+			p.Size = Vector3.new(girl.Size.X, girl.Size.Y / 2, girl.Size.Z)
+			p.CFrame = CFrame.new(girl.Center + Vector3.new(0, girl.Size.Y * y, 0))
+			p.Parent = rig
+			local motor = Instance.new("Motor6D")
+			motor.Part0, motor.Part1, motor.C0, motor.Parent = hub, p, p.CFrame, p
+		end
+		rig.Parent = store
+		local multi, mbody = newStand(at, Vector3.new(2, 5, 2))
+		eq("stand 여러 메시 붙음", Stand.Attach(multi, "mob.girl", 1, CFrame.new(0, -2.5, 0)), true)
+		top, low, hub = multi.Visual["메시1"], multi.Visual["메시2"], multi.Visual.RootPart
+		where("stand 여러 메시 자리", middle(), at * CFrame.new(0, -2.5, 0) * girl.Center)
+		where("stand RootPart = 프리팹 원점", hub.Position, at * Vector3.new(0, -2.5, 0))
+		eq("stand 이음매는 RootPart 하나", #mbody:GetChildren(), 1)
+		Stand.Fit(multi, 0.5, CFrame.new(0, -1.25, 0))
+		where("stand 여러 메시 절반 자리", middle(), at * CFrame.new(0, -1.25, 0) * (girl.Center / 2))
+		where("stand 여러 메시 절반 간격", top.Position - low.Position, Vector3.new(0, girl.Size.Y / 4, 0))
+		hidden = {}
+		Stand.SetHidden(multi, true, hidden)
+		Stand.SetHidden(multi, false, hidden)
+		eq("stand 숨김 풀려도 RootPart 안 보임", hub.Transparency, 1)
+		multi:Destroy()
 		eq("stand 템플릿 그대로", #store["mob.legs"]:GetChildren() == 2 and legs.Size.Y > 0, true)
 	end)
 	check("stand 오류 없음", ok, tostring(err))

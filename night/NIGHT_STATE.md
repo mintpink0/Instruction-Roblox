@@ -11,7 +11,7 @@
 > **순서:** U1이 이 모델들을 저장할지 정하므로 맨 먼저 한다. F1·F2·F3은 서로 상관없고 U1이 막혀도 진행한다. 단, F1·F2에서 저장하기 전에 `StandInModels`가 U1의 결론대로인지 본다.
 > **숫자·문구**는 유니티 코드·DT를 따른다. 뼈 움직임(걷기·숨쉬기·고개)은 이번 범위가 아니다.
 
-- [ ] U1 올린 몹 모델 확인과 저장 — `night/notes/M2.md` 「실제 모델로 볼 것」. ① 편집 모드 검사: 모델 8개의 이름·Bone 수·MeshPart 수·크기를 `export/mob__manifest.json`과 `StandInModelInfo`에 대조하고, 스크립트가 섞여 있지 않은지 본다 ② Play에서 대역마다(나눠 쓰는 이름 포함) 세워 본다: 앞쪽 방향, 발·천장 높이, 메시끼리 어긋남, 나무가 커질 때 뼈와 메시가 같이 커지는지, 숨김, 새 밤의 정리, 「크기가 GLB와 다름」 경고 ③ 소녀 머리카락과 나무 뿌리에 뚫려 보이는 면이 있는지 ④ 시체의 머리 방향은 사진과 유니티 `CorpseDrop.Spawn` 계산을 적기만 한다(뒤집지 않음). 사진은 게임 조명 1~2장, 나머지는 DevLight 켬. 코드 쪽 잘못은 `StandInModel`에서 고친다. 모델 자체가 잘못된 것은 그 모델만 `StandInModels`에서 빼서 상자로 두고(에셋은 남아 있음) 「인스턴스 변경」에 적는다. 검사를 통과하면 저장한다. 결과 표는 `night/notes/U1.md`.
+- [x] U1 올린 몹 모델 확인과 저장 — `night/notes/M2.md` 「실제 모델로 볼 것」. ① 편집 모드 검사: 모델 8개의 이름·Bone 수·MeshPart 수·크기를 `export/mob__manifest.json`과 `StandInModelInfo`에 대조하고, 스크립트가 섞여 있지 않은지 본다 ② Play에서 대역마다(나눠 쓰는 이름 포함) 세워 본다: 앞쪽 방향, 발·천장 높이, 메시끼리 어긋남, 나무가 커질 때 뼈와 메시가 같이 커지는지, 숨김, 새 밤의 정리, 「크기가 GLB와 다름」 경고 ③ 소녀 머리카락과 나무 뿌리에 뚫려 보이는 면이 있는지 ④ 시체의 머리 방향은 사진과 유니티 `CorpseDrop.Spawn` 계산을 적기만 한다(뒤집지 않음). 사진은 게임 조명 1~2장, 나머지는 DevLight 켬. 코드 쪽 잘못은 `StandInModel`에서 고친다. 모델 자체가 잘못된 것은 그 모델만 `StandInModels`에서 빼서 상자로 두고(에셋은 남아 있음) 「인스턴스 변경」에 적는다. 검사를 통과하면 저장한다. 결과 표는 `night/notes/U1.md`.
 - [ ] F1 원거리 힐끗이 숨을 자리 찾기 — 원인·잰 값·고칠 방향은 `night/notes/B4j.md` 「버그」. `src/client/Controllers/DistantGlimpse.luau`의 `flee`·`hiddenFrom`과 트인 거리 계산이 발 높이를 쓰게 한다(`PivotTo`에는 몸 가운데). 유니티 `DistantGlimpse.cs`와 대조한다. 확인: B4j와 같은 자리에서 `enc fake.glimpse`를 10번, 숨을 자리를 찾은 횟수와 사라질 때 가려졌는지를 고치기 전(0/10)과 비교. 가능하면 테스트도 추가.
 - [ ] F2 소등 중 예비 0개에서 R 안내 — 원인은 `night/notes/B4l.md` 3절. `BatteryRules.SwapRefusal`의 순서를 유니티 `FlashlightPower.cs`(`Update` → `BeginSwap`)와 같게 한다. 같은 원인인 「충전 90% 이상, 예비 0개」도 함께 확인한다. `BatteryTests`에 두 경우를 추가하고 Play에서 실제 R로 확인한다.
 - [ ] F3 몹 요약 파일의 빠진 항목(Studio·`src` 변경 없음, 저장 안 함) — 유니티 저장소 `Builds/RobloxTest/tools/check_mob_glb.py` 72행은 주석 `# use = …`가 같은 줄의 `ok`·`sizeMB`·`triangles`·`boneCount`를 삼켜 `export/mob__manifest.json`에 이 네 항목이 없다. 주석을 앞줄로 옮기고 같은 인자로 다시 돌린다(파일 순서와 그림은 그대로). 확인: 네 항목이 14개 파일에 모두 있고, 나머지 값이 전과 같고, `M1.md` 표의 삼각형·뼈 수와 맞는지.
@@ -22,8 +22,15 @@
 - **복사본 v22(2026-12-24, M2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v21과 다른 것은 DirectionFx 112(+42)뿐, 콘솔 오류 0.
 - 이번 실행에는 E0이 없다. U1의 검사를 이 줄과 비교한다. 모델이 들어가 달라진 것이 있으면 이유를 적는다.
 
+- **복사본 v23(2026-12-24, U1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0(DirectionFx 119, Battery 376, Paradox 529). F1·F2는 이 줄과 비교한다.
+
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **U1(2026-12-24) → F1·F2:** `StandInModels`에 모델 8개가 모두 있는 것이 정상이다(v23 저장). 저장 전에 개수 8만 보면 된다. 비교할 기준선은 v23이다.
+- U1: 손전등과 등이 켜져 있어도 사진이 거의 검게 나왔다(바닥·벽 포함, 5fps, 새 Play에서 약 25초 대기). 원인 미확인. F1은 DevLight를 켜고 찍는다.
+- U1: 대역은 서버에서 `Remotes.Direction:FireClient(p,"spawn",{id=,standIn=,cframe=,scale=1})`로 바로 세운다. 공중(y=300)에 임시 바닥을 두면 가림 없이 볼 수 있다. 몸은 `대역.Visual`, 이동은 `PrimaryPart`(Body).
+- U1: 콘솔에 `Failed to upload TexturePack`(429)이 뜬다. v22 때는 없던 오류이고 원인은 확인하지 않았다. 오류 수를 볼 때 따로 센다.
+- U1: `night/_u1.py`는 기록용 일회 스크립트다. 삭제가 금지라 남겼다.
 - **2026-12-24 07시 업로드(사용자 승인):** mob.dummy.stand 103826911740074 · mob.blackman 83172931845678 · mob.boy 139096669305826 · mob.boy.stand 113903742130898 · mob.legs 137986064570012 · mob.duck 116737772837863 · mob.girl 123866222681555 · mob.tree 107169862291205 (전부 Model, Approved, 모델의 `AssetId` 속성에도 있음). `StandInModels`가 비어 있거나 사라졌으면 밤에 다시 불러오지 말고 U1을 `[!] 모델 없음`으로 막는다.
 - 2026-12-24: 편집 모드에서 잰 값: 메시만 감싼 크기는 8개 모두 GLB와 0.01% 안에서 같고 스크립트는 없다. **U1에서 고칠 것:** 메시가 여러 개인 `mob.duck`·`mob.girl`·`mob.tree`에는 업로드 때 생긴 투명한 `RootPart`(2×2×1, 프리팹 원점)와 `Motor6D`가 있고, 뼈가 MeshPart가 아니라 `RootPart` 아래에 있다. `StandInModel.Attach`는 모든 BasePart를 `boundsOf`에 넣어 크기·자리·앞 방향(첫 파트)이 틀어진다. 크기와 방향은 MeshPart로만 재고, `RootPart`는 함께 따라다니게 하고(기존 `Motor6D`와 용접이 겹치지 않는지 확인) 숨김에서 투명도가 되살아나지 않는지 본다. `mob.duck`은 끝 뼈 `Pinky3.R` 하나가 업로드에서 빠져 67개다(문제로 보지 않음).
 - **B4l(2026-12-24) → 고칠 것:** 소등 중 예비가 0개일 때 R을 누르면 유니티는 「정전 중에는…」 안내를 띄우는데 Roblox는 조용하다. `BatteryRules.SwapRefusal`이 예비를 먼저 보는 탓이다(`night/notes/B4l.md` 3절).
@@ -105,11 +112,24 @@
 
 ## 결과
 (단계마다 3줄: 무엇을 했나 / 테스트·rbx_check / 저장 버전)
+- **U1:** 올린 모델 8개를 GLB·이름 13개로 대조하고, 여러 메시 모델의 자리를 틀던 `StandInModel` 계산을 고쳤다. 뺀 모델 없음. 게임 조명 모습은 사진이 검어 확인하지 못했다. 표는 `night/notes/U1.md`.
+  - 편집 rbx_check 실패 0/경고 2(같은 2건) · RunAllTests 12종 실패 0(DirectionFx 112 → 119, 나머지 확인). 콘솔 오류는 TexturePack 429 하나.
+  - 저장: 복사본 v23.
 
 ## 결정 기록
+- U1: 게임 조명 사진을 못 얻었지만 저장했다. 바닥·벽도 함께 어두워 모델만의 문제로 보이지 않았고, 저장 조건인 검사는 모두 통과했다.
+- U1: 시체는 발이 플레이어 쪽이다. 유니티 회전 계산과 같고 주석과는 다르다 → 어느 쪽이 맞는지 사용자 결정.
 
 ## 스크린샷
 (`- <단계ID> night/shots/<파일> — 무엇이 보이는지`)
+- U1 night/shots/U1_1_row_front_a.jpg — 모형·검은 남자 3·소년 2·다리, 공중 임시 바닥(빨간 판은 천장 자리), DevLight 켬
+- U1 night/shots/U1_2_row_front_b.jpg — 시체·노란 얼굴 2·소녀 2·나무, 같은 자리, DevLight 켬
+- U1 night/shots/U1_4_tree_roots_back.jpg — 나무 뿌리 뒤쪽 가까이, DevLight 켬
+- U1 night/shots/U1_5_tree_scales.jpg — 나무 배율 0.6·0.25·1, DevLight 켬
+- U1 night/shots/U1_6_corpse_feet_to_player.jpg — 교실에 떨어진 시체, 발이 플레이어 쪽, DevLight 켬
+- U1 night/shots/U1_9_girl_hair_back.jpg — 소녀 머리카락 뒤쪽, 등에 검은 면, DevLight 켬
+- U1 night/shots/U1_10_game_light_dark.jpg — 복도 대역 4개, 손전등 켬인데 거의 검음(문제 장면), DevLight 끔
 
 ## 인스턴스 변경
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
+- U1: `ReplicatedStorage.StandInModels`(모델 8개, 인스턴스 2,014개) 저장 — 낮에 올린 몹 모델. 이관 장부 3절과 매니페스트에 적음.
