@@ -422,7 +422,7 @@ local function spawnStandIn(player, entry, id, standIn, stageAnchor, ceiling, po
 		local size = shape.Gaze and shape.Size / UnityFrame.MetersPerStud or Vector3.one * 0.2
 		table.insert(entry.targets, SensorService.AddRuntimeTarget(player, anchorId, kind, proxy or at + UP * S(height), size))
 	end
-	send(player, "spawn", { id = id, standIn = standIn, cframe = CFrame.lookAlong(at, look) })
+	send(player, "spawn", { id = id, standIn = standIn, cframe = CFrame.lookAlong(at, look), hold = a ~= nil and a.WalkTo ~= nil })
 	return at
 end
 

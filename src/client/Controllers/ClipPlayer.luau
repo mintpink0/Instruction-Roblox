@@ -10,6 +10,8 @@ local MobClips = ReplicatedStorage:WaitForChild("Shared").MobClips
 local Entries = require(MobClips)
 local StandInModel = require(script.Parent.StandInModel)
 
+local WALK_FADE = 0.05 -- StandInExit.BeginMove의 CrossFade: 앞 상태(Loop, 없으면 1초) 길이에 대한 비율, 재생 속도를 따른다
+
 local ClipPlayer = {}
 
 local playing = {} -- model -> { clip, t, speed, fade, faded, from = { [뼈 이름] = 섞기 시작한 자세 }, layers = { breath, head } }
@@ -64,6 +66,22 @@ function ClipPlayer.Play(model, clip, speed, fade)
 	end
 	s.from = if fade and fade > 0 then StandInModel.GetPose(model) else nil
 	s.clip, s.t, s.fade, s.faded = clip, 0, fade, 0
+end
+
+-- 이동 속도(m/s)에 발을 맞춰 걷는 클립을 튼다. 걷는 중에 다시 부르면 속도만 바뀐다.
+-- Walk가 있는 대역은 StandInExit(거의 끊어 바꾼다), 없는 대역(옆걸음 소녀)은 Loop가 곧 걸음인 DirectionWalker. speed 0 = 그 자세로 멈춤(Hold).
+function ClipPlayer.Walk(model, standIn, speed)
+	local loop, entry = ClipPlayer.Clip(standIn, "Loop")
+	if not entry or not entry.NaturalSpeed then
+		return -- 걷는 클립이 없는 대역은 미끄러지듯
+	end
+	local rate = speed / entry.NaturalSpeed
+	local walk = ClipPlayer.Clip(standIn, "Walk")
+	if walk then
+		ClipPlayer.Play(model, walk, rate, rate > 0 and WALK_FADE * (loop and loop.Length or 1) / rate or nil)
+	else
+		ClipPlayer.Play(model, loop, rate)
+	end
 end
 
 function ClipPlayer.SetSpeed(model, speed) -- 0이면 그 자세로 멈춘다

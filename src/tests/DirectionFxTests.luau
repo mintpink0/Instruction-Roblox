@@ -700,6 +700,51 @@ local function run()
 	check("bang 오류 없음", bangOk, tostring(bangErr))
 	boy:Destroy()
 
+	-- 17. 걷기(ClipPlayer.Walk): 재생 속도 = 이동 속도 ÷ NaturalSpeed. 옆걸음 소녀는 Loop가 걸음이고, 걷기 전에는 첫 자세로 멈춰 선다.
+	local function walking(standIn, body)
+		local model = newStand(at, Vector3.new(2, 6, 2))
+		local ok, err = pcall(function()
+			eq("walk 모델 붙음 " .. standIn, Stand.Attach(model, standIn, 1, feet), true)
+			body(model)
+		end)
+		check("walk 오류 없음 " .. standIn, ok, tostring(err))
+		Clip.Stop(model)
+		model:Destroy()
+	end
+	local still = { CFrame = at }
+	for _, standIn in { "mob.duck", "mob.windowman", "mob.boy.stand", "mob.girl.stand", "mob.blackman.glimpse" } do
+		walking(standIn, function(model)
+			local walk, entry = Clip.Clip(standIn, "Walk")
+			Clip.Walk(model, standIn, 4.6)
+			local s = Clip.Playing(model)
+			eq("walk 클립 " .. standIn, s.clip, walk)
+			near("walk 속도 " .. standIn, s.speed, 4.6 / entry.NaturalSpeed)
+			check("walk 거의 끊어 바꿈 " .. standIn, s.fade > 0 and s.fade < 0.15, tostring(s.fade))
+			Clip.Update(still, 0.2)
+			near("walk 진행 " .. standIn, s.t, 0.2 * 4.6 / entry.NaturalSpeed % walk.Length)
+			local t = s.t
+			Clip.Walk(model, standIn, 2.3) -- 박자가 튀어도 걸음은 이어진다
+			eq("walk 이어짐 " .. standIn, Clip.Playing(model).t, t)
+			near("walk 박자 " .. standIn, s.speed, 2.3 / entry.NaturalSpeed)
+		end)
+	end
+	walking("mob.girl", function(model)
+		local loop, entry = Clip.Clip("mob.girl", "Loop")
+		local thigh = Stand.Bone(model, "Thigh.L")
+		Clip.Sample(model, loop, 0)
+		local first = thigh.Transform
+		Clip.Walk(model, "mob.girl", 0)
+		Clip.Update(still, 1)
+		check("walk 소녀는 첫 자세로 기다림", thigh.Transform:FuzzyEq(first, 1e-4))
+		Clip.Walk(model, "mob.girl", 0.36)
+		Clip.Update(still, 0.5)
+		near("walk 소녀 진행", Clip.Playing(model).t, 0.5 * 0.36 / entry.NaturalSpeed)
+	end)
+	walking("mob.dummy.stand", function(model)
+		Clip.Walk(model, "mob.dummy.stand", 4.6)
+		eq("walk 클립 없는 대역은 그대로", Clip.Playing(model), nil)
+	end)
+
 	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
 end
 

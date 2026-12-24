@@ -5,13 +5,14 @@
 	  사라짐: 똑바로 봄(4° 안 0.3초) · 8m 안 · 2.5~4초(12초 상한). 화면 밖이면 그 자리에서, 화면 안이면 가려지는 가장 가까운 자리(1.5~7m)로
 	  기괴하게 빠른 걸음(4.6m/s, 박자 튐)으로 달려가 가려지는 순간 사라진다. 자리가 없으면 플레이어 반대쪽으로 트인 만큼 달아난다.
 	  모습: 2일차 소년·소녀, 3일차부터 노란 얼굴·검은 남자도. 플레이어를 바라본다. 뒤 1m에 약한 차가운 빛(실루엣).
-	임시: 대역 = 상자(StandInShapes) · 달리기 애니메이션 없음(미끄러지듯).
+	걸음: 걷기 클립을 이동 속도에 맞춰 튼다(ClipPlayer.Walk). 닿으면 그 자세로 굳는다. 모델이 없는 상자 대역은 미끄러지듯.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UnityFrame = require(ReplicatedStorage:WaitForChild("Shared").UnityFrame)
+local ClipPlayer = require(script.Parent.ClipPlayer)
 
 local S = UnityFrame.ToStuds
 local UP = Vector3.yAxis
@@ -38,7 +39,7 @@ local LATER = { "mob.boy.stand", "mob.girl.stand", "mob.duck", "mob.blackman.gli
 local player = Players.LocalPlayer
 local random = Random.new()
 local folder, build
-local active -- { model, feet(발 자리), lift(발 → 모델 피벗 높이), light, lightOffset, aim, age, life, stare, seen, fleeing, fleeAge, run }
+local active -- { model, standIn, feet(발 자리), lift(발 → 모델 피벗 높이), light, lightOffset, aim, age, life, stare, seen, fleeing, fleeAge, run }
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -221,12 +222,17 @@ local function runStep(camera, dt)
 	if run.t >= run.nextStutter then
 		run.nextStutter = run.t + random:NextNumber(0.15, 0.3)
 		run.stutter = random:NextNumber(D.StutterMin, D.StutterMax)
+		if not run.arrived then
+			ClipPlayer.Walk(g.model, g.standIn, D.RunSpeed * run.stutter) -- 걸음과 이동이 같은 배수로 튄다
+		end
 	end
 	local pos = g.feet
 	local step = run.dir * S(D.RunSpeed) * run.stutter * dt
 	local left = flat(run.target - pos)
 	if left.Magnitude <= step.Magnitude then
 		step = left
+		run.arrived = true
+		ClipPlayer.SetSpeed(g.model, 0) -- 닿았다 — 그 자리에 굳는다
 	end
 	place(g, pos + step, run.dir)
 	g.light.Parent.CFrame = CFrame.new(g.feet + g.lightOffset)
@@ -281,7 +287,7 @@ function DistantGlimpse.Play(day)
 	holder.Parent = folder
 
 	active = {
-		model = model, feet = at, lift = model:GetPivot().Position.Y - at.Y, light = light, lightOffset = offset, aim = at + UP * S(1.2),
+		model = model, standIn = id, feet = at, lift = model:GetPivot().Position.Y - at.Y, light = light, lightOffset = offset, aim = at + UP * S(1.2),
 		age = 0, life = random:NextNumber(2.5, 4), stare = 0, seen = false, fleeing = false, fleeAge = 0,
 	}
 	print(("[Glimpse] %s @%d,%d,%d (%.1fm)"):format(id, at.X, at.Y, at.Z, UnityFrame.ToMeters((at - eye).Magnitude)))

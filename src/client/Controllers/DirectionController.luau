@@ -202,6 +202,9 @@ local function spawnStandIn(data)
 	if data.standIn == "mob.boy" or data.standIn == EncounterScripts.CorpseStandIn then
 		model:SetAttribute("UnseenDespawn", true)
 	end
+	if data.hold then
+		ClipPlayer.Walk(model, data.standIn, 0) -- 걷는 자리: 대면 전까지 걷기 첫 자세로 서 있다(DirectionWalker.Hold)
+	end
 	table.insert(stage(data.id).models, model)
 end
 
@@ -440,6 +443,7 @@ local function hurry(model, multiplier)
 	local w = walkers[model]
 	if w then
 		w.speed *= multiplier
+		ClipPlayer.Walk(model, model.Name, w.speed)
 	end
 end
 
@@ -455,6 +459,7 @@ local function startWalk(data)
 		from = data.from, to = data.to, speed = math.max(0.05, data.speed), t = 0, length = length, vanish = true,
 		lift = lift, look = dir.Magnitude > 1e-3 and dir.Unit or model:GetPivot().LookVector, scare = data.scare, id = data.id,
 	}
+	ClipPlayer.Walk(model, model.Name, walkers[model].speed)
 end
 
 local function updateWalkers(camera, dt)
@@ -471,6 +476,7 @@ local function updateWalkers(camera, dt)
 				w.arrived = true
 				if w.vanish then
 					StandInModel.Vanish(model)
+					ClipPlayer.Stop(model)
 				end
 				if w.destroyOnArrive then
 					walkers[model] = nil
