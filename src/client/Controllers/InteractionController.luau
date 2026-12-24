@@ -6,6 +6,7 @@
 	- 대상이 있으면 조준선 밝히기 + 안내 한 줄(Prompt 속성) + Highlight 외곽선.
 	- [E] → 서버에 InteractRequest(대상). 결과 반영은 서버가 한다.
 	  DutyAction 속성이 있는 대상(DutyController가 내 화면에만 만든 상자)은 Remotes.DutyAction으로 그 이름을 보낸다.
+	  DutyArg 속성이 있으면 같이 보낸다(배터리 칸 ID — BatteryStashController).
 	  OutlineTarget(ObjectValue) 자식이 있으면 외곽선은 그 대상에 그린다.
 	- 붙잡힘·일시정지·태블릿 확대 중에는 대상 없음.
 ]]
@@ -19,6 +20,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Rules = require(ReplicatedStorage.Shared.Config.InteractionRules)
 local ClientState = require(ReplicatedStorage.Shared.ClientState)
 local DutyController = require(script.Parent.DutyController)
+local BatteryStashController = require(script.Parent.BatteryStashController)
+local DeskStarterController = require(script.Parent.DeskStarterController)
 local remote = ReplicatedStorage.Shared.Remotes.InteractRequest
 local dutyRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("DutyAction")
 
@@ -62,6 +65,14 @@ local function aim()
 	if dutyCard then
 		return dutyCard
 	end
+	local deskItem = DeskStarterController.AimedItem(camera)
+	if deskItem then
+		return deskItem
+	end
+	local battery = BatteryStashController.AimedBattery(camera)
+	if battery then
+		return battery
+	end
 	params.FilterDescendantsInstances = { player.Character }
 	local origin = camera.CFrame.Position
 	local hit = workspace:Spherecast(origin, Rules.AimRadius, camera.CFrame.LookVector * maxRange, params)
@@ -87,7 +98,13 @@ local function setTarget(target)
 	if target == currentTarget then
 		return
 	end
+	if currentTarget then
+		currentTarget:SetAttribute("Aimed", nil)
+	end
 	currentTarget = target
+	if target then
+		target:SetAttribute("Aimed", true) -- 가까운 배터리의 흐린 외곽선이 겹치지 않게(BatteryStashController)
+	end
 	outlineT = 0
 	local outline = target and target:FindFirstChild("OutlineTarget")
 	highlight.Adornee = outline and outline.Value or target
@@ -130,7 +147,7 @@ local function onInteract(_, inputState)
 	end
 	local duty = currentTarget:GetAttribute("DutyAction")
 	if duty then
-		dutyRemote:FireServer(duty)
+		dutyRemote:FireServer(duty, currentTarget:GetAttribute("DutyArg"))
 	else
 		remote:FireServer(currentTarget)
 	end

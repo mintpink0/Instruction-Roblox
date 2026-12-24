@@ -4,7 +4,7 @@
 	WatchMaxSeconds초가 지나면 그냥 → 고개를 홱 돌리고(Snap) 달려온다(StartSpeed → RunSpeed, AccelSeconds).
 	손전등이 켜져 있으면 몸을 뚫고 지나가고(onArrived(true) — 점프스케어 + 뒤로 넘어짐), 꺼져 있으면 옆으로 비켜 스친다(onArrived(false)).
 	달리는 길이 벽에 막히면(방으로 들어감) 거기서 사라진다.
-	임시: 대역이 상자라 뼈 애니메이션(다리·팔·고개)은 없다 — 몸 들썩임만.
+	뼈 자세(Pose)는 LateUpdate와 같다: 고개를 홱 돌리고, 달리는 동안 다리·팔을 걸음 위상(gait)으로 휘두른다. 상자 대역이면 몸 들썩임만.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UnityFrame = require(Shared.UnityFrame)
 local SensingRules = require(Shared.Core.SensingRules)
 local FlashlightController = require(script.Parent.FlashlightController)
+local StandInModel = require(script.Parent.StandInModel)
 
 local S, M = UnityFrame.ToStuds, UnityFrame.ToMeters
 local UP = Vector3.yAxis
@@ -113,13 +114,74 @@ local function blocked(self, dir, meters)
 	return workspace:Spherecast(from, S(0.25), dir * S(meters), params(self)) ~= nil
 end
 
-local function place(self, dir)
-	local bob = 0
-	if self.phase == "Run" or self.phase == "Through" or self.phase == "Pass" then
-		local run = math.clamp(self.runT / R.AccelSeconds, 0, 1)
-		bob = math.abs(math.sin(self.gait)) * (0.04 + (0.1 - 0.04) * run) -- 몸 들썩임
+local function isRunning(phase)
+	return phase == "Run" or phase == "Through" or phase == "Pass"
+end
+
+-- 몸 들썩임(m)
+function MannequinRush.Bob(phase, runT, gait)
+	if not isRunning(phase) then
+		return 0
 	end
-	self.model:PivotTo(CFrame.lookAlong(self.feet + UP * (self.centerY + S(bob)), dir))
+	return math.abs(math.sin(gait)) * (0.04 + (0.1 - 0.04) * math.clamp(runT / R.AccelSeconds, 0, 1))
+end
+
+local function place(self, dir)
+	self.model:PivotTo(CFrame.lookAlong(self.feet + UP * (self.centerY + S(R.Bob(self.phase, self.runT, self.gait))), dir))
+end
+
+local function lerp(a, b, k)
+	return a + (b - a) * k
+end
+
+-- 뼈 자세(LateUpdate). 각도는 유니티 부호. 부모 뼈부터 돌린다. eye = 카메라 자리, t = 이 단계의 초.
+function MannequinRush.Pose(model, phase, t, runT, gait, eye)
+	local head = StandInModel.Bone(model, "head")
+	if not head then
+		return
+	end
+	StandInModel.ResetPose(model)
+	local body = model.PrimaryPart.CFrame
+	if isRunning(phase) then
+		local right = body.RightVector
+		local function turn(name, degrees)
+			StandInModel.TurnBone(model, name, StandInModel.AxisTurn(right, degrees))
+		end
+		local k = math.clamp(runT / R.AccelSeconds, 0, 1) -- 첫 걸음은 작게 → 다 펼친 달리기
+		local s, c = math.sin(gait), math.cos(gait)
+		-- 곧게 선 채 살짝 앞으로 기울인다.
+		turn("spine", 6 + 4 * k)
+		turn("chest", 3)
+		-- 다리: 앞으로 = 오른쪽 축 −. 무릎은 뒤로 접힘(+), 발목은 지면에 맞춰.
+		local swing, knee = lerp(30, 58, k), lerp(45, 105, k)
+		turn("thigh.L", -swing * s - 8 * k)
+		turn("thigh.R", swing * s - 8 * k)
+		turn("shin.L", knee * math.max(0, -c) + 12)
+		turn("shin.R", knee * math.max(0, c) + 12)
+		turn("foot.L", -18 * math.max(0, -c))
+		turn("foot.R", -18 * math.max(0, c))
+		-- 팔: 다리와 반대로 크게 휘두르고 팔꿈치를 접는다.
+		local arm, fore = lerp(35, 65, k), -lerp(40, 80, k)
+		turn("upper_arm.L", arm * s)
+		turn("upper_arm.R", -arm * s)
+		turn("forearm.L", fore)
+		turn("forearm.R", fore)
+	end
+	if phase == "Still" or phase == "Watch" then
+		return
+	end
+	-- 고개: 홱 플레이어 쪽으로(Snap), 달리는 동안도 노려본다. 지나간 뒤(Through·Pass)에는 비튼 것만 남는다.
+	local w = if phase == "Snap" then math.clamp(t / R.SnapSeconds, 0, 1) else 1
+	w = w * w * (3 - 2 * w)
+	local forward = body.LookVector
+	if phase == "Snap" or phase == "Run" then
+		local look = (eye - head.TransformedWorldCFrame.Position).Unit
+		local axis = forward:Cross(look)
+		if axis.Magnitude > 1e-4 then
+			StandInModel.TurnBone(model, "head", CFrame.fromAxisAngle(axis.Unit, forward:Angle(look) * w))
+		end
+	end
+	StandInModel.TurnBone(model, "head", StandInModel.AxisTurn(forward, -14 * w)) -- 고개를 살짝 비튼다(관절 인형)
 end
 
 local function nextPhase(self, phase)
@@ -128,13 +190,7 @@ end
 
 local function vanish(self)
 	self.phase = "Done"
-	for _, d in self.model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Transparency = 1
-		elseif d:IsA("BillboardGui") then
-			d.Enabled = false
-		end
-	end
+	StandInModel.Vanish(self.model)
 end
 
 local function fire(self, through)
@@ -288,6 +344,9 @@ function MannequinRush.Update(camera, dt)
 			runs[self] = nil
 		else
 			update(self, camera, dt)
+			if self.phase ~= "Done" then
+				R.Pose(self.model, self.phase, self.t, self.runT, self.gait, camera.CFrame.Position)
+			end
 		end
 	end
 end

@@ -6,7 +6,8 @@
 	바라보는 동안 화면이 울렁이고 1초마다 서버에 "treeStare"를 보낸다(GazeTick — 감각 축은 서버가 올린다). 시선 판정은 내 화면 카메라로 한다.
 	가까이 가면 나무 쪽으로 천천히 끌린다(PullTick — 내 몸만, 걸어서 벗어날 수 있다) · 현관에서 처음 알아보면 가지 삐걱(NoticeTick) · 멀리 있을 때 현관을 떠나면 먼 가지 소리(LeaveTick).
 	대면이 왔을 때("treeOut".confront) 나무가 아직 복도에 있으면(돌아가던 참) 그 자리에서 이어 쓴다(DirectionStage.TreeNow). 현관이면 안 보일 때까지 기다린다.
-	아직 없음(인계 메모·§4): 얼굴 고개 돌림 · 줄기 충돌체.
+	흔들림과 얼굴 고개 돌림은 TreeHeads. 배치 구간이 높은 밤(서버의 heads)이거나 복도에 나와 있으면 얼굴들이 나를 본다.
+	아직 없음(인계 메모·§4): 줄기 충돌체.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,6 +24,8 @@ local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local ViolationScare = require(script.Parent.ViolationScare)
 local ScreenFx = require(script.Parent.ScreenFx)
+local StandInModel = require(script.Parent.StandInModel)
+local TreeHeads = require(script.Parent.TreeHeads)
 
 local T = CoreData.Encounter.Tree
 local STARE = CoreData.Encounter.TreeStare
@@ -46,7 +49,7 @@ local noticed, idle = false, false -- 현관에서 알아봤는지 · 붙잡혀 
 local pull = 0
 local shape = StandInShapes.Of(STAND_IN)
 
-local stands, serverLength = nil, T.MinLength -- 서버가 알린 값(nil = 아직 밤이 아님)
+local stands, serverLength, heads = nil, T.MinLength, false -- 서버가 알린 값(nil = 아직 밤이 아님)
 local model, pivot -- 나무 · 뿌리 CFrame
 local length = 0
 local maxLength = T.MaxLength
@@ -266,6 +269,7 @@ local function applyLength()
 	local body = model.PrimaryPart
 	body.Size = shape.Size * k / UnityFrame.MetersPerStud
 	body.CFrame = pivot * CFrame.new(0, S(shape.CenterY * k), 0)
+	StandInModel.Fit(model, math.max(0.01, length / T.ModelHeight), CFrame.new(0, -S(shape.CenterY * k), 0))
 end
 
 local function clearModel()
@@ -284,6 +288,7 @@ local function plant()
 	pivot = lobbyCFrame()
 	model = build(STAND_IN, pivot, 1)
 	model.Name = HumanTree.ID
+	TreeHeads.Attach(model)
 	length = serverLength
 	applyLength()
 	print(("[HumanTree] 현관 한가운데 바닥에 심음 %.2fm"):format(length))
@@ -300,6 +305,7 @@ local function tick(camera, dt)
 		length = math.max(want, length - T.ShrinkSpeed * dt)
 	end
 	applyLength()
+	TreeHeads.Watch(model, not idle and (heads or where == "corridor"))
 	gazeTick(camera, dt)
 	pullTick(dt)
 	noticeTick(camera)
@@ -605,7 +611,7 @@ function HumanTree.Model()
 end
 
 function HumanTree.Set(data)
-	stands, serverLength = data.stands, data.length
+	stands, serverLength, heads = data.stands, data.length, data.heads
 end
 
 function HumanTree.Out(data)

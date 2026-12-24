@@ -12,10 +12,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CoreData = require(Shared.Core.CoreData)
 local UnityFrame = require(Shared.UnityFrame)
+local ClipPlayer = require(script.Parent.ClipPlayer)
 
 local D = CoreData.Encounter.Corpse
 local S = UnityFrame.ToStuds
 local UP = Vector3.yAxis
+local RUNNER = "mob.boy.stand" -- 교탁 옆 사람(CorpseRunner)
 local GRAVITY = 9.81 -- 유니티 기본 중력(m/s²)
 
 -- DirectionStage의 자리 후보(비공개 배열이라 덤프하지 않는다).
@@ -31,7 +33,7 @@ local folder, build, playSound
 local body -- { model, part, force, born, landed, frozen, seen, away }
 local lingering = {} -- { model, since, away }
 local desk -- { untilAt }
-local runner -- { model, born, seen, away, path, index, t, nextStutter, stutter }
+local runner -- { model, born, seen, away, path, index, t, nextStutter, stutter, arrived }
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -210,7 +212,7 @@ function CorpseScene.Drop(id)
 	local toPlayer = flat(feetOf() - floor)
 	toPlayer = toPlayer.Magnitude > S(0.1) and toPlayer.Unit or Vector3.zAxis
 	local height = math.clamp(top - S(0.25), floor.Y + S(1.9), floor.Y + S(2.9))
-	-- 머리(상자의 +X)가 플레이어 쪽·아래로 오게 눕혀 기울인다.
+	-- 발이 플레이어 쪽·아래로, 머리가 반대쪽으로 가게 눕혀 기울인다(유니티 CorpseDrop.Spawn의 계산과 같다. 그쪽 주석의 「머리가 플레이어 쪽」은 실제와 다름).
 	local dir = toPlayer * math.sin(math.rad(70)) - UP * math.cos(math.rad(70))
 	local model = build("mob.corpse", CFrame.new())
 	local part = model.PrimaryPart
@@ -288,7 +290,7 @@ local function updateDesk(camera)
 	end
 	desk = nil
 	local toDoor = flat(point(D.DoorOutside) - spot)
-	local model = build("mob.boy.stand", CFrame.lookAlong(spot, toDoor.Unit))
+	local model = build(RUNNER,CFrame.lookAlong(spot, toDoor.Unit))
 	runner = { model = model, born = os.clock() }
 	playSound({ name = "corpse.rasp", position = model.PrimaryPart.Position })
 end
@@ -336,6 +338,9 @@ local function updateRunner(camera, dt)
 	if runner.t >= runner.nextStutter then
 		runner.nextStutter = runner.t + random:NextNumber(0.15, 0.3)
 		runner.stutter = random:NextNumber(D.StutterMin, D.StutterMax)
+		if not runner.arrived then
+			ClipPlayer.Walk(runner.model, RUNNER, D.RunSpeed * runner.stutter) -- 걸음과 이동이 같은 배수로 튄다
+		end
 	end
 	local step = S(D.RunSpeed) * runner.stutter * dt
 	local left = flat(runner.path[runner.index] - feet)
@@ -344,8 +349,13 @@ local function updateRunner(camera, dt)
 		local moved = dir * math.min(step, left.Magnitude)
 		runner.model:PivotTo(CFrame.lookAlong(pivot.Position + moved, dir))
 	end
-	if left.Magnitude <= step and runner.index < #runner.path then
-		runner.index += 1
+	if left.Magnitude <= step then
+		if runner.index < #runner.path then
+			runner.index += 1
+		else
+			runner.arrived = true
+			ClipPlayer.SetSpeed(runner.model, 0) -- 닿았다 — 그 자리에 굳는다
+		end
 	end
 	local hidden = not onScreen(camera, part.Position, 0, -0.1, -0.1) or not seen(camera, part)
 	if (runner.t > 0.15 and hidden) or runner.t >= D.RunMaxSeconds then

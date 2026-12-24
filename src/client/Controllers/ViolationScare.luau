@@ -4,7 +4,7 @@
 	      그 자리로 물러나 원래 몹으로 바뀌어 도망(onFlee) → 플레이어가 넘어졌다 일어난다.
 	Knockdown: 얼굴 없이 넘어졌다 일어나기만(모형 급습이 몸을 뚫고 지나감 — 뒤로 나자빠짐).
 	한 번에 하나만. 판정·축에는 아무것도 하지 않는다.
-	임시: 놀람 모델 = 상자 대역 · 손전등 죽이기·빛·심도는 미이식.
+	임시: 놀람 모델 = 대역(StandInModel, 없으면 상자) · 손전등 죽이기·빛·심도는 미이식.
 ]]
 
 local RunService = game:GetService("RunService")
@@ -16,6 +16,8 @@ local UnityFrame = require(Shared.UnityFrame)
 local ClientState = require(Shared.ClientState)
 local CameraController = require(script.Parent.CameraController)
 local BodyMeter = require(script.Parent.BodyMeter)
+local StandInModel = require(script.Parent.StandInModel)
+local ClipPlayer = require(script.Parent.ClipPlayer)
 
 local S = UnityFrame.ToStuds
 
@@ -39,6 +41,7 @@ local SETTLE_SECONDS = 0.14 -- ScareFace.SettleSeconds
 local OVERSHOOT = 0.62 -- ScareFace.Overshoot
 local CREEP = 0.86 -- ScareFace.Creep
 local TILT_DEGREES = 7 -- ScareFace.TiltDegrees
+local STARE_WEIGHT = 0.85 -- ScareFace.Stare.Weight
 local FOV_PUNCH, FOV_HOLD = 16, 7 -- ScareFace.FovPunch · FovHold
 local STINGER_SOUND = "stinger.strong" -- StingerSound
 local GASP_SOUND = "capture.gasp"
@@ -191,23 +194,6 @@ function ViolationScare.Knockdown(sourceId, backward, blackout)
 	return true
 end
 
-local function setHidden(model, hidden, store)
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			if hidden then
-				if store[d] == nil then
-					store[d] = d.LocalTransparencyModifier
-				end
-				d.LocalTransparencyModifier = 1
-			elseif store[d] ~= nil then
-				d.LocalTransparencyModifier = store[d]
-			end
-		elseif d:IsA("BillboardGui") then
-			d.Enabled = not hidden
-		end
-	end
-end
-
 -- 놀람 모델을 원래 몹 자리(w=0)와 눈앞 distance m(w=1) 사이에 둔다. 몸 윗부분(얼굴)이 시선 위에 온다.
 local function pose(face, home, distance, tiltDeg, jitter, w)
 	local camera = workspace.CurrentCamera
@@ -217,6 +203,23 @@ local function pose(face, home, distance, tiltDeg, jitter, w)
 	local toCam = CFrame.lookAlong(cf.Position + cf.LookVector * S(distance), -cf.LookVector)
 		* CFrame.Angles(0, 0, math.rad(tiltDeg)) * CFrame.new(jitter) * CFrame.new(0, -headDrop, 0)
 	face:PivotTo(home:Lerp(toCam, w))
+end
+
+-- 놀람 얼굴의 머리를 카메라 쪽으로(ScareFace.Stare.Apply): 몸 앞을 보던 방향이 카메라를 보게 STARE_WEIGHT만큼 돌린다. 막 세운(바탕 자세) 모델에 붙인다.
+function ViolationScare.Stare(model)
+	local head = StandInModel.Bone(model, "Head")
+	if not head then
+		return
+	end
+	local axis = head.TransformedWorldCFrame:VectorToObjectSpace(model.PrimaryPart.CFrame.LookVector)
+	ClipPlayer.SetLayer(model, "head", function(_, _, camera)
+		local at = head.TransformedWorldCFrame
+		local face, to = at:VectorToWorldSpace(axis), camera.CFrame.Position - at.Position
+		local around = face:Cross(to)
+		if around.Magnitude > 1e-4 then
+			StandInModel.TurnBone(model, "Head", CFrame.fromAxisAngle(around.Unit, math.atan2(around.Magnitude, face:Dot(to)) * STARE_WEIGHT))
+		end
+	end)
 end
 
 -- mob(대역 모델)의 놀람 연출. faceStandIn = 놀람 모델 대역. 시작하지 못하면 false.
@@ -231,10 +234,11 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 		local camera = workspace.CurrentCamera
 		local fov0 = camera.FieldOfView
 		local hidden = {}
-		setHidden(mob, true, hidden)
+		StandInModel.SetHidden(mob, true, hidden)
 		local home = mob:GetPivot()
 		local face = buildStandIn(faceStandIn, home * CFrame.new(0, -mob.PrimaryPart.Size.Y / 2, 0))
 		face.Name = "놀람 얼굴 · " .. faceStandIn
+		ViolationScare.Stare(face)
 		local faceHome = face:GetPivot()
 		playAt(STINGER_SOUND, camera.CFrame.Position + camera.CFrame.LookVector * S(0.4))
 		BodyMeter.Startle()
@@ -246,7 +250,7 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 			local t = 0
 			while t < total do
 				t += frame()
-				setHidden(mob, true, hidden)
+				StandInModel.SetHidden(mob, true, hidden)
 				local punch, hold, shakeK = 0, 0, 0
 				if t < LUNGE_SECONDS then
 					local u = t / LUNGE_SECONDS
@@ -285,7 +289,7 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 				camera.FieldOfView = fov0 + FOV_HOLD * w
 				local o = CameraController.Offsets[OFFSET]
 				setOffset(Vector3.zero, CFrame.identity:Lerp(o and o.Rotation or CFrame.identity, w))
-				setHidden(mob, true, hidden)
+				StandInModel.SetHidden(mob, true, hidden)
 			end
 			camera.FieldOfView = fov0
 			CameraController.Offsets[OFFSET] = nil
@@ -303,7 +307,7 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 			released = true
 			face:Destroy()
 			if mob.Parent then
-				setHidden(mob, false, hidden)
+				StandInModel.SetHidden(mob, false, hidden)
 			end
 			if onFlee then
 				local fine, e = pcall(onFlee)

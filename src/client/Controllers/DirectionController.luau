@@ -4,7 +4,8 @@
 	대역을 알아보면(화면 안쪽 · 가림 없음 · 이어서) 서버에 "seen"을 보낸다.
 	대면 소리에 strike가 붙어 오면 그 순간(대상을 똑바로 본 뒤) 화면 효과(ScreenFx)·점프스케어(EncounterImpact)를 낸다.
 	걷기(DirectionWalker) · 걷는 소녀에게 다가가면 위반 놀람(ScareOnApproach → ViolationScare) · 모형 급습(MannequinRush).
-	임시: 대역 = 상자(StandInShapes) · 소리 표가 비어 있으면 출력 창에 키를 찍는다 · 등이 없는 방의 소등은 안에 있는 동안 화면을 어둡게.
+	대역 = 올린 모델(StandInModel), 없으면 임시 상자(StandInShapes).
+	임시: 소리 표가 비어 있으면 출력 창에 키를 찍는다 · 등이 없는 방의 소등은 안에 있는 동안 화면을 어둡게.
 ]]
 
 local Players = game:GetService("Players")
@@ -20,6 +21,7 @@ local EncounterScripts = require(Shared.Core.EncounterScripts)
 local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local DirectionSounds = require(Shared.DirectionSounds)
+local StandInModel = require(script.Parent.StandInModel)
 local FlashlightController = require(script.Parent.FlashlightController)
 local CorpseScene = require(script.Parent.CorpseScene)
 local FootstepScene = require(script.Parent.FootstepScene)
@@ -28,11 +30,16 @@ local EncounterImpact = require(script.Parent.EncounterImpact)
 local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
+local ClipPlayer = require(script.Parent.ClipPlayer)
+local DoorDuck = require(script.Parent.DoorDuck)
+local ProceduralIdle = require(script.Parent.ProceduralIdle)
 local DistantGlimpse = require(script.Parent.DistantGlimpse)
 local HumanTree = require(script.Parent.HumanTree)
+local HallFigure = require(script.Parent.HallFigure)
 local GuardRoomCamp = require(script.Parent.GuardRoomCamp)
 local BodyMeter = require(script.Parent.BodyMeter)
 local CameraController = require(script.Parent.CameraController)
+local RoomDarkness = require(script.Parent.RoomDarkness)
 
 local Sight = CoreData.Encounter.Sight
 local Stage = CoreData.Encounter.Stage
@@ -111,6 +118,7 @@ local function clearAll()
 	table.clear(boyWaits)
 	table.clear(boyExits)
 	BoyHeadBang.Clear()
+	ClipPlayer.Clear()
 	for m in walkers do
 		m:Destroy()
 	end
@@ -119,6 +127,7 @@ local function clearAll()
 	MannequinRush.Clear()
 	DistantGlimpse.Clear()
 	HumanTree.Clear()
+	HallFigure.Clear()
 	GuardRoomCamp.Clear()
 	ScreenFx.ClearAll()
 	EncounterImpact.ResetNight()
@@ -152,6 +161,15 @@ local function buildStandIn(standIn, cframe, scale)
 	body.Parent = model
 	model.PrimaryPart = body
 
+	model.Parent = folder
+	local origin = if standIn == EncounterScripts.CorpseStandIn
+		then StandInModel.CorpseOrigin(standIn, scale)
+		else CFrame.new(0, -S(shape.CenterY * scale), 0)
+	if StandInModel.Attach(model, standIn, scale, origin) then
+		ProceduralIdle.Attach(model, standIn) -- StandInFactory.Create
+		return model
+	end
+
 	local tag = Instance.new("BillboardGui") -- 임시: 어떤 대역인지 알아보게
 	tag.Size = UDim2.fromOffset(140, 18)
 	tag.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 0.5, 0)
@@ -163,8 +181,6 @@ local function buildStandIn(standIn, cframe, scale)
 	label.Text = "[임시] " .. standIn
 	label.Parent = tag
 	tag.Parent = body
-
-	model.Parent = folder
 	return model
 end
 
@@ -188,6 +204,12 @@ local function spawnStandIn(data)
 	-- 62차: 소년·천장 구멍 시체(소년 머리 박기 C2 교차)는 시야에서 벗어나야 사라진다(DirectionStage 692·751).
 	if data.standIn == "mob.boy" or data.standIn == EncounterScripts.CorpseStandIn then
 		model:SetAttribute("UnseenDespawn", true)
+	end
+	if data.hold then
+		ClipPlayer.Walk(model, data.standIn, 0) -- 걷는 자리: 대면 전까지 걷기 첫 자세로 서 있다(DirectionWalker.Hold)
+	end
+	if data.standIn == "mob.duck" or data.standIn == "mob.windowman" then
+		DoorDuck.Attach(model) -- 문 여는 노란 얼굴(DirectionStage)·창밖 얼굴(WindowFace.Place)
 	end
 	table.insert(stage(data.id).models, model)
 end
@@ -427,6 +449,7 @@ local function hurry(model, multiplier)
 	local w = walkers[model]
 	if w then
 		w.speed *= multiplier
+		ClipPlayer.Walk(model, model.Name, w.speed)
 	end
 end
 
@@ -442,16 +465,8 @@ local function startWalk(data)
 		from = data.from, to = data.to, speed = math.max(0.05, data.speed), t = 0, length = length, vanish = true,
 		lift = lift, look = dir.Magnitude > 1e-3 and dir.Unit or model:GetPivot().LookVector, scare = data.scare, id = data.id,
 	}
-end
-
-local function vanishModel(model)
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Transparency = 1
-		elseif d:IsA("BillboardGui") then
-			d.Enabled = false
-		end
-	end
+	ClipPlayer.Walk(model, model.Name, walkers[model].speed)
+	DoorDuck.Leave(model)
 end
 
 local function updateWalkers(camera, dt)
@@ -467,7 +482,8 @@ local function updateWalkers(camera, dt)
 			if k >= 1 then
 				w.arrived = true
 				if w.vanish then
-					vanishModel(model)
+					StandInModel.Vanish(model)
+					ClipPlayer.Stop(model)
 				end
 				if w.destroyOnArrive then
 					walkers[model] = nil
@@ -496,7 +512,8 @@ end
 -- 소년 위반 놀람: 덮친 뒤 쓰러진 동안 암전, 그사이 소년은 증발(DirectionStage.OnBoyWatchedToEnd · ViolationScare.BoyFlee).
 local function boyScare(model)
 	return ViolationScare.Play(model, BOY_FACE, ProgramCatalog.BoyBang, function()
-		vanishModel(model)
+		StandInModel.Vanish(model)
+		BoyHeadBang.Stop(model)
 	end, true)
 end
 
@@ -551,6 +568,8 @@ local function onFrame(dt)
 	MannequinRush.Update(camera, dt)
 	DistantGlimpse.Update(camera, dt)
 	HumanTree.Update(camera, dt)
+	HallFigure.Update(camera, dt)
+	ClipPlayer.Update(camera, dt) -- 자리를 옮긴 뒤에 자세를 놓는다
 	GuardRoomCamp.Update(dt)
 	BodyMeter.Update(dt)
 	for id, w in boyWaits do
@@ -588,6 +607,14 @@ local handlers = {
 			staged[data.id] = { models = { m }, undo = {}, borrowed = true }
 		end
 	end,
+	neck = function(data) -- 복도 끝 모형: 오래 바라봐 목이 꺾인다
+		local st = staged[data.id]
+		if st and st.models[1] then
+			HallFigure.Turn(st.models[1], function(name, position)
+				playNow({ name = name, position = position })
+			end)
+		end
+	end,
 	tree = HumanTree.Set,
 	treeOut = HumanTree.Out,
 	treeIdle = HumanTree.Idle,
@@ -619,6 +646,10 @@ local handlers = {
 		probes[data.id] = nil
 	end,
 	blackout = blackout,
+	roomTint = function(data)
+		local c = data.color
+		table.insert(stage(data.id).undo, RoomDarkness.Tint(data.room, Color3.new(c[1], c[2], c[3]), data.scale))
+	end,
 	lamp = function(data)
 		-- 색이 없으면 T5 불 켜진 칸(노란 등), 있으면 C4 초록 등
 		local c = data.color

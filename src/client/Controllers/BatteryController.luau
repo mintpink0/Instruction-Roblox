@@ -41,7 +41,7 @@ function BatteryController.ShowNotice(text, seconds)
 	end
 	ui.notice.Text = text
 	ui.notice.Visible = true
-	noticeUntil = os.clock() + (seconds or 4)
+	noticeUntil = os.clock() + (seconds or Rules.Desk.NoticeSeconds)
 end
 
 local function dryClick()
@@ -124,7 +124,7 @@ local function updateHud(now)
 	local s = spare()
 	ui.spare1.BackgroundTransparency = s >= 1 and 0 or 1
 	ui.spare2.BackgroundTransparency = s >= 2 and 0 or 1
-	ui.hint.Visible = s > 0 and c < Rules.DimBelow and not swapping
+	ui.hint.Visible = s > 0 and c < Rules.DimBelow and not swapping and not player:GetAttribute("NoFlashlight")
 	if ui.notice.Visible and now > noticeUntil then
 		ui.notice.Visible = false
 	end
@@ -144,11 +144,16 @@ function BatteryController.Start()
 	end)
 
 	Flashlight.CanTurnOn = function()
+		if player:GetAttribute("NoFlashlight") then
+			BatteryController.ShowNotice(Rules.Desk.NoFlashlight) -- 손이 비어 있다: 딸깍도 없다
+			return false
+		end
 		if player:GetAttribute("BatterySwapping") or player:GetAttribute("BlackoutDark") then
 			return false -- 소등 순간 잠깐은 켜지지 않는다(FlashlightPower.CanTurnOn)
 		end
 		if charge() <= 0 then
 			dryClick()
+			BatteryController.ShowNotice(Rules.EmptyHint(player))
 			return false
 		end
 		return true

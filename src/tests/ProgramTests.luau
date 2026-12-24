@@ -246,6 +246,35 @@ local function suiteNightRun()
 	w.Axes:Apply(A.Layout, 100, "x", Space.None)
 	w:RestartAfterCapture()
 	check("window/재시작하면 다시", not w:WindowFaceFled() and w:WindowGazeSeconds() == 0)
+
+	-- 64·92차: 고정 몹 응시(유니티 SixtyFourthPassTests) — 시간만 센다 · 잠깐 빗나가면 잇는다 · 붙잡힌 동안은 안 센다 · 재시작하면 처음부터.
+	local f = NightRun.new(nil, 9)
+	f:BeginNight(4, function() return box.v end)
+	local hall = FinalCues.HallFigureTarget
+	local function stare(id, n)
+		for _ = 1, n do f:StareObserve(id, 0.1) end
+	end
+	local before = f.Axes:GetValue(A.Layout)
+	stare(hall, 24)
+	check("stare/2.4초", f.Stare.TargetId == hall and f.Stare.Seconds < 2.5)
+	stare("", 2)
+	stare(hall, 2) -- float로 0.1을 25번 더하면 2.4999998이라 26번째에 넘는다(유니티도 float)
+	check("stare/0.2초 빗나감은 이어서 센다", f.Stare.Seconds >= 2.5, tostring(f.Stare.Seconds))
+	stare("", 3)
+	check("stare/0.3초 떼면 처음부터", f.Stare.Seconds == 0 and f.Stare.TargetId == "")
+	stare(FinalCues.H1Object, 5)
+	stare(hall, 1)
+	check("stare/대상이 바뀌면 처음부터", f.Stare.TargetId == hall and f.Stare.Seconds < 0.2)
+	stare(FinalCues.ModelTarget, 3)
+	eq("stare/과학실 모형은 고정 몹이 아님", f.Stare.TargetId, "")
+	stare(hall, 100)
+	eq("stare/축은 오르지 않음", f.Axes:GetValue(A.Layout), before)
+	local held = f.Stare.Seconds
+	f.Axes:Apply(A.Layout, 100, "x", Space.None)
+	stare(hall, 5)
+	eq("stare/붙잡힌 동안 안 셈", f.Stare.Seconds, held)
+	f:RestartAfterCapture()
+	check("stare/재시작하면 처음부터", f.Stare.Seconds == 0 and f.Stare.TargetId == "")
 end
 
 -- B3: 조우에 맞춘 점검 보정·묶기·풀기·유도 문자·03:30 붙듦(유니티 NightRun.Orders·Lead·Guide).

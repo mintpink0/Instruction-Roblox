@@ -1,6 +1,6 @@
 -- NightRun에 붙이는 부분: 경비실 버티기(유니티 NightRun.Camp.cs) · 현관 나무 응시(NightRun.Stare.cs의 AddLobbyTreeStare) · 5일차 피날레 판정(NightRun.Ending.cs).
 -- NightRun.luau가 require(...)(NightRun)로 부른다. 연출은 서비스 쪽이 맡는다(DirectionService).
--- 아직 없음: 고정 몹 응시(FixedMobStare — 유니티도 축을 올리지 않고 모형 목 꺾임만 읽는다).
+-- 고정 몹 응시(FixedMobStare)는 시간만 센다 — 모형 목 꺾임이 읽는다. 유니티는 Send가 세지만 여기서는 연출 쪽이 샘플마다 StareObserve를 부른다(복도 끝 모형은 응시 신호에 잡히지 않는다).
 local Shared = game:GetService("ReplicatedStorage").Shared.Core
 local Vocabulary = require(Shared.Vocabulary)
 local ProgramCatalog = require(Shared.ProgramCatalog)
@@ -9,6 +9,7 @@ local CoreData = require(Shared.CoreData)
 local ParadoxCatalog = require(Shared.ParadoxCatalog)
 local GuardRoomLoiter = require(script.Parent.GuardRoomLoiter)
 local FinaleWatch = require(script.Parent.FinaleWatch)
+local FixedMobStare = require(script.Parent.FixedMobStare)
 
 local E = CoreData.Encounter
 local A, Space, K = Vocabulary.FearAxis, Vocabulary.SpaceId, Vocabulary.SignalKind
@@ -19,6 +20,7 @@ return function(NightRun)
 	function NightRun:_initCamp()
 		self.CampEnabled = true
 		self._loiter = GuardRoomLoiter.new()
+		self.Stare = FixedMobStare.new()
 		self._campInside, self._campFar = false, false
 		self.LobbyStareEnabled = false -- 게임 구동기(NightService)가 켠다(유니티 FixedMobStareEnabled)
 		self.Finale = FinaleWatch.new()
@@ -29,6 +31,7 @@ return function(NightRun)
 	-- ── 경비실 버티기 ───────────────────────────────────────
 	function NightRun:_resetCamp()
 		self._loiter:Reset()
+		self.Stare:Reset()
 		self._campInside, self._campFar = false, false
 	end
 
@@ -129,6 +132,11 @@ return function(NightRun)
 		self.Axes:Apply(axis, Bands.Max - self.Axes:GetValue(axis), sourceId, self:CurrentSpace())
 		self.Axes.SoftCap = cap
 		self:_closeIfCaptured()
+	end
+
+	-- ── 고정 몹 응시(64차) ─────────────────────────────────
+	function NightRun:StareObserve(gazeId, dt)
+		if self._nightOpen and not self:IsCaptured() then self.Stare:Observe(gazeId, dt) end
 	end
 
 	-- ── 현관 인체 나무 응시(103차) ──────────────────────────

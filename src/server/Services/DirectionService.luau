@@ -2,18 +2,18 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·boyWait·bang·boyExit·clear·clearAll
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·roomTint·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·neck·boyWait·bang·boyExit·clear·clearAll
 	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
 	고정 자리 RevealDoor(노란 얼굴 도서관 정문)는 세워 둔 동안 열고 끝나면 닫고 다시 잠근다(entry.undo).
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
-	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾이는 것(FixedMobStare·model.neck)과 사망 컷신 중 숨기는 것은 아직 없음(상자 대역·컷신 없음).
+	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾인다(FixedMobStare → "neck"). 사망 컷신 중 숨기는 것은 아직 없음(컷신 없음).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
-	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림(DoorDuck)·사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
+	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림은 클라 DoorDuck. 사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 	사람 나무 = 현관 인체 나무(HumanTreeGrowth, sampleTree → 클라 HumanTree): 안 보는 사이 복도로("treeOut" → "treePlaced") · 조우가 끝나면 현관으로("treeHome").
-	  응시(103차): 클라이언트가 바라본 1초마다 "treeStare" → 여기서 간격·나무가 선 것을 확인하고 감각 축 하나를 올린다(onTreeStare). 끌림·알아봄 소리는 클라이언트 HumanTree. 고개 돌림은 아직 없음.
+	  응시(103차): 클라이언트가 바라본 1초마다 "treeStare" → 여기서 간격·나무가 선 것을 확인하고 감각 축 하나를 올린다(onTreeStare). 끌림·알아봄 소리는 클라이언트 HumanTree, 얼굴 고개 돌림은 TreeHeads.
 	  Remotes.Direction 추가: 서버→클라 tree·treeOut·treeIdle·treeHome·camp·jolt(몸 계기 body·bodySignal은 BodyService) / 클라→서버 "treePlaced"(id, {floor, look, height}) · "treeStare".
 	경비실 버티기(GuardRoomCamp, sampleCamp): 자리를 코어에 알리고 단계("camp")를 보낸다 · 끝까지 남으면 조도 축으로 붙잡는다. CCTV 얼굴 화면·처형 장면은 아직 없음.
 사다리 방 기본 빛(ensureLadderLight): Start에서 서버가 하나만 세운다(모두에게 같다).
@@ -59,6 +59,7 @@ local UP = Vector3.yAxis
 local ROOT_METERS = 0.85 -- 유니티 플레이어 루트(캡슐 가운데)의 바닥 높이. 자리 계산이 이 점을 기준으로 한다.
 local AUTO_OPEN_DOOR = "corridor.door.auto"
 local RED_RULE, RED_ID = "110008", "c4.spot"
+local ROOM_TINT_SCALE = 0.6 -- C4 단서로 교실 등을 물들일 때 세기 배수(DirectionStage.OnRuleCue)
 local RED_SPACES = { Space.Corridor, Space.Classroom_1_1, Space.Classroom_1_3, Space.ScienceRoom, Space.Library, Space.Toilet }
 local FOOTSTEP_ROOMS = { Space.Classroom_1_1, Space.Classroom_1_3, Space.ScienceRoom, Space.Toilet, Space.Library, Space.SecurityRoom } -- FootstepLampRun: 이 방 안 등은 깜빡이지 않는다
 local CUE_NEAR, CUE_FAR = 3.5, 8 -- 수칙 단서 소리를 내는 거리(m)
@@ -421,7 +422,7 @@ local function spawnStandIn(player, entry, id, standIn, stageAnchor, ceiling, po
 		local size = shape.Gaze and shape.Size / UnityFrame.MetersPerStud or Vector3.one * 0.2
 		table.insert(entry.targets, SensorService.AddRuntimeTarget(player, anchorId, kind, proxy or at + UP * S(height), size))
 	end
-	send(player, "spawn", { id = id, standIn = standIn, cframe = CFrame.lookAlong(at, look) })
+	send(player, "spawn", { id = id, standIn = standIn, cframe = CFrame.lookAlong(at, look), hold = a ~= nil and a.WalkTo ~= nil })
 	return at
 end
 
@@ -450,6 +451,10 @@ end
 local HALL_ID = "hall.figure"
 local HALL_STAND_IN = "mob.dummy.stand" -- HallFigure.StandInId
 local HALL_LIT_HEIGHTS = { 1.2, 1.65 } -- 손전등이 닿는지 재는 가슴·머리 높이(m, HallFigure.Lit)
+local HALL_NECK_STARE_SECONDS = 2.5 -- 이만큼 이어서 바라보면 목이 꺾인다(HallFigure.NeckStareSeconds)
+-- 목 꺾임의 응시를 재는 몸 상자(StandInFactory.Dress의 응시 상자 = 모형 렌더러 bounds, HallNeckGolden.Bounds). 발·앞(-Z) 기준.
+-- 판정 대상으로 두지 않는다 — S5는 비춤 기준점(Point)만 쓴다.
+local HALL_GAZE = { Center = Vector3.new(S(-0.018), S(0.83237), S(-0.03638)), Size = Vector3.new(S(0.79436), S(1.90353), S(0.4968)) }
 
 local function removeHall(player, st)
 	local hall = st.hall
@@ -460,7 +465,7 @@ local function removeHall(player, st)
 	end
 end
 
-local function sampleHall(player, st)
+local function sampleHall(player, st, step, gazeId)
 	local run = st.run
 	local program = if run:IsNightActive() then run.Program else nil
 	if program ~= st.hallProgram then
@@ -478,9 +483,17 @@ local function sampleHall(player, st)
 	if want and not st.hall then
 		local entry = newEntry()
 		local at = spawnStandIn(player, entry, HALL_ID, HALL_STAND_IN, EncounterScripts.RushHallAnchor, false, nil, FinalCues.HallFigureTarget)
-		st.hall = { entry = entry, at = at }
+		local frame = CFrame.lookAlong(at, UnityFrame.DirToRoblox(-Vector3.xAxis)) -- spawnStandIn의 RushHallAnchor 방향
+		st.hall = { entry = entry, at = at, body = frame * CFrame.new(HALL_GAZE.Center) }
 	elseif not want and st.hall then
 		removeHall(player, st)
+	end
+	local hall = st.hall
+	run:StareObserve(if hall and SensorService.GazesAt(player, hall.body, HALL_GAZE.Size) then FinalCues.HallFigureTarget else gazeId, step)
+	if hall and not hall.neckTurned and run.Stare.TargetId == FinalCues.HallFigureTarget and run.Stare.Seconds >= HALL_NECK_STARE_SECONDS then
+		hall.neckTurned = true
+		send(player, "neck", { id = HALL_ID })
+		print("[HallFigure] 오래 바라봐 목이 꺾였다")
 	end
 	if st.hall and standingRush and not st.hallRushed and Vocabulary.Canonical(run:CurrentSpace()) == Space.Corridor then
 		local points = {}
@@ -720,9 +733,10 @@ local function sampleTree(player, st)
 	end
 	local stands = treeStands(st)
 	local length = math.round(treeLength(treeLayout(st.run)) * 100) / 100
-	if stands ~= st.treeStands or length ~= st.treeLen then
-		st.treeStands, st.treeLen = stands, length
-		send(player, "tree", { stands = stands, length = length })
+	local heads = st.run.Bands.Shown:GetBand(Vocabulary.FearAxis.Layout) >= TREE.HeadsBand -- 얼굴들이 돌아보는 밤(HumanTreeGrowth.Tick)
+	if stands ~= st.treeStands or length ~= st.treeLen or heads ~= st.treeHeads then
+		st.treeStands, st.treeLen, st.treeHeads = stands, length, heads
+		send(player, "tree", { stands = stands, length = length, heads = heads })
 	end
 end
 
@@ -1173,6 +1187,9 @@ local function onRuleCue(player, st, e, p)
 		if not doorAt then
 			return
 		end
+	elseif id == RED_RULE then
+		-- 플레이어가 선 교실의 꺼진 등이 초록으로 켜진다(어느 교실도 아니면 1-1). 방아쇠 표에 110008이 없어 지금은 유니티도 여기 오지 않는다(C4는 RedLightSpot이 낸다).
+		send(player, "roomTint", { id = id, room = classroomHere(p) == Space.Classroom_1_3 and "Classroom_1_3" or "Classroom_1_1", color = E.Stage.CueColor, scale = ROOM_TINT_SCALE })
 	elseif id == "110007" then
 		sound(player, "C3.cue", p.root + UP * S(2.4))
 		return
@@ -1464,13 +1481,13 @@ function DirectionService.Start()
 	local spot = E.Stage.RushHallSpot
 	StagePoints.Set(EncounterScripts.RushHallAnchor, Vector3.new(spot[1], spot[2], spot[3]))
 	NightService.RunCreated:Connect(attach)
-	SensorService.Sampled:Connect(function(player, _, _, feet)
+	SensorService.Sampled:Connect(function(player, step, gazeId, feet)
 		local st = states[player]
 		if st then
 			sampleRed(player, st, feet)
 			sampleToilet(player, st, feet)
 			sampleBoyExit(player, st, feet)
-			sampleHall(player, st)
+			sampleHall(player, st, step, gazeId)
 			sampleWindow(player, st)
 			sampleTree(player, st)
 			sampleCamp(player, st, feet)
