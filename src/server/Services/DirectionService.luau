@@ -2,14 +2,14 @@
 	DirectionService — 연출 실행기(서버). 정본: DirectionStage.cs.
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
-	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·roomTint·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·boyWait·bang·boyExit·clear·clearAll
+	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·roomTint·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·neck·boyWait·bang·boyExit·clear·clearAll
 	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
 	고정 자리 RevealDoor(노란 얼굴 도서관 정문)는 세워 둔 동안 열고 끝나면 닫고 다시 잠근다(entry.undo).
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
-	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾이는 것(FixedMobStare·model.neck)과 사망 컷신 중 숨기는 것은 아직 없음(상자 대역·컷신 없음).
+	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾인다(FixedMobStare → "neck"). 사망 컷신 중 숨기는 것은 아직 없음(컷신 없음).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
 	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림(DoorDuck)·사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 	사람 나무 = 현관 인체 나무(HumanTreeGrowth, sampleTree → 클라 HumanTree): 안 보는 사이 복도로("treeOut" → "treePlaced") · 조우가 끝나면 현관으로("treeHome").
@@ -451,6 +451,10 @@ end
 local HALL_ID = "hall.figure"
 local HALL_STAND_IN = "mob.dummy.stand" -- HallFigure.StandInId
 local HALL_LIT_HEIGHTS = { 1.2, 1.65 } -- 손전등이 닿는지 재는 가슴·머리 높이(m, HallFigure.Lit)
+local HALL_NECK_STARE_SECONDS = 2.5 -- 이만큼 이어서 바라보면 목이 꺾인다(HallFigure.NeckStareSeconds)
+-- 목 꺾임의 응시를 재는 몸 상자(StandInFactory.Dress의 응시 상자 = 모형 렌더러 bounds, HallNeckGolden.Bounds). 발·앞(-Z) 기준.
+-- 판정 대상으로 두지 않는다 — S5는 비춤 기준점(Point)만 쓴다.
+local HALL_GAZE = { Center = Vector3.new(S(-0.018), S(0.83237), S(-0.03638)), Size = Vector3.new(S(0.79436), S(1.90353), S(0.4968)) }
 
 local function removeHall(player, st)
 	local hall = st.hall
@@ -461,7 +465,7 @@ local function removeHall(player, st)
 	end
 end
 
-local function sampleHall(player, st)
+local function sampleHall(player, st, step, gazeId)
 	local run = st.run
 	local program = if run:IsNightActive() then run.Program else nil
 	if program ~= st.hallProgram then
@@ -479,9 +483,17 @@ local function sampleHall(player, st)
 	if want and not st.hall then
 		local entry = newEntry()
 		local at = spawnStandIn(player, entry, HALL_ID, HALL_STAND_IN, EncounterScripts.RushHallAnchor, false, nil, FinalCues.HallFigureTarget)
-		st.hall = { entry = entry, at = at }
+		local frame = CFrame.lookAlong(at, UnityFrame.DirToRoblox(-Vector3.xAxis)) -- spawnStandIn의 RushHallAnchor 방향
+		st.hall = { entry = entry, at = at, body = frame * CFrame.new(HALL_GAZE.Center) }
 	elseif not want and st.hall then
 		removeHall(player, st)
+	end
+	local hall = st.hall
+	run:StareObserve(if hall and SensorService.GazesAt(player, hall.body, HALL_GAZE.Size) then FinalCues.HallFigureTarget else gazeId, step)
+	if hall and not hall.neckTurned and run.Stare.TargetId == FinalCues.HallFigureTarget and run.Stare.Seconds >= HALL_NECK_STARE_SECONDS then
+		hall.neckTurned = true
+		send(player, "neck", { id = HALL_ID })
+		print("[HallFigure] 오래 바라봐 목이 꺾였다")
 	end
 	if st.hall and standingRush and not st.hallRushed and Vocabulary.Canonical(run:CurrentSpace()) == Space.Corridor then
 		local points = {}
@@ -1468,13 +1480,13 @@ function DirectionService.Start()
 	local spot = E.Stage.RushHallSpot
 	StagePoints.Set(EncounterScripts.RushHallAnchor, Vector3.new(spot[1], spot[2], spot[3]))
 	NightService.RunCreated:Connect(attach)
-	SensorService.Sampled:Connect(function(player, _, _, feet)
+	SensorService.Sampled:Connect(function(player, step, gazeId, feet)
 		local st = states[player]
 		if st then
 			sampleRed(player, st, feet)
 			sampleToilet(player, st, feet)
 			sampleBoyExit(player, st, feet)
-			sampleHall(player, st)
+			sampleHall(player, st, step, gazeId)
 			sampleWindow(player, st)
 			sampleTree(player, st)
 			sampleCamp(player, st, feet)

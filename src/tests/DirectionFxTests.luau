@@ -387,7 +387,70 @@ local function run()
 	Stand.ResetPose(box)
 	box:Destroy()
 
-	return { pass = pass, fail = fail, lines = lines, boneWorst = worst }
+	-- 12. 복도 끝 모형 목 꺾임: 유니티 HallFigure와 같은 각도·뼈 자리(HallNeckGolden, 차이 0.02m 이하). 좌우로 돌려 세운 몸에서 잰다.
+	local Hall = require(Controllers.HallFigure)
+	local Neck = require(script.Parent.HallNeckGolden)
+	eq("neck 상수", table.concat({ Hall.NeckTurnSeconds, Hall.NeckMaxYaw, Hall.NeckMaxPitch, Hall.NeckShare }, " "),
+		table.concat({ Neck.TurnSeconds, Neck.MaxYaw, Neck.MaxPitch, Neck.Share }, " "))
+	local figure = newStand(at, Vector3.new(2, 6, 2))
+	local neckWorst = 0
+	local neckOk, neckErr = pcall(function()
+		eq("neck 모형 붙음", Stand.Attach(figure, "mob.dummy.stand", 1, CFrame.new(0, -3, 0)), true)
+		local base = at * CFrame.new(0, -3, 0)
+		local function world(x, y, z)
+			return base * (Vector3.new(x, y, -z) * M)
+		end
+		local function gap(row)
+			local most = 0
+			for i, name in { "neck", "head" } do
+				local frame = Stand.Bone(figure, name).TransformedWorldCFrame
+				for k, point in { frame.Position, frame * tip } do
+					local n = (i - 1) * 6 + (k - 1) * 3
+					most = math.max(most, (point - world(row.at[n + 1], row.at[n + 2], row.at[n + 3])).Magnitude / M)
+				end
+			end
+			return most
+		end
+		for i, row in ipairs(Neck) do
+			local yaw, pitch
+			for _ = 1, 3 do -- 되풀이해도 쌓이지 않는다
+				yaw, pitch = Hall.Pose(figure, world(table.unpack(row.eye)), row.t)
+			end
+			neckWorst = math.max(neckWorst, gap(row))
+			check(`neck 자리 {i}`, gap(row) <= 0.02, `차이 {gap(row)}m`)
+			check(`neck 각도 {i}`, math.abs(yaw - row.yaw) < 0.1 and math.abs(pitch - row.pitch) < 0.1, `{yaw},{pitch} ~= {row.yaw},{row.pitch}`)
+		end
+
+		Stand.ResetPose(figure)
+		local sounds = 0
+		local function play(key)
+			sounds += key == Hall.NeckSoundKey and 1 or 0
+		end
+		local camera = { CFrame = CFrame.new(world(2, 1.2, 1)) }
+		local head = Stand.Bone(figure, "head")
+		Hall.Update(camera, 1)
+		eq("neck 신호 전에는 쉬는 자세", head.Transform, CFrame.identity)
+		Hall.Turn(figure, play)
+		Hall.Turn(figure, play)
+		eq("neck 소리 한 번", sounds, 1)
+		Hall.Update(camera, 0.225)
+		Hall.Update(camera, 5)
+		check("neck 절반", gap(Neck[10]) <= 0.02)
+		Hall.Update(camera, 0)
+		check("neck 다 꺾임", gap(Neck[12]) <= 0.02)
+		Hall.Clear()
+		Stand.ResetPose(figure)
+		Hall.Update(camera, 1)
+		eq("neck 지운 뒤 움직이지 않음", head.Transform, CFrame.identity)
+	end)
+	check("neck 오류 없음", neckOk, tostring(neckErr))
+	figure:Destroy()
+	local plainBox = newStand(at, Vector3.new(2, 6, 2))
+	Hall.Turn(plainBox, function() check("neck 상자는 소리 없음", false) end)
+	Hall.Update({ CFrame = at }, 1)
+	plainBox:Destroy()
+
+	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst }
 end
 
 return { run = run }

@@ -311,9 +311,14 @@ end
 
 -- GazeProbe.Probe: 원뿔 10° 안에서 가려지지 않은 대상 중 각도가 가장 작은 것. 없으면 기준점 레이의 첫 판정 충돌체(벽이면 빈 ID).
 -- 기준점 높이 v는 유니티 뷰포트 Y(아래 0 → 위 1). Roblox 픽셀 Y가 아니라 수직 FOV로 직접 계산한다.
-local function probeGaze(character, origin, look, up, fov, tablet, userId)
+local function gazeDir(look, up, fov, tablet)
 	local v = SensingRules.GazeViewportY(tablet)
-	local dir = (look + up * (math.tan(math.rad(fov) / 2) * (2 * v - 1))).Unit
+	return (look + up * (math.tan(math.rad(fov) / 2) * (2 * v - 1))).Unit
+end
+
+-- 두 번째 값 = 원뿔로 고른 대상의 각도(레이로 맞혔거나 없으면 nil).
+local function probeGaze(character, origin, look, up, fov, tablet, userId)
+	local dir = gazeDir(look, up, fov, tablet)
 	local maxStud = UnityFrame.ToStuds(GAZE_MAX_METERS)
 	local minStud = UnityFrame.ToStuds(0.01)
 
@@ -342,7 +347,7 @@ local function probeGaze(character, origin, look, up, fov, tablet, userId)
 		end
 	end
 	if best then
-		return best.id
+		return best.id, bestAngle
 	end
 
 	local hit = firstSolid(character, origin, dir * maxStud, userId)
@@ -402,6 +407,38 @@ function SensorService.BeamReaches(player, points)
 	return false
 end
 
+-- 마지막 샘플의 응시가 이 상자(stud)에 닿는지 — 판정 대상으로 등록하지 않고 GazeProbe와 같은 순서로 잰다(원뿔 안 가장 가까운 각도 → 기준점 레이).
+function SensorService.GazesAt(player, frame, size)
+	local st = states[player]
+	local character = player.Character
+	if not (st and st.gazeDir and character) then
+		return false
+	end
+	local origin, dir, maxStud = st.beamOrigin, st.gazeDir, UnityFrame.ToStuds(GAZE_MAX_METERS)
+	local to = frame.Position - origin
+	local angle = UnityFrame.AngleDegrees(dir, to)
+	if to.Magnitude <= maxStud and angle <= SensingRules.GazeConeDegrees and not (st.gazeAngle and st.gazeAngle <= angle)
+		and firstSolid(character, origin, to, player.UserId) == nil then
+		return true
+	end
+	if st.gazeAngle then
+		return false -- 원뿔 안의 다른 대상을 본다
+	end
+	local o, d, h = frame:PointToObjectSpace(origin), frame:VectorToObjectSpace(dir), size / 2
+	local near, far = 0, maxStud
+	for _, axis in { "X", "Y", "Z" } do
+		if math.abs(d[axis]) < 1e-6 then
+			if math.abs(o[axis]) > h[axis] then
+				return false
+			end
+			continue
+		end
+		local a, b = (-h[axis] - o[axis]) / d[axis], (h[axis] - o[axis]) / d[axis]
+		near, far = math.max(near, math.min(a, b)), math.min(far, math.max(a, b))
+	end
+	return near > 0 and near <= far and firstSolid(character, origin, dir * near, player.UserId) == nil
+end
+
 -- 마지막으로 받은 카메라 위치(stud). 아직 없으면 nil(WindowFace가 Camera.main 대신 쓴다).
 function SensorService.CameraOf(player)
 	local st = states[player]
@@ -435,7 +472,8 @@ local function sample(player, st, character, root, hum)
 	-- ② PlayerSensors(50): 응시. 대상이 없어도 빈 ID로 반드시 보낸다.
 	local origin, look, up, fov, tablet = cameraState(st, root, eye)
 	st.beamOrigin, st.beamLook = origin, look
-	st.gazeId = probeGaze(character, origin, look, up, fov, tablet, player.UserId)
+	st.gazeId, st.gazeAngle = probeGaze(character, origin, look, up, fov, tablet, player.UserId)
+	st.gazeDir = gazeDir(look, up, fov, tablet)
 	emit(player, JudgeSignal.Gaze(st.gazeId, STEP))
 	SensorService.Sampled:Fire(player, STEP, st.gazeId, feet, feetU)
 

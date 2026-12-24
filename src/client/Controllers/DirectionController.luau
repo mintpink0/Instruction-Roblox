@@ -32,6 +32,7 @@ local MannequinRush = require(script.Parent.MannequinRush)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
 local DistantGlimpse = require(script.Parent.DistantGlimpse)
 local HumanTree = require(script.Parent.HumanTree)
+local HallFigure = require(script.Parent.HallFigure)
 local GuardRoomCamp = require(script.Parent.GuardRoomCamp)
 local BodyMeter = require(script.Parent.BodyMeter)
 local CameraController = require(script.Parent.CameraController)
@@ -122,6 +123,7 @@ local function clearAll()
 	MannequinRush.Clear()
 	DistantGlimpse.Clear()
 	HumanTree.Clear()
+	HallFigure.Clear()
 	GuardRoomCamp.Clear()
 	ScreenFx.ClearAll()
 	EncounterImpact.ResetNight()
@@ -550,6 +552,7 @@ local function onFrame(dt)
 	MannequinRush.Update(camera, dt)
 	DistantGlimpse.Update(camera, dt)
 	HumanTree.Update(camera, dt)
+	HallFigure.Update(camera, dt)
 	GuardRoomCamp.Update(dt)
 	BodyMeter.Update(dt)
 	for id, w in boyWaits do
@@ -585,6 +588,14 @@ local handlers = {
 		local m = if data.from == HumanTree.ID then HumanTree.Model() else from and from.models[1]
 		if m then
 			staged[data.id] = { models = { m }, undo = {}, borrowed = true }
+		end
+	end,
+	neck = function(data) -- 복도 끝 모형: 오래 바라봐 목이 꺾인다
+		local st = staged[data.id]
+		if st and st.models[1] then
+			HallFigure.Turn(st.models[1], function(name, position)
+				playNow({ name = name, position = position })
+			end)
 		end
 	end,
 	tree = HumanTree.Set,
