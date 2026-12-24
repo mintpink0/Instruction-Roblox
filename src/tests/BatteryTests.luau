@@ -285,6 +285,10 @@ local function suiteStash()
 	hint("남은 것 없음", { BatteriesLeft = 0 }, D.EmptyNoneLeft)
 	who:Destroy()
 
+	-- R 거절 순서(FlashlightPower.Update → BeginSwap): 예비가 없어도 소등·충분함 안내가 먼저
+	eq("R 거절/소등·예비 0", Rules.SwapRefusal(0.5, 0, false, true), Rules.Text.Blackout)
+	eq("R 거절/충분함·예비 0", Rules.SwapRefusal(0.95, 0, false, false), "배터리가 아직 충분합니다 (95%)")
+
 	local size, light = Rules.GlintFor(false, Rules.Glint.Seconds + 0.01, 0)
 	check("반짝임 사이에는 꺼짐", size == 0 and light == 0)
 	size, light = Rules.GlintFor(false, Rules.Glint.Seconds / 2, 0)

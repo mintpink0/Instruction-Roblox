@@ -36,7 +36,7 @@ local BatteryRules = {
 	YellowColor = Color3.fromRGB(255, 196, 110),
 
 	Text = {
-		TooFull = "아직 충분하다",
+		TooFull = "배터리가 아직 충분합니다 (%d%%)", -- DeskStarterKit.ShowStillCharged(지금 충전량)
 		Blackout = "정전 중에는 배터리를 갈 수 없습니다",
 		FlashlightReady = "[좌클릭] 손전등 켜기",
 		Pickup = "[E] 배터리 줍기",
@@ -170,16 +170,19 @@ function BatteryRules.EmptyHint(player)
 	return if player:GetAttribute("BatteriesLeft") == 0 then B.Desk.EmptyNoneLeft else B.Desk.EmptySearch
 end
 
--- R 교체 가능?(가능하면 nil, 아니면 이유 문구 또는 false)
+-- R 교체 가능?(가능하면 nil, 아니면 이유 문구 또는 false). 순서는 FlashlightPower.Update → BeginSwap: 예비 없음은 맨 끝에 본다.
 function BatteryRules.SwapRefusal(charge, spare, swapping, blocked)
-	if swapping or spare <= 0 then
+	if swapping then
 		return false
 	end
 	if blocked then
 		return BatteryRules.Text.Blackout
 	end
 	if charge >= BatteryRules.SwapBlockCharge then
-		return BatteryRules.Text.TooFull
+		return string.format(BatteryRules.Text.TooFull, math.round(charge * 100))
+	end
+	if spare <= 0 then
+		return false
 	end
 	return nil
 end

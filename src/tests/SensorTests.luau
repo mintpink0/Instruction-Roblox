@@ -174,13 +174,13 @@ function M.run()
 	check(SensingRules.InBeam(o, fwd, p7, full), "7 m 지점: 기본 사거리 안")
 	check(not SensingRules.InBeam(o, fwd, p7, low), "7 m 지점: 위험 구간 사거리 밖(m 단위)")
 
-	-- R 교체 거부(BatteryRules.SwapRefusal: 교체 중·예비 없음 → 조용히, 소등 → 문구, 0.9 이상 → 문구)
+	-- R 교체 거부(BatteryRules.SwapRefusal: 교체 중 → 조용히, 소등 → 문구, 0.9 이상 → 문구, 예비 없음 → 조용히)
 	local R = BatteryRules
 	check(R.SwapRefusal(0.5, 1, true, false) == false, "R: 교체 중이면 조용히 거부")
 	check(R.SwapRefusal(0.5, 0, false, false) == false, "R: 예비 없으면 조용히 거부")
 	check(R.SwapRefusal(0.5, 1, false, true) == R.Text.Blackout, "R: 소등 중 거부 문구")
 	check(R.SwapRefusal(0.95, 1, false, true) == R.Text.Blackout, "R: 소등이 0.9 이상보다 먼저")
-	check(R.SwapRefusal(R.SwapBlockCharge, 1, false, false) == R.Text.TooFull, "R: 0.9 이상이면 거부(경계 포함)")
+	check(R.SwapRefusal(R.SwapBlockCharge, 1, false, false) == "배터리가 아직 충분합니다 (90%)", "R: 0.9 이상이면 거부(경계 포함)")
 	check(R.SwapRefusal(0.89, 1, false, false) == nil, "R: 0.89·예비 1 → 교체 가능")
 
 	-- 소등(BatteryService.BlackoutStart/End): 실제 플레이어 속성으로 확인하고 되돌린다(Play 서버에 플레이어가 있을 때만).
