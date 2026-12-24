@@ -317,7 +317,77 @@ local function run()
 	store:Destroy()
 	eq("stand 시험용 템플릿 지움", RS:FindFirstChild(Stand.StoreName) == nil, true)
 
-	return { pass = pass, fail = fail, lines = lines }
+	-- 11. 뼈 도우미: 올린 모델의 뼈를 유니티와 같은 순서로 돌려 뼈 자리를 비교한다(MobBoneGolden, 차이 0.02m 이하)
+	Stand.StoreName = "StandInModels"
+	local Golden = require(script.Parent.MobBoneGolden)
+	local delta = Stand.UnityRotation(table.unpack(Golden.Delta))
+	local tip = Vector3.new(-Golden.Tip[1], Golden.Tip[2], Golden.Tip[3]) * M
+	local worst = {} -- 모델 → 가장 큰 차이(m). 보고용
+	for name, want in Golden.Models do
+		local model, body = newStand(at, Vector3.new(2, 6, 2))
+		local boneOk, boneErr = pcall(function()
+			eq("bone 붙음 " .. name, Stand.Attach(model, name, 1, CFrame.new(0, -3, 0)), true)
+			local base = at * CFrame.new(0, -3, 0)
+			local axes = { right = body.CFrame.RightVector, up = body.CFrame.UpVector, forward = body.CFrame.LookVector }
+			local function gap(row)
+				local most = 0
+				for i, probe in want.probes do
+					local frame = Stand.Bone(model, probe).TransformedWorldCFrame
+					for k, point in { frame.Position, frame * tip } do
+						local n = (i - 1) * 6 + (k - 1) * 3
+						local exp = base * (Vector3.new(row.at[n + 1], row.at[n + 2], -row.at[n + 3]) * M)
+						most = math.max(most, (point - exp).Magnitude / M)
+					end
+				end
+				return most
+			end
+			worst[name] = 0
+			for i, row in ipairs(want) do
+				for _ = 1, 3 do -- 세 프레임 되풀이해도 쌓이지 않아야 한다
+					Stand.ResetPose(model)
+					if row.set then
+						Stand.SetBone(model, row.set, delta)
+					end
+					for _, turn in row.turns or {} do
+						Stand.TurnBone(model, turn[1], Stand.AxisTurn(axes[turn[2]], turn[3]))
+					end
+				end
+				local most = gap(row)
+				worst[name] = math.max(worst[name], most)
+				check(`bone {name} {i}`, most <= 0.02, `차이 {most}m`)
+				if row.set then -- 바탕 회전까지 합친 로컬 회전도 유니티와 같아야 한다
+					local bone = Stand.Bone(model, row.set)
+					local _, angle = (bone.CFrame.Rotation * bone.Transform):ToObjectSpace(Stand.UnityRotation(table.unpack(row.localRotation))):ToAxisAngle()
+					check(`bone 로컬 {name} {row.set}`, math.abs(math.deg(angle)) < 0.5, `{math.deg(angle)}도`)
+				end
+			end
+			Stand.ResetPose(model)
+			check("bone 되돌림 " .. name, gap(want[1]) <= 0.02)
+			local left, bones, names, distinct = 0, 0, {}, 0
+			for _, d in model.Visual:GetDescendants() do
+				if d:IsA("Bone") then
+					bones += 1
+					names[Stand.Bone(model, d.Name)] = true
+					left += if d.Transform == CFrame.identity then 0 else 1
+				end
+			end
+			for _ in names do
+				distinct += 1
+			end
+			eq("bone 되돌린 뒤 남은 회전 " .. name, left, 0)
+			eq("bone 이름 안 겹침 " .. name, distinct, bones)
+		end)
+		check("bone 오류 없음 " .. name, boneOk, tostring(boneErr))
+		model:Destroy()
+	end
+	local box = newStand(at, Vector3.new(2, 6, 2)) -- 모델이 없는 상자 대역은 아무 일도 없어야 한다
+	eq("bone 상자에는 없음", Stand.Bone(box, "head"), nil)
+	Stand.TurnBone(box, "head", CFrame.identity)
+	Stand.SetBone(box, "head", CFrame.identity)
+	Stand.ResetPose(box)
+	box:Destroy()
+
+	return { pass = pass, fail = fail, lines = lines, boneWorst = worst }
 end
 
 return { run = run }

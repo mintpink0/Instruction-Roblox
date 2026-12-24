@@ -113,6 +113,66 @@ function StandInModel.CorpseOrigin(standIn, scale)
 	return CFrame.fromMatrix(Vector3.zero, Vector3.zAxis, -Vector3.xAxis, -Vector3.yAxis) * CFrame.new(-box.Center * scale)
 end
 
+-- 뼈 움직임. 한 프레임의 순서: ResetPose → SetBone(클립) → TurnBone(덧붙이기). ResetPose를 빼면 덧붙인 회전이 매 프레임 쌓인다.
+-- 유니티와는 좌우가 뒤집혀 있어 회전의 방향이 반대다. 유니티 각도·쿼터니언은 AxisTurn·UnityRotation으로만 바꾼다.
+
+local function boneKey(name) -- 모형 "upper_arm.L"과 소년 "UpperArm.L"을 같게 본다
+	return (name:lower():gsub("_", ""))
+end
+
+-- 대역의 뼈. 모델이 없는 상자 대역이거나 그 뼈가 없으면 nil.
+function StandInModel.Bone(model, name)
+	local v = visuals[model]
+	if not v then
+		return nil
+	end
+	if not v.bones then
+		v.bones = {}
+		for _, d in v.root:GetDescendants() do
+			if d:IsA("Bone") then
+				v.bones[boneKey(d.Name)] = d
+			end
+		end
+	end
+	return v.bones[boneKey(name)]
+end
+
+-- 유니티 Quaternion.AngleAxis(degrees, axis). axis는 Roblox 세계 방향(몸 기준이면 Body의 RightVector·UpVector·LookVector).
+function StandInModel.AxisTurn(axis, degrees)
+	return CFrame.fromAxisAngle(axis, -math.rad(degrees))
+end
+
+-- 유니티 뼈의 로컬 회전 (x,y,z,w) → Roblox 뼈의 로컬 회전.
+function StandInModel.UnityRotation(x, y, z, w)
+	return CFrame.new(0, 0, 0, x, -y, -z, w)
+end
+
+-- 유니티 bone.rotation = turn * bone.rotation. turn은 세계 기준 회전. 이미 돌아간 자세 위에 더한다.
+function StandInModel.TurnBone(model, name, turn)
+	local bone = StandInModel.Bone(model, name)
+	if bone then
+		local world = bone.TransformedWorldCFrame.Rotation
+		bone.Transform *= world:Inverse() * turn.Rotation * world
+	end
+end
+
+-- 바탕(파일) 자세 기준 로컬 회전을 넣는다: 유니티 Inverse(바탕 localRotation) * localRotation을 UnityRotation으로 바꾼 값.
+function StandInModel.SetBone(model, name, rotation)
+	local bone = StandInModel.Bone(model, name)
+	if bone then
+		bone.Transform = rotation.Rotation
+	end
+end
+
+-- 모든 뼈를 바탕 자세로 되돌린다.
+function StandInModel.ResetPose(model)
+	StandInModel.Bone(model, "") -- 뼈 목록을 만들어 둔다
+	local v = visuals[model]
+	for _, bone in v and v.bones or {} do
+		bone.Transform = CFrame.identity
+	end
+end
+
 -- 대역을 아주 숨긴다(되돌리지 않음). 이름표도 끈다.
 function StandInModel.Vanish(model)
 	for _, d in model:GetDescendants() do
