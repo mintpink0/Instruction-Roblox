@@ -1,0 +1,27 @@
+{
+  "name": "NightDuty-Lobby",
+  "servePort": 34873,
+  "servePlaceIds": [85140916320333],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "LobbyShared": { "$path": "lobby/shared" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "lobby/server",
+      "$ignoreUnknownInstances": true
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "lobby/client",
+        "$ignoreUnknownInstances": true
+      }
+    }
+  }
+}

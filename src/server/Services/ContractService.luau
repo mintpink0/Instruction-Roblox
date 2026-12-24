@@ -43,6 +43,12 @@ local approved = {} -- [player] = true
 local leaving = nil -- PlayerRemoving 중인 플레이어(GetPlayers에 아직 들어 있다)
 local launching = false
 
+-- 로비에서 팀으로 온 경우: 팀원이 다 도착할 때까지 출발하지 않는다(안 오면 ARRIVE_WAIT 뒤 포기)
+local LOBBY_PLACE_ID = 85140916320333
+local ARRIVE_WAIT = 90
+local expected = 0 -- 와야 하는 팀 인원(0 = 기다리지 않음)
+local expectedSet = false
+
 local function present()
 	local list = {}
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -108,9 +114,10 @@ local function publish()
 		end
 	end
 	state:SetAttribute("Ready", ready)
-	state:SetAttribute("Total", #list)
+	local total = math.max(#list, expected)
+	state:SetAttribute("Total", total)
 
-	if launching or #list == 0 or ready < #list then
+	if launching or #list == 0 or ready < total then
 		return
 	end
 	-- 모두 승인 → 로딩 후 경비실에서 밤 시작
@@ -158,6 +165,20 @@ local function setApproved(player, on)
 	publish()
 end
 
+local function noteTeam(player)
+	local join = player:GetJoinData()
+	local data = join.TeleportData
+	if expectedSet or join.SourcePlaceId ~= LOBBY_PLACE_ID or type(data) ~= "table" or type(data.teamSize) ~= "number" then
+		return
+	end
+	expectedSet = true
+	expected = math.clamp(math.floor(data.teamSize), 1, 4)
+	task.delay(ARRIVE_WAIT, function()
+		expected = 0
+		publish()
+	end)
+end
+
 function ContractService.Start()
 	InteractionService.Register("Contract", function()
 		-- 화면은 클라이언트가 연다
@@ -181,9 +202,16 @@ function ContractService.Start()
 		end
 	end)
 
-	Players.PlayerAdded:Connect(publish)
+	Players.PlayerAdded:Connect(function(player)
+		noteTeam(player)
+		publish()
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		noteTeam(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		approved[player] = nil
+		expected = math.max(0, expected - 1) -- 나간 팀원은 더 기다리지 않는다
 		leaving = player
 		publish()
 		leaving = nil
