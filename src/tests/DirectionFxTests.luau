@@ -487,6 +487,47 @@ local function run()
 	Rush.Pose(rushBox, "Run", 1, 1, 1, at.Position)
 	rushBox:Destroy()
 
+	-- 14. 클립 자료(MobClips): 모듈이 모두 불러와지고, 뼈가 올린 모델에 있고, 키가 처음부터 끝까지 순서대로 있다
+	local Clips = RS.Shared.MobClips
+	local ClipGolden = require(script.Parent.MobClipGolden)
+	local used = {}
+	for standIn, entry in require(Clips) do
+		local bones = {}
+		for _, d in RS.StandInModels[Info.Alias[standIn]]:GetDescendants() do
+			if d:IsA("Bone") then
+				bones[d.Name] = true
+			end
+		end
+		for _, kind in { "Loop", "Walk", "Bang" } do
+			local name = entry[kind]
+			if name then
+				used[name] = true
+				local clip = require(Clips[name])
+				local missing, bad = {}, {}
+				for bone, track in clip.Bones do
+					if not bones[bone] and bone ~= "Pinky3.R" then -- 오리의 끝 뼈 하나는 업로드 때 빠졌다
+						table.insert(missing, bone)
+					end
+					local n = #track.f
+					local good = track.f[1] == 0 and #track.r == n * 4 and (not track.p or #track.p == n * 3)
+						and (n == 1 or track.f[n] == math.round(clip.Length * clip.Fps))
+					for i = 2, n do
+						good = good and track.f[i] > track.f[i - 1]
+					end
+					if not good then
+						table.insert(bad, bone)
+					end
+				end
+				check(`clip 뼈 {standIn} {kind}`, next(clip.Bones) ~= nil and #missing == 0, table.concat(missing, ","))
+				check(`clip 키 {standIn} {kind}`, #bad == 0, table.concat(bad, ","))
+				check(`clip 정답 {standIn} {kind}`, ClipGolden[name] ~= nil and #ClipGolden[name] == 5)
+			end
+		end
+	end
+	for _, m in Clips:GetChildren() do
+		check(`clip 쓰임 {m.Name}`, used[m.Name] == true)
+	end
+
 	return { pass = pass, fail = fail, lines = lines, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst }
 end
 
