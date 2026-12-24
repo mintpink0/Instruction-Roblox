@@ -19,7 +19,7 @@
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 - [x] B4m Play 검증(코드 수정·저장 없음): 올린 몹 모델을 실제 조우로 보기 — U1은 대역을 신호로 직접 세웠고, B4j는 시험용 템플릿으로만 쟀다. 새 Play에서 모형 급습(`night 5`, 120008, 세우는 법은 「인계 메모」 B4j)·시체 낙하(120012)·소년 머리 박기(`night 4`, 120002)·현관 나무가 자라며 복도로 나오는 장면(`night 3`, 120011)을 실제로 일으킨다. 모델이 `Body`를 따라 움직이는지, 나무가 자라는 동안 뼈와 메시가 어긋나지 않는지, 사라질 때 MeshPart가 전부 숨는지, 새 밤에 `Workspace.DirectionLocal`에 남는 것이 없는지를 클라 값으로 재서 `night/notes/B4m.md`에 표로 적는다. 사진 최대 6장(DevLight 켬). 두 번 놓친 장면은 「미확인」으로 적고, 버그는 재현 방법과 원인 추정만 적는다.
 - [x] B4n 조사 메모(코드·저장본 수정 없음): U1의 거의 검은 사진 원인 — `night/notes/U1.md` 5절, `V1.md`, `V6.md`를 먼저 대조한다. DevLight를 켜지 않은 새 Play에서 U1과 같은 복도 자리를 손전등 끔/켬으로 찍고(바꾼 뒤 12초 넘게 대기), DevLight를 켰다가 `.Off()`한 뒤 다시 같은 짝을 찍어 밝기를 잰다. 매번 클라의 `Lighting` 값·후처리 효과·등 `Enabled`와 `Brightness`·손전등 `SpotLight` 값·fps를 함께 적어, 촬영 순서(`Off()`가 값을 덜 되돌림), 렌더 지연, 실제 게임 밝기 중 어느 쪽인지 좁힌다. 사진 최대 8장. 조명 값은 고치지 말고 `night/notes/B4n.md`에 표와 원인 추정만 적는다. 결론이 안 나면 「미확인」으로 적는다.
-- [ ] B4o 조사 메모(편집 모드에서 읽기만, 코드·저장본 수정 없음): 플레이스에 남은 중복·임시 인스턴스 — F3이 찾은 `ServerStorage` 바로 아래 `InspectionTests`를 `DevTools` 안의 것과 `Source` 길이·내용으로 비교하고, 이것을 이름이나 경로로 부르는 코드가 있는지 `src`에서 Grep한다. 이어서 `ServerStorage`·`ReplicatedStorage`·`ServerScriptService`·`Workspace`·`Lighting`의 바로 아래 자식을 `default.project.json`·`src/tests/PlaceSteps.luau`·`docs/복사본_메인_이관.md`와 대조해 출처가 없는 것만 추린다(시험용 사본, 임시 Script·RemoteEvent, `DevLight_On` 흔적). 지우지 말고, 사용자가 지울지 고를 수 있게 경로·종류·지워도 되는지 근거를 `night/notes/B4o.md`에 표로 적는다.
+- [x] B4o 조사 메모(편집 모드에서 읽기만, 코드·저장본 수정 없음): 플레이스에 남은 중복·임시 인스턴스 — F3이 찾은 `ServerStorage` 바로 아래 `InspectionTests`를 `DevTools` 안의 것과 `Source` 길이·내용으로 비교하고, 이것을 이름이나 경로로 부르는 코드가 있는지 `src`에서 Grep한다. 이어서 `ServerStorage`·`ReplicatedStorage`·`ServerScriptService`·`Workspace`·`Lighting`의 바로 아래 자식을 `default.project.json`·`src/tests/PlaceSteps.luau`·`docs/복사본_메인_이관.md`와 대조해 출처가 없는 것만 추린다(시험용 사본, 임시 Script·RemoteEvent, `DevLight_On` 흔적). 지우지 말고, 사용자가 지울지 고를 수 있게 경로·종류·지워도 되는지 근거를 `night/notes/B4o.md`에 표로 적는다.
 
 ## 기준선
 - **복사본 v22(2026-12-24, M2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 12종 실패 0. v21과 다른 것은 DirectionFx 112(+42)뿐, 콘솔 오류 0.
@@ -31,6 +31,9 @@
 
 ## 인계 메모
 (각 단계 끝에 다음 단계용 5줄 이내. 다음 실행은 이것부터 읽는다)
+- **B4o(2026-12-24) → 사용자 결정:** 지울 후보는 `night/notes/B4o.md` 3절. 바깥 `InspectionTests`는 지워도 되고, 출처 기록이 없는 템플릿·백업 5개는 사용자가 고른다. Studio와 `src`는 바꾸지 않았다(v25 그대로).
+- B4o: `RobloxTest_Templates_fix2`와 `RobloxTest_fix2_replaced_backup`은 `RbxCheck`가 쓰므로 지우지 않는다.
+- B4o: `PlaceManifest`는 스크립트를 적지 않는다. 떠도는 스크립트 사본은 매니페스트 비교로는 안 잡힌다.
 - **B4n(2026-12-24) → B4o:** Studio 저장본과 `src`는 바꾸지 않았다(v25 그대로). Play는 껐고 `Lighting`에 `DevLight` 속성은 없다.
 - B4n: 새 Play 초반에는 등과 손전등이 화면에 늦게 나타난다(약 25초에는 검고 51초에는 밝음, 값은 같음). DevLight 없이 찍을 때는 60초 기다린다. 표는 `night/notes/B4n.md`.
 - B4n: 편집 모드 `ServerStorage` 바로 아래에는 `DevTools`·`InspectionTests` 말고 `RobloxTest_*` 9개가 있고, `Workspace` 바로 아래에는 `Baseplate`·`RespawnRoom`도 있다. 출처는 확인하지 않았다(B4o에서 볼 것).
@@ -153,6 +156,9 @@
 - **B4n:** U1의 검은 사진은 새 Play 초반의 렌더 지연이다. DevLight 없이 손전등을 켜고 약 25초에는 밝기 1.48, 아무것도 바꾸지 않고 약 51초에는 54.84였다. `Off()` 복원과 게임 밝기는 원인이 아니다. 늦어지는 이유는 미확인. 표는 `night/notes/B4n.md`.
   - rbx_check·RunAllTests는 Studio·`src` 변경이 없어 돌리지 않았다. 편집 모드에 `DevLight` 속성 없음.
   - 저장: 안 함(복사본 v25 그대로).
+- **B4o:** 다섯 서비스의 바로 아래 자식을 출처와 대조했다. `ServerStorage.InspectionTests`는 부르는 곳이 없는 옛 사본이고, 출처 기록이 없는 템플릿·백업이 5개 있다. 임시 Script·RemoteEvent와 `DevLight` 흔적은 없다. 표는 `night/notes/B4o.md`.
+  - rbx_check·RunAllTests는 Studio·`src` 변경이 없어 돌리지 않았다. 지금 뜬 매니페스트가 저장된 42줄과 모두 같다.
+  - 저장: 안 함(복사본 v25 그대로). 지운 것 없음.
 
 ## 결정 기록
 - B4n: 사진 6장을 찍고 3장만 남겼다. 1은 5와, 2·4는 6과 밝기가 같다.
