@@ -5,6 +5,7 @@
 	Paused           Roblox 메뉴(Esc) 열림 — 시점·상호작용 막음
 	TabletZoomed     태블릿을 읽는 중(확대의 목표값, 유니티 TabletZoom.Reading) — 근무 지시 물건만 막음(InteractionController), 응시 기준점·G4 판정
 	TabletZoomAmount 0~1, 확대 진행도 — 이동 속도를 TabletZoomSpeed로 보간. 둘 다 TabletController가 쓴다
+	TabletIntro      1일차 태블릿 안내를 아직 거두지 않음 — 책상 손전등·배터리의 외곽선·줍기·알림을 가림. TabletIntro가 쓴다
 	Cutscene         주요 연출 중 — 태블릿 확대 불가·내림 · 이동·시점 막음 (연출 쪽에서 켠다: ViolationScare)
 	DocumentOpen     문서(계약서 등) 화면 열림 — 마우스 커서 풀림 · 이동·시점·상호작용 막음 (ContractController)
 ]]
@@ -16,6 +17,7 @@ local state = {
 	Paused = false,
 	TabletZoomed = false,
 	TabletZoomAmount = 0,
+	TabletIntro = false,
 	Cutscene = false,
 	DocumentOpen = false,
 }

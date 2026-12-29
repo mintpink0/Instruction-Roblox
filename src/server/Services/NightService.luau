@@ -8,12 +8,13 @@
 	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 연출·붙잡힘 연출·결과창·일시정지 반영.
 	- 조우 시점(P5-2): 씬 고정 연출 자리를 StagePoints(유니티 m)에 적고, 디렉터의 연출 알림은 서버 출력에만 적는다(연출은 아직 없다).
 	- 점검 순차 지시: 여기서 켠다(InspectionDripEnabled). 시작 붙듦 동안(NightRun:ClockHeld)은 밤 시계를 누산하지 않는다.
-	  지시 문장 목록은 Remotes.InspectionOrders로 보낸다(임시 HUD — 태블릿 P4에서 교체).
-	- 근무 지시: 여기서 켠다(DutiesEnabled). 지시 문자·수칙 목록·하루 요약은 Remotes.NightHud("log"·"rules"·"summary")로 보낸다.
+	- 근무 지시: 여기서 켠다(DutiesEnabled). 수칙 목록·하루 요약은 Remotes.NightHud("rules"·"summary")로 보낸다.
 	  가짜 수칙 표시는 클라이언트에 보내지 않고, 요약에는 수치 없이 말만 싣는다.
-	- 태블릿 문자함(TabletMessages): 바뀔 때마다 NightHud "tablet"으로 목록 전체를 최신순으로 보낸다. "log"는 같은 목록의 임시 표시(TB6에서 제거).
+	- 태블릿 문자함(TabletMessages): 바뀔 때마다 NightHud "tablet"으로 목록 전체를 최신순으로 보낸다.
 	- "tabletFx" {level, seconds, soft, sounds}: 태블릿 지지직과 소리 키(TabletMessages.Effect). 까닭은 보내지 않는다.
-	- "night" {day, minute, live, busy}: 태블릿을 보일지와 시계, 주요 연출 중인지(확대를 푼다). 바뀔 때만 보낸다.
+	- "night" {day, minute, live, busy, intro}: 태블릿을 보일지와 시계, 주요 연출 중인지(확대를 푼다). 바뀔 때만 보낸다.
+	  intro = 1일차 태블릿 안내의 번호(TabletIntroHold가 시계를 붙드는 동안만).
+	- "glyphs" 글자 수: 태블릿 글자가 잠깐 깨진다(TabletGlyphs). 신뢰 값은 보내지 않는다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
 	외부 API: Start, RunOf(player), TabletOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
@@ -33,6 +34,8 @@ local DaySummary = require(Core.DaySummary)
 local NightRun = require(ServerScriptService.Core.NightRun)
 local NightClockTracker = require(ServerScriptService.Core.NightClockTracker)
 local TabletMessages = require(ServerScriptService.Core.TabletMessages)
+local TabletIntroHold = require(ServerScriptService.Core.TabletIntroHold)
+local TabletGlyphs = require(ServerScriptService.Core.TabletGlyphs)
 local TensionDirector = require(ServerScriptService.Core.TensionDirector)
 local StagePoints = require(ServerScriptService.Core.StagePoints)
 local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
@@ -46,8 +49,7 @@ local K = Vocabulary.SignalKind
 local NightService = {}
 NightService.RunCreated = require(Core.Signal).new() -- (player, run) 플레이어의 NightRun을 처음 만들었을 때(DirectionService)
 
-local runs = {} -- player -> { run, real = 실시간 초, day, tablet = 태블릿 문자함, tracker = 정시 추적기 }
-local ordersRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("InspectionOrders")
+local runs = {} -- player -> { run, real = 실시간 초, day, tablet = 태블릿 문자함, tracker = 정시 추적기, intro = 1일차 안내, glyphs = 글자 깨짐 }
 local hudRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("NightHud")
 
 function NightService.RunOf(player)
@@ -65,23 +67,8 @@ local function minuteOf(e)
 	return math.floor(NightClock.MinuteAtRealSeconds(e.real, e.day))
 end
 
--- 지금까지 낸 지시를 항목마다 한 줄로(문장은 카탈로그 TabletLine 그대로, 보고했으면 done).
-local function pushOrders(player, run)
-	local lines = {}
-	for _, order in run.Orders and run.Orders.Orders or {} do
-		for _, id in order.ItemIds do
-			local a = run.Board.Plan:Find(id)
-			if a then
-				table.insert(lines, { text = a.Item.TabletLine, done = run.Board:StateOf(id) ~= Vocabulary.InspectionState.Pending })
-			end
-		end
-	end
-	ordersRemote:FireClient(player, lines)
-end
-
 local function pushTablet(player, tablet)
 	hudRemote:FireClient(player, "tablet", tablet:View())
-	hudRemote:FireClient(player, "log", tablet:LogLines())
 end
 
 -- 태블릿이 보일지(밤이 열려 있고 붙잡히지 않음)와 문서 머리·시계에 쓸 일차와 분. 바뀔 때만 보낸다.
@@ -89,9 +76,10 @@ local function pushNight(player, e)
 	local live = e.run:IsNightActive() and not e.run:IsCaptured()
 	local busy = live and e.run:DirectorBusy()
 	local minute = minuteOf(e)
-	if e.sentLive == live and e.sentBusy == busy and e.sentMinute == minute and e.sentDay == e.day then return end
-	e.sentLive, e.sentBusy, e.sentMinute, e.sentDay = live, busy, minute, e.day
-	hudRemote:FireClient(player, "night", { day = e.day, minute = minute, live = live, busy = busy })
+	local intro = if live and e.intro.Active then e.intro.Serial else nil
+	if e.sentLive == live and e.sentBusy == busy and e.sentMinute == minute and e.sentDay == e.day and e.sentIntro == intro then return end
+	e.sentLive, e.sentBusy, e.sentMinute, e.sentDay, e.sentIntro = live, busy, minute, e.day, intro
+	hudRemote:FireClient(player, "night", { day = e.day, minute = minute, live = live, busy = busy, intro = intro })
 end
 
 -- 태블릿 수칙 목록(본문만 — Id·Fake는 보내지 않는다).
@@ -134,15 +122,13 @@ function NightService.Begin(player, day, seed)
 		end
 		e.run.InspectionDripEnabled = true
 		local run = e.run
-		local function push() pushOrders(player, run) end
-		run.Bus.InspectionOrdered:Connect(push)
-		run.Bus.InspectionReported:Connect(push)
-		run.Bus.NightRestarted:Connect(push)
 		run.DutiesEnabled = true
 		run.BatteryEnabled = true
 		run.LobbyStareEnabled = true
 		local tablet = TabletMessages.new(run, task.delay)
 		e.tablet = tablet
+		e.intro = TabletIntroHold.new(run)
+		e.glyphs = TabletGlyphs.new(math.random)
 		tablet.Changed:Connect(function() pushTablet(player, tablet) end)
 		tablet.Effect:Connect(function(effect) hudRemote:FireClient(player, "tabletFx", effect) end)
 		run.Bus.NightRestarted:Connect(function() pushRules(player, run) end)
@@ -165,9 +151,9 @@ function NightService.Begin(player, day, seed)
 	placeAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
+	e.intro:Begin()
 	BatteryService.Bind(player, e.run) -- 1일차 0%, 그 뒤는 전날 충전량·예비 이월(NightRunBattery)
 	DoorService.ResetAll() -- 새 밤 = 유니티의 근무 씬 다시 열기. 연출 정리(clearAll의 문 닫기·재잠금)가 끝난 뒤에 덮는다. Restart에서는 부르지 않는다.
-	pushOrders(player, e.run) -- 지난 밤의 목록을 비운다
 	pushRules(player, e.run)
 	hudRemote:FireClient(player, "summary", nil)
 	return e.run
@@ -183,6 +169,7 @@ function NightService.Restart(player)
 	local e = runs[player]
 	if not e then return nil end
 	BatteryService.CancelSwap(player)
+	e.intro:Stop() -- 안내는 그 밤에 한 번만
 	local result = e.run:RestartAfterCapture()
 	BatteryService.Sync(player) -- 스냅샷에서 되돌린 충전량·예비·책상 손전등
 	if result.StartMinute >= 0 then
@@ -289,12 +276,16 @@ function NightService.Start()
 			e.run:NoteSpace(signal.Space)
 		end
 		e.run:Send(signal)
-		if signal.Kind == K.TabChanged and signal.Flag then e.tablet:NoteOpened() end
+		if signal.Kind == K.TabChanged then
+			if signal.Flag then e.tablet:NoteOpened() end
+			e.intro:NoteTablet(signal.Flag)
+		end
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)
 		for player, e in pairs(runs) do
 			local run = e.run
+			e.intro:Tick(dt, SensorService.PacketAge(player))
 			if run:IsNightActive() and not run:IsCaptured() then
 				e.tracker:Advance(minuteOf(e))
 				run:Tick(dt)
@@ -306,6 +297,8 @@ function NightService.Start()
 				BatteryService.CancelSwap(player) -- 붙잡혔거나 끝난 밤에서는 갈기가 취소된다(FlashlightPower.Update의 live)
 			end
 			pushNight(player, e)
+			local glyphs = e.glyphs:Tick(dt, run.Axes:GetValue(Vocabulary.FearAxis.Trust), run:IsNightActive() and not run:IsCaptured())
+			if glyphs then hudRemote:FireClient(player, "glyphs", glyphs) end
 		end
 	end)
 end

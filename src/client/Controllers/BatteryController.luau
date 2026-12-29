@@ -36,8 +36,8 @@ local function spare()
 end
 
 function BatteryController.ShowNotice(text, seconds)
-	if not ui.notice then
-		return -- HUD가 아직 없으면 알림을 띄울 곳이 없다
+	if not ui.notice or ClientState.Get("TabletIntro") then
+		return -- HUD가 아직 없거나 1일차 태블릿 안내 중에는 띄우지 않는다
 	end
 	ui.notice.Text = text
 	ui.notice.Visible = true

@@ -2,8 +2,7 @@
 	InspectionController — 점검 보고 입력(내 화면). 정본: InspectionSensor.cs의 키·문구. 서버(InspectionSensor)가 보낸 보고 포커스가 있을 때만 동작한다.
 	Z = 정상(또는 있음) / X = 이상(또는 없음)을 0.5초(SensingRules.ReportHoldSeconds) 길게 누르면 서버에 보고 요청을 보낸다.
 	키를 바꿔 잡으면 처음부터. 보고했으면 «보고함 · 다른 키로 바꾸기»(정정). 판정은 서버가 한다 — 여기는 입력과 문구뿐이다.
-	점검 지시 목록(임시, 태블릿 P4에서 교체): Remotes.InspectionOrders가 보낸 문장을 그대로 오른쪽 위에 쌓고, 보고한 줄에는 취소선만 긋는다.
-	같은 자리의 근무 지시 문자·수칙 목록과 가운데 하루 요약은 Remotes.NightHud가 보낸다(역시 임시).
+	임시 HUD: 가운데 하루 요약과 오른쪽 위 「[임시] 전화벨」(Remotes.NightHud). 점검 지시·문자·수칙은 태블릿(TabletController)이 보인다.
 ]]
 
 local Players = game:GetService("Players")
@@ -13,7 +12,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClientState = require(ReplicatedStorage.Shared.ClientState)
 local SensingRules = require(ReplicatedStorage.Shared.Core.SensingRules)
-local DaySummary = require(ReplicatedStorage.Shared.Core.DaySummary)
 
 local NORMAL_KEY, ANOMALY_KEY = Enum.KeyCode.Z, Enum.KeyCode.X
 local WHITE = Color3.new(1, 1, 1)
@@ -96,7 +94,7 @@ local function setBlock(text, rows)
 	text.Visible = #rows > 0
 end
 
--- 임시 HUD: 오른쪽 위에 점검 지시 · 근무 지시 문자(최근 4통) · 수칙, 가운데에 하루 요약.
+-- 임시 HUD: 오른쪽 위에 전화벨, 가운데에 하루 요약.
 local function buildTempHud()
 	local orderGui = Instance.new("ScreenGui")
 	orderGui.Name = "InspectionOrderHud"
@@ -117,9 +115,6 @@ local function buildTempHud()
 	local hud = {
 		column = column,
 		ring = textBlock(column, 18, 0),
-		orders = textBlock(column, 18, 1),
-		log = textBlock(column, 15, 2),
-		rules = textBlock(column, 14, 3),
 		summary = textBlock(orderGui, 18, 0),
 	}
 	hud.summary.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -167,27 +162,10 @@ function InspectionController.Start()
 	local reportRemote = remotes:WaitForChild("InspectionReport")
 	build()
 	local hud = buildTempHud()
-	remotes:WaitForChild("InspectionOrders").OnClientEvent:Connect(function(lines)
-		local rows = {}
-		for _, line in lines do
-			table.insert(rows, if line.done then "<s>" .. line.text .. "</s>" else line.text)
-		end
-		setBlock(hud.orders, rows)
-	end)
 	remotes:WaitForChild("NightHud").OnClientEvent:Connect(function(kind, payload)
-		local rows = {}
-		if kind == "log" then
-			for i = math.max(1, #payload - 3), #payload do
-				local text = escape(payload[i].text)
-				table.insert(rows, if payload[i].done then "<s>" .. text .. "</s>" else text)
-			end
-			setBlock(hud.log, rows)
-		elseif kind == "rules" then
-			for i, text in payload do table.insert(rows, ("%d. %s"):format(i, DaySummary.RichText(text))) end
-			setBlock(hud.rules, rows)
-		elseif kind == "summary" then
+		if kind == "summary" then
 			setBlock(hud.summary, payload and summaryRows(payload) or {})
-			hud.column.Visible = payload == nil -- 좁은 화면에서 요약이 오른쪽 목록을 덮는다. 밤이 끝났으니 목록은 감춘다
+			hud.column.Visible = payload == nil -- 밤이 끝났으니 오른쪽 위는 감춘다
 		elseif kind == "duty" then
 			-- 벨 소리 에셋이 아직 없어 글로 알린다(임시).
 			setBlock(hud.ring, payload.ringing and { "[임시] 전화벨" } or {})

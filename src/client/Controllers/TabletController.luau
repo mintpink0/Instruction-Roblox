@@ -2,7 +2,7 @@
 	TabletController — 손에 든 태블릿(내 화면). 정본: PlayerTablet · TabletDocument · ViewmodelSway · TabletZoom(늘 들고 있음).
 	자세·자리·글자 크기·문구는 모두 생성 파일 TabletData에서 읽는다. 본문은 서버가 NightHud로 보낸 것만 그린다:
 	  "night" {day, minute, live, busy} · "rules" {본문…} · "tablet" 최신순 {n, t, lines = {{text, done}}}
-	  "tabletFx" {level, seconds, soft, sounds} 지지직과 소리 키
+	  "tabletFx" {level, seconds, soft, sounds} 지지직과 소리 키 · "glyphs" 글자 수(TabletGlyphGlitch: 1초 동안 다른 글자로 바뀌었다 돌아온다)
 	밤이 살아 있는 동안만 보인다(live = 밤이 열려 있고 붙잡히지 않음). 놀람(Cutscene)·계약서(DocumentOpen) 동안은 숨고,
 	다시 나타나면 유니티 OnEnable처럼 수칙 탭의 맨 위로 돌아간다. 숨으면 확대도 풀린다.
 	조작(TabletZoom·TabletLimit): 우클릭 = 확대 ↔ 든 상태, Tab = 탭 넘기기, 휠·↑↓ = 본문 굴리기. 뒤의 둘은 든 상태에서도 된다.
@@ -31,6 +31,7 @@ local DirectionSounds = require(Shared.DirectionSounds)
 local DaySummary = require(Shared.Core.DaySummary)
 local NightClock = require(Shared.Core.NightClock)
 local TabletData = require(Shared.TabletData)
+local TabletIntro = require(script.Parent.TabletIntro)
 local UnityFrame = require(Shared.UnityFrame)
 
 local PX = 10 -- 화면 단위 1 = 캔버스 10px
@@ -68,6 +69,7 @@ local tab = TAB_ORDER[1]
 local scrollLine, totalLines = 0, 1
 local shown = false
 local clean = {} -- 칸 이름 -> 깨지지 않은 원래 글
+local glyphs, glyphsUntil = {}, 0 -- 칸 이름 -> 글자 몇 개가 바뀐 글, 되돌릴 시각
 local unread, lastSerial = {}, 0 -- 안 읽은 문자의 일련번호 -> true
 local alarm = { active = false, pending = 0, clock = 0, buzzAt = 0, sound = nil }
 local glitch = { target = G.Intensity, current = 0, velocity = 0, on = false, untilAt = 0, clock = 0, step = -1, nextCorrupt = 0, corrupted = false, seed = math.random() * 100 }
@@ -82,7 +84,7 @@ local function fill(pattern, ...)
 end
 
 local function setText(name, value)
-	clean[name] = value
+	clean[name], glyphs[name] = value, nil -- 글이 새로 쓰이면 바뀐 글자는 잊는다
 	texts[name].Text = value
 end
 
@@ -452,12 +454,18 @@ local function corrupt(value, ratio)
 	return table.concat(units)
 end
 
+local function shownText(name)
+	return glyphs[name] or clean[name]
+end
+
 local bodyText = nil -- 깨진 본문. 사본(strips)에만 쓴다(본문 칸은 줄 수를 재는 데 쓰므로 그대로 둔다)
 
 local function restoreText()
 	if not glitch.corrupted then return end
 	glitch.corrupted, bodyText = false, nil
-	for name, value in clean do texts[name].Text = value end
+	for name in clean do
+		if name ~= "Body" then texts[name].Text = shownText(name) end
+	end
 	glitch.step = -1
 end
 
@@ -470,7 +478,8 @@ local function stepCorruption()
 	glitch.nextCorrupt = glitch.clock + 0.05 + math.random() * 0.13
 	glitch.corrupted = true
 	local ratio = (glitch.current - G.CorruptionFrom) / (1 - G.CorruptionFrom) * 0.15
-	for name, value in clean do
+	for name in clean do
+		local value = shownText(name)
 		if name == "Body" then bodyText = corrupt(value, ratio) else texts[name].Text = corrupt(value, ratio) end
 	end
 	glitch.step = -1
@@ -493,7 +502,7 @@ local function shiftLines()
 			texts[name].Position = UDim2.fromOffset(d.X * PX + shiftOf(index, 0, step), d.Y * PX)
 			continue
 		end
-		local rows, moved = {}, glitch.corrupted
+		local rows, moved = {}, glitch.corrupted or glyphs.Body ~= nil
 		for i = 1, TabletData.Scroll.VisibleLines do
 			rows[i] = shiftOf(index, scrollLine + i - 1, step)
 			moved = moved or rows[i] ~= 0
@@ -506,9 +515,66 @@ local function shiftLines()
 			row.Position = UDim2.fromOffset(0, d.Y * PX + (i - 1) * lineStep)
 			row.Size = UDim2.fromOffset(TabletData.Plate.Width * PX, lineStep)
 			row.Line.Position = UDim2.fromOffset(d.X * PX + shift, -(scrollLine + i - 1) * lineStep)
-			row.Line.Text = bodyText or clean.Body
+			row.Line.Text = bodyText or shownText("Body")
 		end
 	end
+end
+
+-- ── 글자 깨짐(TabletGlyphGlitch) ────────────────────────
+local function isHangul(unit)
+	local ok, code = pcall(utf8.codepoint, unit)
+	return ok and code >= 0xAC00 and code <= 0xD7A3
+end
+
+-- 서식(<…>) 밖의 한글이 있는 자리. 반환: 글자 목록, 한글 자리 목록
+local function hangulSpots(value)
+	local units, spots, at = {}, {}, 1
+	while at <= #value do
+		local tag = value:match("^<[^>]*>", at)
+		local unit = tag or value:match("^" .. utf8.charpattern, at)
+		table.insert(units, unit)
+		if not tag and isHangul(unit) then table.insert(spots, #units) end
+		at += #unit
+	end
+	return units, spots
+end
+
+local function restoreGlyphs()
+	if next(glyphs) == nil then return end
+	local names = glyphs
+	glyphs = {}
+	for name in names do
+		if name ~= "Body" and not glitch.corrupted then texts[name].Text = clean[name] end
+	end
+	glitch.step = -1
+	shiftLines()
+end
+
+local function breakGlyphs(count)
+	if not shown or next(glyphs) ~= nil then return end
+	local names = {}
+	for name, value in clean do
+		local _, spots = hangulSpots(value)
+		if #spots >= 4 and texts[name].Visible then table.insert(names, name) end
+	end
+	if #names == 0 then return end
+	local pool = TabletData.Glyph.Pool
+	local done = 0
+	for _ = 1, count * 4 do
+		if done >= count then break end
+		local name = names[math.random(#names)]
+		local units, spots = hangulSpots(shownText(name))
+		if #spots == 0 then continue end
+		units[spots[math.random(#spots)]] = pool[math.random(#pool)]
+		glyphs[name] = table.concat(units)
+		done += 1
+	end
+	for name, value in glyphs do
+		if name ~= "Body" then texts[name].Text = value end -- 본문은 사본(strips)에만 쓴다
+	end
+	glyphsUntil = os.clock() + TabletData.Glyph.Seconds
+	glitch.step = -1
+	shiftLines()
 end
 
 -- 화면 바탕(Custom/TabletScreen): 깜빡임, 달아오름, 잡음.
@@ -533,7 +599,10 @@ local function stepGlitch(dt)
 	if glitch.on and os.clock() >= glitch.untilAt then
 		glitch.on, glitch.target = false, 0
 	end
-	if glitch.current == 0 and glitch.target == 0 then return end
+	if glitch.current == 0 and glitch.target == 0 then
+		if strips.Visible and glitch.step == -1 then shiftLines() end -- 글자가 바뀐 동안 굴리거나 새로 쓴 본문을 따라간다
+		return
+	end
 	glitch.current, glitch.velocity = TweenService:SmoothDamp(glitch.current, glitch.target, glitch.velocity, G.BlendSeconds, math.huge, dt)
 	if glitch.current < 0.001 and glitch.target <= 0 then
 		glitch.current, glitch.velocity, glitch.step = 0, 0, -1 -- 밀린 글을 제자리로
@@ -546,6 +615,7 @@ end
 -- 화면이 꺼질 때(OnDisable). 남은 지지직은 다시 켜지면 이어진다.
 local function clearGlitch()
 	restoreText()
+	restoreGlyphs()
 	glitch.current, glitch.velocity, glitch.step = 0, 0, -1
 	paintScreen()
 	shiftLines()
@@ -682,7 +752,9 @@ local function update(dt)
 			clearGlitch()
 		end
 	end
+	TabletIntro.Step(dt, night, shown, zoomWanted, zoomBlend, plate, TabletController.PressZoom)
 	if not shown then return end
+	if os.clock() >= glyphsUntil then restoreGlyphs() end
 
 	if dt > 0 and not ClientState.Get("Paused") then
 		stepZoom(dt)
@@ -762,6 +834,8 @@ function TabletController.Start()
 			onMessages(payload)
 		elseif kind == "tabletFx" then
 			onEffect(payload)
+		elseif kind == "glyphs" then
+			breakGlyphs(payload)
 		end
 	end)
 	RunService:BindToRenderStep("NightDutyTablet", Enum.RenderPriority.Camera.Value + 4, update)

@@ -11,6 +11,8 @@ local ParadoxCatalog = require(Shared.Core.ParadoxCatalog)
 local TabletData = require(Shared.TabletData)
 local NightRun = require(Server.NightRun)
 local TabletMessages = require(Server.TabletMessages)
+local TabletIntroHold = require(Server.TabletIntroHold)
+local TabletGlyphs = require(Server.TabletGlyphs)
 
 local D = DutyCatalog.D
 local Space = Vocabulary.SpaceId
@@ -77,7 +79,6 @@ local function suiteOrders()
 	check("지시/둘째 지시", run:DebugIssueOrder())
 	local view = tablet:View()
 	check("지시/최신순", #view == 2 and view[1].n > view[2].n and view[2].n == first.n)
-	eq("지시/임시 목록에는 없음", #tablet:LogLines(), 0)
 	capture(run)
 	eq("재시작/되돌린 지시는 지움", #tablet:View(), #run.Orders.Orders)
 	run:DebugIssueOrder()
@@ -208,11 +209,77 @@ local function suiteEffects()
 	eq("깨짐/새 편성이면 다시", #got, 2)
 end
 
+-- 1일차 안내의 시계 붙듦(TabletIntroCallout의 끝나는 조건).
+local function suiteIntro()
+	local limit = TabletData.Intro.GiveUpSeconds
+	local function start(day)
+		local run = NightRun.new(nil, 77)
+		local intro = TabletIntroHold.new(run)
+		run:BeginNight(day, function() return 0 end)
+		intro:Begin()
+		return run, intro
+	end
+	local run, intro = start(2)
+	check("안내/2일차에는 없음", not intro.Active and not run.StartHoldPinned and run:StartHeld())
+
+	run, intro = start(1)
+	check("안내/1일차는 붙듦", intro.Active and intro.Serial == 1 and run.StartHoldPinned)
+	intro:NoteTablet(false)
+	check("안내/확대 전의 내림 신호는 무시", intro.Active)
+	intro:NoteTablet(true)
+	for _ = 1, 20 do intro:Tick(limit, 0.1) end
+	check("안내/읽는 동안에는 제한 없음", intro.Active and run:StartHeld())
+	intro:NoteTablet(false)
+	check("안내/내리면 시계가 흐름", not intro.Active and not run:ClockHeld())
+	intro:NoteTablet(true)
+	check("안내/그 밤에는 다시 없음", not intro.Active and intro.Serial == 1)
+
+	run, intro = start(1)
+	intro:Tick(limit, 0.1)
+	check("안내/확대를 기다림", intro.Active)
+	intro:Tick(0.1, 0.1)
+	check("안내/끝내 확대하지 못하면 풂", not intro.Active and not run:StartHeld())
+
+	run, intro = start(1)
+	intro:NoteTablet(true)
+	intro:Tick(0.1, limit + 0.1)
+	check("안내/클라 소식이 끊기면 풂", not intro.Active and not run:StartHeld())
+
+	run, intro = start(1)
+	intro:NoteTablet(true)
+	run.Axes:Apply(Vocabulary.FearAxis.Auditory, 100, "test", Space.None)
+	run:_closeIfCaptured()
+	intro:Tick(0.1, 0.1)
+	run:RestartAfterCapture()
+	check("안내/붙잡히면 끝, 재시작 뒤 평소 규칙", not intro.Active and not run.StartHoldPinned and run:StartHeld())
+end
+
+-- 글자 깨짐의 개수와 간격(TabletGlyphGlitch.CountFor·GapFor의 값).
+local function suiteGlyphs()
+	check("글자/구간 0에는 없음", TabletGlyphs.Plan(9) == nil)
+	for _, row in { { 10, 2, 20, 40 }, { 14, 2, 18, 36 }, { 18, 3, 12, 25 }, { 21, 3, 10.875, 22.75 }, { 22, 4, 10.5, 22 }, { 26, 4, 8, 16 }, { 34, 5, 7, 14 }, { 42, 6, 4, 8 }, { 71, 7, 3.5, 7 }, { 100, 8, 3, 6 } } do
+		local count, min, max = TabletGlyphs.Plan(row[1])
+		check(`글자/신뢰 {row[1]}`, count == row[2] and math.abs(min - row[3]) < 1e-6 and math.abs(max - row[4]) < 1e-6, `{count} {min} {max}`)
+	end
+	local glyphs = TabletGlyphs.new(function() return 0 end)
+	local function advance(seconds, trust, live)
+		local hits = 0
+		for _ = 1, seconds * 2 do
+			if glyphs:Tick(0.5, trust, live) then hits += 1 end
+		end
+		return hits
+	end
+	eq("글자/첫 간격 전에는 없음", advance(20, 10, true), 0)
+	eq("글자/간격마다 한 번", advance(20, 10, true), 1)
+	eq("글자/밤이 아니면 없음", advance(60, 100, false), 0)
+	eq("글자/다시 처음부터 기다림", advance(3, 100, true), 0)
+end
+
 local TabletTests = {}
 
 function TabletTests.run()
 	pass, fail, lines = 0, 0, {}
-	for name, fn in {orders = suiteOrders, duties = suiteDuties, guide = suiteGuide, paradox = suiteParadox, hour = suiteHour, effects = suiteEffects} do
+	for name, fn in {orders = suiteOrders, duties = suiteDuties, guide = suiteGuide, paradox = suiteParadox, hour = suiteHour, effects = suiteEffects, intro = suiteIntro, glyphs = suiteGlyphs} do
 		local ok, err = pcall(fn)
 		if not ok then check(name .. "/오류", false, tostring(err)) end
 	end

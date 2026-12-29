@@ -85,16 +85,6 @@ function TabletMessages:View()
 	return out
 end
 
--- 임시 목록(TB6까지)의 문자 칸: 점검 지시를 뺀 문자를 도착 순서로.
-function TabletMessages:LogLines()
-	local out = {}
-	for _, m in self._list do
-		if startsWith(m.Key, ORDER_PREFIX) then continue end
-		for _, l in m.Lines do table.insert(out, {text = l.Text, done = l.Done}) end
-	end
-	return out
-end
-
 -- ── 점검 지시(SyncOrders) ───────────────────────────────
 -- 지시마다 문자 하나. 없으면 넣고, 있으면 본문만 고친다. 재시작으로 되돌린 지시(번호가 지금 지시 수보다 큰 것)는 지운다.
 function TabletMessages:_syncOrders()

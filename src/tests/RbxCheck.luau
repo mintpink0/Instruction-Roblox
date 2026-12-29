@@ -210,7 +210,6 @@ return function()
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "DevCommand")
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionFocus")
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionReport")
-	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "InspectionOrders") -- 없으면 NightService가 WaitForChild에서 멈춘다
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "Direction") -- 없으면 DirectionService·Controller가 멈춘다
 	for _, n in { "ContractSigned", "ClockInCancel", "ClockInComplete" } do need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", n) end -- 없으면 ContractService가 멈추고 뒤의 DevService도 시작하지 못한다
 	need(shared, "Shared", "ClockInState")

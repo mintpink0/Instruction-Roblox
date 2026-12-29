@@ -445,6 +445,12 @@ function SensorService.CameraOf(player)
 	return st and st.cam and st.cam.cf.Position or nil
 end
 
+-- 마지막 카메라 패킷에서 지난 실제 초(받은 적이 없으면 inf).
+function SensorService.PacketAge(player)
+	local st = states[player]
+	return if st and st.cam then os.clock() - st.cam.t else math.huge
+end
+
 -- ── 한 샘플(0.1초) ──
 local function sample(player, st, character, root, hum)
 	local feet, eye = bodyPoints(root, hum)

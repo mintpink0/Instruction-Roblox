@@ -20,7 +20,7 @@ local M = {}
 local REMOTES = {
 	{ "InteractRequest", "RemoteEvent" }, { "FlashlightState", "RemoteEvent" }, { "BatterySwap", "RemoteEvent" },
 	{ "Notice", "RemoteEvent" }, { "CameraSample", "UnreliableRemoteEvent" }, { "DevCommand", "RemoteEvent" },
-	{ "InspectionFocus", "RemoteEvent" }, { "InspectionReport", "RemoteEvent" }, { "InspectionOrders", "RemoteEvent" },
+	{ "InspectionFocus", "RemoteEvent" }, { "InspectionReport", "RemoteEvent" },
 	{ "NightHud", "RemoteEvent" }, { "DutyAction", "RemoteEvent" }, { "Direction", "RemoteEvent" },
 	{ "ContractSigned", "RemoteEvent" }, { "ClockInCancel", "RemoteEvent" }, { "ClockInComplete", "RemoteEvent" },
 }

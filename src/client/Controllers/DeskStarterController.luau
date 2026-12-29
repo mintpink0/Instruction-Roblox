@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Desk = require(Shared:WaitForChild("MapData")).DeskKit
 local BatteryRules = require(Shared.Config.BatteryRules)
 local BatterySpots = require(Shared.BatterySpots)
+local ClientState = require(Shared.ClientState)
 local InteractionRules = require(Shared.Config.InteractionRules)
 local BatteryStashController = require(script.Parent.BatteryStashController)
 
@@ -80,8 +81,9 @@ local function clear(from, to)
 	return hit == nil or (hit.Position - to).Magnitude < TOP_EDGE
 end
 
--- 겨눈 책상 물품(없으면 nil).
+-- 겨눈 책상 물품(없으면 nil). 1일차 태블릿 안내 중에는 외곽선도 줍기도 없다.
 function DeskStarterController.AimedItem(camera)
+	if ClientState.Get("TabletIntro") then return nil end
 	local origin, forward = camera.CFrame.Position, camera.CFrame.LookVector
 	local best, bestAlong = nil, math.huge
 	for _, c in { flashlight, table.unpack(batteries) } do
@@ -114,11 +116,12 @@ function DeskStarterController.Start()
 
 		local full = (player:GetAttribute("BatterySpare") or 0) >= BatteryRules.PocketMax
 		local eye = workspace.CurrentCamera.CFrame.Position
+		local intro = ClientState.Get("TabletIntro")
 		for _, c in { flashlight, table.unpack(batteries) } do
 			if not c.shown then continue end
 			c.model:SetAttribute("Prompt", if c == flashlight then BatteryRules.Desk.PickupFlashlight
 				elseif full then BatteryRules.Text.PocketFull else BatteryRules.Text.Pickup)
-			c.outline.Enabled = (c.model:GetPivot().Position - eye).Magnitude <= BatteryRules.Desk.HintRange * M and c.model:GetAttribute("Aimed") ~= true
+			c.outline.Enabled = not intro and (c.model:GetPivot().Position - eye).Magnitude <= BatteryRules.Desk.HintRange * M and c.model:GetAttribute("Aimed") ~= true
 		end
 	end
 

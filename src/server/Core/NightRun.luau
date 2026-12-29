@@ -5,7 +5,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared.Core
 -- P3-2: 밤 프로그램(편성) 연결 — 밤 시작에 점검 편성 뒤 ProgramDirector가 그날 덱·조우를 확정한다(재시작 때는 다시 뽑지 않는다).
 -- P3-3a: 수칙 판정 책(FinalRuleBook) 연결 — Send(신호 → 판정)·Tick(판정 시간)·밤 종료 정산·스냅샷 부품. 판정기는 1일차 풀·경비실·공통 수칙 일부만(나머지는 P3-3b).
 -- P3-A1: 점검 순차 지시기(InspectionDispatcher) 연결과 밤 시작 붙듦(경비실을 나설 때까지 밤 시계를 멈추고 지시를 내지 않는다).
---   1일차 태블릿 내리기까지 붙드는 규칙(HoldStartUntilReleased)은 태블릿(P4) 때. 지시 제한시간은 유니티에서 꺼져 있어(DT 390004) 옮기지 않았다.
+--   1일차는 태블릿을 내릴 때까지 붙든다(HoldStartUntilReleased, 구동은 TabletIntroHold). 지시 제한시간은 유니티에서 꺼져 있어(DT 390004) 옮기지 않았다.
 -- P3-4: 근무 지시(DutyDispatcher)·점검 지시와 번갈아·조기 퇴근 조건·가짜 수칙 표시 덱·근무일지(DaySummary) — NightRunDuties.luau.
 -- P5-2: 긴장 디렉터(조우 시점·수칙 단서·가짜 놀람) 연결 — NightRunDirection.luau. 연출(대역·소리·소등)은 아직 없다.
 -- B3: 조우에 맞춘 점검 보정/묶기·차례에 풀기·조우 앞 근무 지시·유도 문자·03:30 붙듦 — NightRunLeads.luau.
@@ -74,6 +74,7 @@ function NightRun.new(player, seed)
 		InspectionDripEnabled = false, -- 점검 순차 지시. 게임 구동기(NightService)가 켠다. 꺼져 있으면 전 항목이 지시된 상태
 		Orders = nil,                -- 오늘의 점검 지시기(InspectionDispatcher). 순차 지시가 꺼져 있으면 nil
 		ShiftStarted = false,        -- 경비실을 나섰거나 붙듦 상한이 지났다
+		StartHoldPinned = false,     -- 시작 붙듦을 ReleaseStartHold까지 잡아 두는 중(1일차 태블릿 안내)
 		_startHoldSeconds = 0,
 		_nightOpen = false,
 		_tabletOpen = false,
@@ -173,6 +174,7 @@ function NightRun:_beginCore(day, clockMinutes, isRestart)
 	end
 	self.ShiftStarted = false -- 밤 시작·재시작마다 붙듦을 새로 건다(00:00이 아닌 체크포인트 재시작은 StartHeld가 거른다)
 	self._startHoldSeconds = 0
+	self.StartHoldPinned = false
 	self._standingFired = {} -- 104차: 밤새 서 있던 것(모형 급습)도 다시(ResetStanding)
 	self:_resetWindowGaze() -- 85차: 재시작하면 창밖 노란 얼굴도 다시
 	self:_resetGuides() -- 104차: 조우 유도 문자도 다시
@@ -267,9 +269,21 @@ function NightRun:StartHeld()
 	return self._nightOpen and not self:IsCaptured() and not self.ShiftStarted and not self.Sandbox and self:NightMinute() < 1
 end
 
+-- 이 밤의 시작 붙듦을 경비실을 나서거나 상한이 지나도 풀지 않고 ReleaseStartHold까지 잡아 둔다. 이미 근무가 시작됐으면 아무것도 하지 않는다.
+function NightRun:HoldStartUntilReleased()
+	if not self.ShiftStarted then self.StartHoldPinned = true end
+end
+
+-- 잡아 둔 붙듦을 풀고 근무를 시작한다. 잡아 두지 않았으면 아무것도 하지 않는다.
+function NightRun:ReleaseStartHold()
+	if not self.StartHoldPinned then return end
+	self.StartHoldPinned = false
+	self.ShiftStarted = true
+end
+
 -- 경비실을 나서면(경비실 공간을 나가거나 다른 공간에 들어서면) 근무가 시작된다.
 function NightRun:_observeShiftStart(signal)
-	if self.ShiftStarted then return end
+	if self.ShiftStarted or self.StartHoldPinned then return end
 	local left = (signal.Kind == K.SpaceExited and Vocabulary.Canonical(signal.Space) == Space.SecurityRoom)
 		or (signal.Kind == K.SpaceEntered and signal.Space ~= Space.None and Vocabulary.Canonical(signal.Space) ~= Space.SecurityRoom)
 	if left then self.ShiftStarted = true end
@@ -278,7 +292,7 @@ end
 function NightRun:_startHoldTick(realSeconds)
 	if self.ShiftStarted then return end
 	self._startHoldSeconds = F32.r(self._startHoldSeconds + F32.r(realSeconds))
-	if self._startHoldSeconds >= CoreData.Dispatch.StartHoldMaxSeconds then self.ShiftStarted = true end
+	if not self.StartHoldPinned and self._startHoldSeconds >= CoreData.Dispatch.StartHoldMaxSeconds then self.ShiftStarted = true end
 end
 
 -- ── 점검 순차 지시 ──────────────────────────────────────
