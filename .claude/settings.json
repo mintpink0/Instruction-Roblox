@@ -6,8 +6,8 @@
     "gamedev@awesome-gamedev-agent-skills": false
   },
   "permissions": {
-    "deny": ["Bash(git push*)", "Bash(git rm*)", "Bash(git clean*)", "Bash(git reset*)", "Bash(git restore*)",
-"Bash(git checkout*)", "Bash(git switch*)", "Bash(git branch*)", "Bash(git stash*)", "Bash(git tag*)", "Bash(git commit --amend*)",
+    "deny": ["Bash(git rm*)", "Bash(git clean*)", "Bash(git reset*)", "Bash(git restore*)",
+  "Bash(git stash*)", "Bash(git tag*)", "Bash(git commit --amend*)", "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)", "Bash(git push * -f*)", "Bash(git push *main*)", "Bash(git branch -d*)", "Bash(git branch -D*)", "Bash(git checkout -- *)",
 "PowerShell(git push*)", "PowerShell(git rm*)", "PowerShell(git clean*)", "PowerShell(git reset*)", "PowerShell(git restore*)",
 "PowerShell(git checkout*)", "PowerShell(git switch*)", "PowerShell(git branch*)", "PowerShell(git stash*)", "PowerShell(git tag*)", "PowerShell(git commit --amend*)"],
     "additionalDirectories": ["G:\\NCAI_BrokenCompass\\horror house"]
