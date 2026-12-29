@@ -3,7 +3,7 @@
 	run.Bus.DirectionEmitted를 받아, 판정에 닿는 것(대역의 판정 대상 · 연출 신호 구역 · H2 문 열기)은 여기서 만들고
 	보이고 들리는 것은 대상 플레이어에게만 Remotes.Direction으로 보낸다(DirectionController).
 	Remotes.Direction: 서버→클라 spawn·probe·stopProbe·blackout·roomTint·lamp·sound·corpseForeshadow·corpse·footstepRun·followSteps·flicker·glimpse·borrow·walk·rush·neck·boyWait·bang·boyExit·clear·clearAll
-	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기).
+	  / 클라→서버 "seen"(대역을 알아봄) · "boyHidden"(소년 자리가 화면에서 가려짐) · "followTurn"(따라오는 발소리 중 뒤돌아봄) · "followEnd"(따라오는 발소리가 사라짐 → 조우 창 닫기) · "boyGone"(놀람 뒤 소년이 사라짐).
 	시체 낙하(사다리 보고 도중)는 판정 대상이 없는 순수 연출이라 자리·낙하를 클라이언트가 정한다(CorpseScene).
 	임시: 대역 = 상자 모양(StandInShapes) · 소리 = 빈 표(DirectionSounds).
 	소등 중 손전등 끔·R 차단(BatteryService.BlackoutStart/End) · 화장실 소녀를 볼 때까지 화장실 출입문 잠금.
@@ -727,7 +727,7 @@ local function sampleTree(player, st)
 	if not st.run:IsNightActive() then
 		if st.treeStands ~= nil then
 			st.treeStands = nil
-			send(player, "treeIdle", {}) -- 붙잡힘: 재시작까지 울렁임·끌림을 멈춘다
+			send(player, "treeIdle", {}) -- 붙잡힘: 재시작까지 울렁임·끌림을 멈추고, 교탁 옆에 선 사람을 지운다
 		end
 		return
 	end
@@ -937,6 +937,20 @@ local function sampleBoyExit(player, st, feet)
 	end
 	x.fired = true
 	send(player, "boyExit", { id = ProgramCatalog.BoyBang })
+end
+
+-- 클라이언트: 놀람 뒤 소년이 사라졌다(ViolationScare.BoyFlee) — 소년의 판정 대상과 교실 나가기 덮침을 거둔다. 조우 창은 닫지 않는다.
+-- 머리 박기를 시작한 조우에서 한 번만 받는다(boyExit는 "bang"과 같이 생긴다).
+local function onBoyGone(st)
+	local entry = st.staged[ProgramCatalog.BoyBang]
+	if not entry or not entry.boyExit then
+		return
+	end
+	entry.boyExit = nil
+	local i = table.find(entry.targets, entry.main)
+	if i then
+		SensorService.RemoveRuntimeTarget(table.remove(entry.targets, i))
+	end
 end
 
 -- 대역만 세우고 플레이어가 알아보기를 기다린다.
@@ -1520,6 +1534,10 @@ function DirectionService.Start()
 		end
 		if st and cmd == "boyHidden" and id == ProgramCatalog.BoyBang then
 			onBoyHidden(player, st, id)
+			return
+		end
+		if st and cmd == "boyGone" and id == ProgramCatalog.BoyBang then
+			onBoyGone(st)
 			return
 		end
 		local entry = st and cmd == "seen" and type(id) == "string" and st.presented[id]

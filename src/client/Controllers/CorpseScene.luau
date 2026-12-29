@@ -423,7 +423,15 @@ function CorpseScene.Linger(model, holds)
 	table.insert(lingering, { model = model, since = os.clock(), holds = holds })
 end
 
--- 재시작·하루 끝: 곧바로 지운다.
+-- 붙잡힘: 서 있는 사람은 바로 지우고 새로 서지 않는다(CorpseRunner.Update의 IsNightActive). 달리는 중이면 끝까지 달린다(StandInExit).
+function CorpseScene.NightClosed()
+	desk = nil
+	if runner and not runner.path then
+		removeRunner()
+	end
+end
+
+-- 재시작·하루 끝: 곧바로 지운다. 달리는 사람만 끝까지 달린다.
 function CorpseScene.Clear()
 	if body then
 		body.model:Destroy()
@@ -431,11 +439,9 @@ function CorpseScene.Clear()
 	for _, l in lingering do
 		l.model:Destroy()
 	end
-	if runner then
-		removeRunner()
-	end
+	CorpseScene.NightClosed()
 	table.clear(lingering)
-	body, desk = nil, nil
+	body = nil
 end
 
 function CorpseScene.Init(parent, buildStandIn, play)

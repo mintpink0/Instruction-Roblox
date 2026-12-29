@@ -118,7 +118,7 @@ local function clearAll()
 	table.clear(boyWaits)
 	table.clear(boyExits)
 	BoyHeadBang.Clear()
-	ClipPlayer.Clear()
+	-- 클립 재생은 여기서 지우지 않는다: 지운 대역은 ClipPlayer.Update가 빼고, 남아 있는 현관 나무는 다음 밤까지 계속 흔들린다.
 	for m in walkers do
 		m:Destroy()
 	end
@@ -514,6 +514,7 @@ local function boyScare(model)
 	return ViolationScare.Play(model, BOY_FACE, ProgramCatalog.BoyBang, function()
 		StandInModel.Vanish(model)
 		BoyHeadBang.Stop(model)
+		remote:FireServer("boyGone", ProgramCatalog.BoyBang) -- 서버도 판정 대상과 교실 나가기 덮침을 거둔다
 	end, true)
 end
 
@@ -585,8 +586,9 @@ local function onFrame(dt)
 	for id in boyExits do
 		local st = staged[id]
 		local model = st and st.models[1]
-		if not model then
-			boyExits[id] = nil
+		local bang = model and BoyHeadBang.Playing(model)
+		if not model or (bang and bang.gone) then
+			boyExits[id] = nil -- 이미 사라진 소년은 다시 덮치지 않는다
 		elseif not ViolationScare.Busy and boyScare(model) then
 			boyExits[id] = nil
 			print("[소년] 교실을 나가려 함 — 덮침")
@@ -617,7 +619,10 @@ local handlers = {
 	end,
 	tree = HumanTree.Set,
 	treeOut = HumanTree.Out,
-	treeIdle = HumanTree.Idle,
+	treeIdle = function() -- 붙잡혀 밤이 닫혔다
+		HumanTree.Idle()
+		CorpseScene.NightClosed()
+	end,
 	treeHome = HumanTree.Home,
 	camp = GuardRoomCamp.Set,
 	body = BodyMeter.Set,

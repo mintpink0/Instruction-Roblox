@@ -148,8 +148,4 @@ function ClipPlayer.Update(camera, dt)
 	end
 end
 
-function ClipPlayer.Clear()
-	table.clear(playing)
-end
-
 return ClipPlayer
