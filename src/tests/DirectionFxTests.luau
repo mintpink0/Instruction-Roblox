@@ -906,13 +906,17 @@ local function run()
 		local loop, walk = Clip.Clip("mob.duck", "Loop"), Clip.Clip("mob.duck", "Walk")
 		local chest = Stand.Bone(model, "Chest")
 		eq("idle Loop를 틂", Clip.Playing(model).clip, loop)
-		Clip.Update(still, 1)
-		local got = chest.Transform
-		Clip.Sample(model, loop, 1)
-		check("idle Loop 위에 숨이 더해짐", not got:FuzzyEq(chest.Transform, 1e-3))
+		local breathed = false
+		for i = 1, 5 do -- 숨의 시작 위상이 매번 달라 한 순간은 숨이 0일 수 있다. 0.5초 간격으로 여러 순간을 잰다
+			Clip.Update(still, if i == 1 then 1 else 0.5)
+			local pose = chest.Transform
+			Clip.Sample(model, loop, Clip.Playing(model).t)
+			breathed = breathed or not pose:FuzzyEq(chest.Transform, 1e-3)
+		end
+		check("idle Loop 위에 숨이 더해짐", breathed)
 		Clip.Walk(model, "mob.duck", 4.6)
 		Clip.Update(still, 1)
-		got = chest.Transform
+		local got = chest.Transform
 		Clip.Sample(model, walk, Clip.Playing(model).t)
 		check("idle 걷는 동안 쉼", got:FuzzyEq(chest.Transform, 1e-4))
 	end)
