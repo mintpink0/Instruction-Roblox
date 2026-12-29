@@ -45,6 +45,7 @@ local function aimBox(action, size, cf, reach)
 	p:SetAttribute("DutyAction", action)
 	p:SetAttribute("Range", reach)
 	p:SetAttribute("Enabled", false)
+	p:SetAttribute("NotWhileReading", true) -- 태블릿을 확대한 동안은 겨눌 수 없다(각 물건의 CanInteract)
 	local outline = Instance.new("ObjectValue")
 	outline.Name = "OutlineTarget"
 	outline.Parent = p

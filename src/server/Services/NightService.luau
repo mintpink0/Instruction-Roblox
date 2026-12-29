@@ -12,7 +12,7 @@
 	- 근무 지시: 여기서 켠다(DutiesEnabled). 지시 문자·수칙 목록·하루 요약은 Remotes.NightHud("log"·"rules"·"summary")로 보낸다.
 	  가짜 수칙 표시는 클라이언트에 보내지 않고, 요약에는 수치 없이 말만 싣는다.
 	- 태블릿 문자함(TabletMessages): 바뀔 때마다 NightHud "tablet"으로 목록 전체를 최신순으로 보낸다. "log"는 같은 목록의 임시 표시(TB6에서 제거).
-	- "night" {day, minute, live}: 태블릿을 보일지와 시계. 바뀔 때만 보낸다.
+	- "night" {day, minute, live, busy}: 태블릿을 보일지와 시계, 주요 연출 중인지(확대를 푼다). 바뀔 때만 보낸다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
 	외부 API: Start, RunOf(player), TabletOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
@@ -86,10 +86,11 @@ end
 -- 태블릿이 보일지(밤이 열려 있고 붙잡히지 않음)와 문서 머리·시계에 쓸 일차와 분. 바뀔 때만 보낸다.
 local function pushNight(player, e)
 	local live = e.run:IsNightActive() and not e.run:IsCaptured()
+	local busy = live and e.run:DirectorBusy()
 	local minute = minuteOf(e)
-	if e.sentLive == live and e.sentMinute == minute and e.sentDay == e.day then return end
-	e.sentLive, e.sentMinute, e.sentDay = live, minute, e.day
-	hudRemote:FireClient(player, "night", { day = e.day, minute = minute, live = live })
+	if e.sentLive == live and e.sentBusy == busy and e.sentMinute == minute and e.sentDay == e.day then return end
+	e.sentLive, e.sentBusy, e.sentMinute, e.sentDay = live, busy, minute, e.day
+	hudRemote:FireClient(player, "night", { day = e.day, minute = minute, live = live, busy = busy })
 end
 
 -- 태블릿 수칙 목록(본문만 — Id·Fake는 보내지 않는다).

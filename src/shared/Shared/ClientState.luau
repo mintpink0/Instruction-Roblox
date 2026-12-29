@@ -3,8 +3,8 @@
 
 	Caught           붙잡힘(사망 연출) — 이동·시점·상호작용 막음
 	Paused           Roblox 메뉴(Esc) 열림 — 시점·상호작용 막음
-	TabletZoomed     태블릿 확대 중 — 상호작용 막음
-	TabletZoomAmount 0~1, 확대 진행도 — 이동 속도를 TabletZoomSpeed로 보간
+	TabletZoomed     태블릿을 읽는 중(확대의 목표값, 유니티 TabletZoom.Reading) — 근무 지시 물건만 막음(InteractionController), 응시 기준점·G4 판정
+	TabletZoomAmount 0~1, 확대 진행도 — 이동 속도를 TabletZoomSpeed로 보간. 둘 다 TabletController가 쓴다
 	Cutscene         주요 연출 중 — 태블릿 확대 불가·내림 · 이동·시점 막음 (연출 쪽에서 켠다: ViolationScare)
 	DocumentOpen     문서(계약서 등) 화면 열림 — 마우스 커서 풀림 · 이동·시점·상호작용 막음 (ContractController)
 ]]
@@ -36,7 +36,7 @@ function ClientState.Set(key, value)
 end
 
 function ClientState.InteractionBlocked()
-	return state.Caught or state.Paused or state.TabletZoomed or state.DocumentOpen
+	return state.Caught or state.Paused or state.DocumentOpen
 end
 
 return ClientState

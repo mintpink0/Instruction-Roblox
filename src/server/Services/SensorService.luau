@@ -529,6 +529,7 @@ local function resetState(st)
 	st.gazeId = ""
 	st.lastFeetU = nil
 	st.running = false
+	st.tabOpen = nil -- 마지막으로 보낸 태블릿 상태
 end
 
 -- 밤이 다시 시작될 때(NightRestarted) 지금 공간·구역 기억을 비워 다음 샘플에 다시 보낸다(SpaceZones.OnNightRestarted).
@@ -632,6 +633,11 @@ local function onCameraPacket(player, cf, fov, tablet)
 	st.lastPacket = now
 	-- 최신 상태만 갱신한다. 샘플링과 신호 발행은 Heartbeat 누산기가 한다.
 	st.cam = { cf = cf, fov = fov, tablet = tablet, t = now }
+	-- 태블릿을 확대하고 내린 순간(TabletBridge.OnToggled). 밤이 시작되거나 되돌려지면 지금 상태를 한 번 다시 보낸다.
+	if st.active and tablet ~= st.tabOpen then
+		st.tabOpen = tablet
+		emit(player, JudgeSignal.Tab(tablet))
+	end
 end
 
 local function onHeartbeat(dt)

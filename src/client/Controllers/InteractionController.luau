@@ -8,7 +8,7 @@
 	  DutyAction 속성이 있는 대상(DutyController가 내 화면에만 만든 상자)은 Remotes.DutyAction으로 그 이름을 보낸다.
 	  DutyArg 속성이 있으면 같이 보낸다(배터리 칸 ID — BatteryStashController).
 	  OutlineTarget(ObjectValue) 자식이 있으면 외곽선은 그 대상에 그린다.
-	- 붙잡힘·일시정지·태블릿 확대 중에는 대상 없음.
+	- 붙잡힘·일시정지 중에는 대상 없음. 태블릿을 읽는 중에는 NotWhileReading 속성이 있는 대상(근무 지시 물건·전화)만 빠진다 — 문·배터리는 된다.
 ]]
 
 local Players = game:GetService("Players")
@@ -61,8 +61,9 @@ local function aim()
 		return nil
 	end
 	local camera = workspace.CurrentCamera
+	local reading = ClientState.Get("TabletZoomed")
 	local dutyCard = DutyController.AimedCard(camera) -- 출입 카드가 서랍·교탁보다 먼저([E]가 서랍을 같이 닫지 않게)
-	if dutyCard then
+	if dutyCard and not reading then
 		return dutyCard
 	end
 	local deskItem = DeskStarterController.AimedItem(camera)
@@ -80,7 +81,7 @@ local function aim()
 		return nil
 	end
 	local target = findInteractable(hit.Instance)
-	if not target or target:GetAttribute("Enabled") == false then
+	if not target or target:GetAttribute("Enabled") == false or (reading and target:GetAttribute("NotWhileReading")) then
 		return nil
 	end
 	local range = target:GetAttribute("Range") or Rules.DefaultRange
@@ -121,7 +122,6 @@ local function update(dt)
 		local a = 1 - crosshair.BackgroundTransparency
 		a += (goal - a) * math.min(1, dt * Rules.CrosshairFadeSpeed)
 		crosshair.BackgroundTransparency = 1 - a
-		crosshair.Visible = not ClientState.Get("TabletZoomed")
 	end
 
 	-- 안내 한 줄

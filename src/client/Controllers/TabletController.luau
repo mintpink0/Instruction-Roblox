@@ -1,9 +1,11 @@
 --[[
 	TabletController — 손에 든 태블릿(내 화면). 정본: PlayerTablet · TabletDocument · ViewmodelSway · TabletZoom(늘 들고 있음).
 	자세·자리·글자 크기·문구는 모두 생성 파일 TabletData에서 읽는다. 본문은 서버가 NightHud로 보낸 것만 그린다:
-	  "night" {day, minute, live} · "rules" {본문…} · "tablet" 최신순 {n, t, lines = {{text, done}}}
+	  "night" {day, minute, live, busy} · "rules" {본문…} · "tablet" 최신순 {n, t, lines = {{text, done}}}
 	밤이 살아 있는 동안만 보인다(live = 밤이 열려 있고 붙잡히지 않음). 놀람(Cutscene)·계약서(DocumentOpen) 동안은 숨고,
-	다시 나타나면 유니티 OnEnable처럼 수칙 탭의 맨 위로 돌아간다.
+	다시 나타나면 유니티 OnEnable처럼 수칙 탭의 맨 위로 돌아간다. 숨으면 확대도 풀린다.
+	조작(TabletZoom·TabletLimit): 우클릭 = 확대 ↔ 든 상태, Tab = 탭 넘기기, 휠·↑↓ = 본문 굴리기. 뒤의 둘은 든 상태에서도 된다.
+	  주요 연출 중(busy)에는 확대가 풀리고 다시 확대되지 않는다. 확대는 ClientState.TabletZoomed(목표)·TabletZoomAmount(진행도)로 알린다.
 	Roblox에 맞춘 것:
 	  - 시야각이 유니티(50°)보다 넓어 그만큼 가까이 들어 화면에서의 크기를 맞춘다.
 	  - 태블릿을 따로 그리는 카메라가 없어, 카메라를 중심으로 자리와 크기를 같은 비율로 줄인다(모습은 같고 벽에 덜 묻힌다).
@@ -12,6 +14,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -33,6 +36,8 @@ local T = TabletData.Text
 local L = TabletData.Layout
 local SW = TabletData.Sway
 local TAB_ORDER = { "rules", "messages" }
+local ZOOM_KEY = Enum.UserInputType.MouseButton2 -- TabletZoom.ZoomKey
+local SWITCH_KEY = Enum.KeyCode.Tab -- TabletZoom.SwitchTabKey
 
 local TabletController = {}
 
@@ -43,7 +48,7 @@ local bodyClip, track, thumb
 local canvasScale -- UIScale. 화면에 보이는 크기에 맞춘 캔버스 배율
 local ruler -- 본문과 같은 글 10줄. 글자 크기가 정수로 맞춰지므로 실제 줄 간격을 여기서 잰다
 local lineStep = L.Body.LineStep * PX
-local night = { day = 1, minute = 0, live = false }
+local night = { day = 1, minute = 0, live = false, busy = false }
 local rules, messages = {}, {}
 local tab = TAB_ORDER[1]
 local scrollLine, totalLines = 0, 1
@@ -255,6 +260,28 @@ function TabletController.ScrollBy(lines)
 	renderScroll()
 end
 
+-- ── 확대(TabletZoom) ────────────────────────────────────
+local zoomWanted, zoomBlend, zoomVelocity = false, 0, 0
+
+local function setZoom(on)
+	zoomWanted = on
+	ClientState.Set("TabletZoomed", on)
+end
+
+-- 확대 ↔ 든 상태. 주요 연출 중에는 확대하지 않는다.
+function TabletController.PressZoom()
+	if not shown or ClientState.Get("Paused") or (night.busy and not zoomWanted) then return end
+	setZoom(not zoomWanted)
+end
+
+-- 화면 판이 화면의 Fill만큼(세로·가로 중 먼저 닿는 쪽) 차지하는 카메라 거리(stud).
+local function zoomDistance(camera)
+	local P = TabletData.Plate
+	local half = math.tan(math.rad(camera.FieldOfView / 2))
+	local aspect = camera.ViewportSize.X / camera.ViewportSize.Y
+	return math.max(P.Height, P.Width / aspect) * P.UnitStuds / 2 / half / TabletData.Zoom.Fill
+end
+
 -- ── 자세와 흔들림(ViewmodelSway) ────────────────────────
 local clock, seed = 0, math.random() * 100
 local lookRaw, lookOffset, lookVelocity = Vector2.zero, Vector2.zero, Vector2.zero
@@ -328,11 +355,25 @@ local function wantShown()
 	return night.live and not (ClientState.Get("Cutscene") or ClientState.Get("DocumentOpen") or ClientState.Get("Caught"))
 end
 
+local function stepZoom(dt)
+	if night.busy and zoomWanted then setZoom(false) end
+	local target = if zoomWanted then 1 else 0
+	if zoomBlend == target then return end
+	zoomBlend, zoomVelocity = TweenService:SmoothDamp(zoomBlend, target, zoomVelocity, math.max(0.02, TabletData.Zoom.ZoomSeconds * 0.45), math.huge, dt)
+	if math.abs(zoomBlend - target) < 0.002 then
+		zoomBlend, zoomVelocity = target, 0
+	end
+	ClientState.Set("TabletZoomAmount", smoothStep(zoomBlend))
+end
+
 local function update(dt)
 	local camera = workspace.CurrentCamera
 	local want = wantShown()
 	if want ~= shown then
 		shown = want
+		zoomBlend, zoomVelocity = 0, 0
+		setZoom(false)
+		ClientState.Set("TabletZoomAmount", 0)
 		model.Parent = if want then camera else nil
 		if want then
 			tab, scrollLine = TAB_ORDER[1], 0
@@ -343,22 +384,55 @@ local function update(dt)
 	if not shown then return end
 
 	if dt > 0 and not ClientState.Get("Paused") then
-		local shift, turn = sway(camera.CFrame, dt)
-		offsetShift = Vector3.new(UnityFrame.ToStuds(shift.X), UnityFrame.ToStuds(shift.Y), 0)
-		offset = CFrame.fromEulerAnglesYXZ(math.rad(-turn.X), math.rad(-turn.Y), math.rad(turn.Z))
+		stepZoom(dt)
+		if zoomBlend > 0.01 then -- 확대 중에는 흔들리지 않는다(글이 읽히게)
+			offsetShift, offset = Vector3.zero, CFrame.identity
+			lastLook, lastEye = nil, nil
+		else
+			local shift, turn = sway(camera.CFrame, dt)
+			offsetShift = Vector3.new(UnityFrame.ToStuds(shift.X), UnityFrame.ToStuds(shift.Y), 0)
+			offset = CFrame.fromEulerAnglesYXZ(math.rad(-turn.X), math.rad(-turn.Y), math.rad(turn.Z))
+		end
 	end
 	local held = TabletData.Pose.Held
 	local at = held.Position + offsetShift
 	local nearer = math.tan(math.rad(TabletData.Pose.UnityFieldOfView / 2)) / math.tan(math.rad(camera.FieldOfView / 2))
-	fitCanvas(camera, -held.Position.Z * nearer)
-	at = Vector3.new(at.X, at.Y, at.Z * nearer) * VIEW_SCALE
-	local pose = camera.CFrame * CFrame.new(at) * held.Rotation * offset
+	at = Vector3.new(at.X, at.Y, at.Z * nearer)
+	local distance = zoomDistance(camera)
+	-- 넘어가는 동안 배율을 계속 바꾸지 않게, 확대가 조금이라도 남아 있으면 확대한 크기로 그린다
+	fitCanvas(camera, if zoomWanted or zoomBlend > 0 then distance else -at.Z)
+	-- 확대 자세: 돌리지 않고, 판의 중심이 시선 한가운데에 온다
+	local amount = smoothStep(zoomBlend)
+	local base = CFrame.new(at) * held.Rotation
+	base = base:Lerp(CFrame.new(Vector3.new(0, 0, -distance) - TabletData.Plate.Center), amount)
+	local pose = camera.CFrame * CFrame.new(base.Position * VIEW_SCALE) * base.Rotation * offset
 	case.CFrame = pose * CFrame.new(TabletData.Case.Center * VIEW_SCALE)
 	plate.CFrame = pose * CFrame.new(TabletData.Plate.Center * VIEW_SCALE)
 end
 
+-- 키 입력. 태블릿이 안 보이거나 일시정지 중이면 듣지 않는다.
+local function onKey(name, inputState, input)
+	if not shown or ClientState.Get("Paused") then return Enum.ContextActionResult.Pass end
+	local step = TabletData.Scroll.LinesPerScroll
+	if input.UserInputType == Enum.UserInputType.MouseWheel then
+		if input.Position.Z ~= 0 then TabletController.ScrollBy(if input.Position.Z < 0 then step else -step) end
+	elseif inputState ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	elseif name == "NightDutyTabletZoom" then
+		TabletController.PressZoom()
+	elseif name == "NightDutyTabletTab" then
+		TabletController.SwitchTab()
+	else
+		TabletController.ScrollBy(if input.KeyCode == Enum.KeyCode.Down then step else -step)
+	end
+	return Enum.ContextActionResult.Sink
+end
+
 function TabletController.Start()
 	build()
+	ContextActionService:BindAction("NightDutyTabletZoom", onKey, false, ZOOM_KEY)
+	ContextActionService:BindAction("NightDutyTabletTab", onKey, false, SWITCH_KEY)
+	ContextActionService:BindAction("NightDutyTabletScroll", onKey, false, Enum.UserInputType.MouseWheel, Enum.KeyCode.Up, Enum.KeyCode.Down)
 	for _, label in { texts.Body, ruler } do
 		label:GetPropertyChangedSignal("TextBounds"):Connect(measure)
 	end
@@ -370,6 +444,7 @@ function TabletController.Start()
 			local reopened = night.day ~= payload.day or payload.minute < night.minute -- 새 밤(유니티는 씬을 새로 연다)
 			night = payload
 			if reopened then
+				setZoom(false)
 				tab, scrollLine = TAB_ORDER[1], 0
 				render()
 			else
