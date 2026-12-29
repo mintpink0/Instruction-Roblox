@@ -14,6 +14,8 @@ local Players = game:GetService("Players")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UnityFrame = require(Shared.UnityFrame)
 local ClientState = require(Shared.ClientState)
+local ScareFaceData = require(Shared.ScareFaceData)
+local StandInShapes = require(Shared.StandInShapes)
 local CameraController = require(script.Parent.CameraController)
 local BodyMeter = require(script.Parent.BodyMeter)
 local StandInModel = require(script.Parent.StandInModel)
@@ -24,7 +26,8 @@ local S = UnityFrame.ToStuds
 local ViolationScare = {}
 
 -- 유니티 상수(ViolationScare.cs · ScareFace.cs)
-local FACE_DISTANCE = 0.34 -- FaceDistance(m)
+local FACE_DISTANCE = 0.34 -- FaceDistance(m). 얼굴을 재지 않은 대역만
+local FRONT_GAP = 0.16 -- ScareFace 생성자: 얼굴 앞면에서 카메라까지 적어도(m)
 local FACE_SECONDS = 0.6 -- FaceSeconds
 local FACE_SHAKE_DEGREES = 2.5 -- FaceShakeDegrees
 local PULL_BACK_SECONDS = 0.15 -- PullBackSeconds
@@ -194,15 +197,43 @@ function ViolationScare.Knockdown(sourceId, backward, blackout)
 	return true
 end
 
--- 놀람 모델을 원래 몹 자리(w=0)와 눈앞 distance m(w=1) 사이에 둔다. 몸 윗부분(얼굴)이 시선 위에 온다.
-local function pose(face, home, distance, tiltDeg, jitter, w)
-	local camera = workspace.CurrentCamera
-	local cf = camera.CFrame
+-- 머무를 때 카메라에서 얼굴 가운데까지(m, ScareFace.HoldDistance). fov = 원래 시야각. 잰 얼굴이 없는 대역은 FACE_DISTANCE.
+function ViolationScare.HoldDistance(standIn, fov)
+	local info = ScareFaceData.Faces[standIn]
+	if not info then
+		return FACE_DISTANCE
+	end
+	local fill = info.Height / (2 * math.tan(math.rad(fov + FOV_HOLD) * 0.5) * ScareFaceData.Fill)
+	return math.max(fill, info.Front + FRONT_GAP)
+end
+
+-- 지금 얼굴 가운데(월드, ScareFace.Center). 잰 얼굴이나 머리 뼈가 없으면 nil.
+function ViolationScare.FaceCenter(face, standIn)
+	local info = ScareFaceData.Faces[standIn]
+	local head = info and StandInModel.Bone(face, "Head")
+	if not head then
+		return nil
+	end
+	local c = info.Center
+	return head.TransformedWorldCFrame * Vector3.new(-S(c[1]), S(c[2]), S(c[3]))
+end
+
+-- 놀람 모델을 원래 몹 자리(home = 원점, w=0)와 눈앞 distance m(w=1) 사이에 두고 카메라를 보게 한다(ScareFace.Pose). 얼굴 가운데가 화면 가운데에 온다.
+-- jitter = 유니티 Euler x·y(도). 잰 얼굴이 없는 대역은 몸 상자 윗부분을 얼굴로 본다.
+function ViolationScare.Pose(cf, face, standIn, home, distance, tiltDeg, jitter, w)
 	local body = face.PrimaryPart
-	local headDrop = body.Size.Y / 2 - S(0.15) -- 몸 가운데에서 얼굴까지
-	local toCam = CFrame.lookAlong(cf.Position + cf.LookVector * S(distance), -cf.LookVector)
-		* CFrame.Angles(0, 0, math.rad(tiltDeg)) * CFrame.new(jitter) * CFrame.new(0, -headDrop, 0)
-	face:PivotTo(home:Lerp(toCam, w))
+	local origin = CFrame.new(0, -S(StandInShapes.Of(standIn).CenterY), 0) -- 몸 가운데 기준 대역 원점
+	local center = ViolationScare.FaceCenter(face, standIn)
+	local faceAt = if center
+		then (body.CFrame * origin):PointToObjectSpace(center)
+		else (origin:Inverse() * CFrame.new(0, body.Size.Y / 2 - S(0.15), 0)).Position
+	-- 유니티와 좌우가 뒤집혀 있어 x·y축 회전은 부호가 반대, 시선 축(z)은 같다
+	local faceCam = CFrame.lookAlong(Vector3.zero, -cf.LookVector, cf.UpVector)
+		* CFrame.Angles(0, 0, math.rad(tiltDeg))
+		* CFrame.fromEulerAnglesYXZ(-math.rad(jitter.X), -math.rad(jitter.Y), 0)
+	local rot = home.Rotation:Lerp(faceCam, w)
+	local atTarget = cf.Position + cf.LookVector * S(distance) - rot * faceAt
+	face:PivotTo((rot + home.Position:Lerp(atTarget, w)) * origin:Inverse())
 end
 
 -- 놀람 얼굴의 머리를 카메라 쪽으로(ScareFace.Stare.Apply): 몸 앞을 보던 방향이 카메라를 보게 STARE_WEIGHT만큼 돌린다. 막 세운(바탕 자세) 모델에 붙인다.
@@ -236,10 +267,14 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 		local hidden = {}
 		StandInModel.SetHidden(mob, true, hidden)
 		local home = mob:GetPivot()
-		local face = buildStandIn(faceStandIn, home * CFrame.new(0, -mob.PrimaryPart.Size.Y / 2, 0))
+		local faceHome = home * CFrame.new(0, -mob.PrimaryPart.Size.Y / 2, 0)
+		local face = buildStandIn(faceStandIn, faceHome)
 		face.Name = "놀람 얼굴 · " .. faceStandIn
 		ViolationScare.Stare(face)
-		local faceHome = face:GetPivot()
+		local holdDistance = ViolationScare.HoldDistance(faceStandIn, fov0)
+		local function pose(distance, tiltDeg, jitter, w)
+			ViolationScare.Pose(workspace.CurrentCamera.CFrame, face, faceStandIn, faceHome, distance, tiltDeg, jitter, w)
+		end
 		playAt(STINGER_SOUND, camera.CFrame.Position + camera.CFrame.LookVector * S(0.4))
 		BodyMeter.Startle()
 
@@ -254,18 +289,18 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 				local punch, hold, shakeK = 0, 0, 0
 				if t < LUNGE_SECONDS then
 					local u = t / LUNGE_SECONDS
-					pose(face, faceHome, FACE_DISTANCE * OVERSHOOT, 0, Vector3.zero, u * u * u) -- 점점 빨라지며 날아와 파고든다
+					pose(holdDistance * OVERSHOOT, 0, Vector3.zero, u * u * u) -- 점점 빨라지며 날아와 파고든다
 				elseif t < LUNGE_SECONDS + SETTLE_SECONDS then
 					local u = (t - LUNGE_SECONDS) / SETTLE_SECONDS
 					local back = 1 + 2.2 * (u - 1) ^ 3 + 1.2 * (u - 1) ^ 2 -- 튕기듯(ease-out back)
-					pose(face, faceHome, FACE_DISTANCE * (OVERSHOOT + (1 - OVERSHOOT) * back), 0, Vector3.zero, 1)
+					pose(holdDistance * (OVERSHOOT + (1 - OVERSHOOT) * back), 0, Vector3.zero, 1)
 					punch, hold, shakeK = 1 - u, u, 1
 				else
 					local u = math.clamp((t - LUNGE_SECONDS - SETTLE_SECONDS) / hold0, 0, 1)
-					local d = FACE_DISTANCE * (1 + (CREEP - 1) * smoothStep(u)) -- 머무는 동안 조금씩 더 다가온다
+					local d = holdDistance * (1 + (CREEP - 1) * smoothStep(u)) -- 머무는 동안 조금씩 더 다가온다
 					local tilt = tiltSign * math.sin(u * math.pi * 0.6) * TILT_DEGREES
-					local jitter = Vector3.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1), 0) * S(0.004)
-					pose(face, faceHome, d, tilt, jitter, 1)
+					local jitter = Vector3.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1), 0) * 1.2 -- 도
+					pose(d, tilt, jitter, 1)
 					hold, shakeK = 1, 1 - 0.5 * u
 				end
 				camera.FieldOfView = fov0 + FOV_HOLD * hold + (FOV_PUNCH - FOV_HOLD) * punch
@@ -285,7 +320,7 @@ function ViolationScare.Play(mob, faceStandIn, mobId, onFlee, blackoutWhileDown)
 			while t < PULL_BACK_SECONDS do
 				t += frame()
 				local w = 1 - smoothStep(t / PULL_BACK_SECONDS)
-				pose(face, faceHome, FACE_DISTANCE, 0, Vector3.zero, w)
+				pose(holdDistance, 0, Vector3.zero, w)
 				camera.FieldOfView = fov0 + FOV_HOLD * w
 				local o = CameraController.Offsets[OFFSET]
 				setOffset(Vector3.zero, CFrame.identity:Lerp(o and o.Rotation or CFrame.identity, w))

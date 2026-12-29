@@ -823,6 +823,42 @@ local function run()
 	eq("head 상자는 그대로", Clip.Playing(headBox), nil)
 	headBox:Destroy()
 
+	-- 18-2. 놀람 얼굴 자리: ScareFace.HoldDistance·Pose와 같은 거리·대역 원점·머리 뼈·얼굴 가운데(ScareFaceGolden, 차이 0.01m 이하)
+	local Shapes = require(RS.Shared.StandInShapes)
+	local function mirrored(v) -- 시험 좌표: 앞뒤를 뒤집는다(거리는 stud)
+		return Vector3.new(v[1], v[2], -v[3])
+	end
+	local faceWorst = 0
+	for standIn, want in require(script.Parent.ScareFaceGolden) do
+		for _, row in want.Hold do
+			near(`놀람 거리 {standIn} {row.fov}`, Scare.HoldDistance(standIn, row.fov), row.d)
+		end
+		local centerY = Shapes.Of(standIn).CenterY * M
+		local model, body = newStand(at, Vector3.new(2, 6, 2))
+		local ok, err = pcall(function()
+			eq("놀람 모델 붙음 " .. standIn, Stand.Attach(model, standIn, 1, CFrame.new(0, -centerY, 0)), true)
+			for i, row in ipairs(want.Poses) do
+				local cam = at * CFrame.lookAlong(mirrored(row.eye) * M, mirrored(row.look), mirrored(row.up))
+				local yaw = math.rad(row.yaw)
+				local home = at * CFrame.lookAlong(mirrored(row.home) * M, Vector3.new(math.sin(yaw), 0, -math.cos(yaw)))
+				Scare.Pose(cam, model, standIn, home, row.d, row.tilt, Vector3.new(row.jitter[1], row.jitter[2], 0), row.w)
+				local most = 0
+				for name, got in {
+					root = (body.CFrame * CFrame.new(0, -centerY, 0)).Position,
+					head = Stand.Bone(model, "Head").TransformedWorldCFrame.Position,
+					center = Scare.FaceCenter(model, standIn),
+				} do
+					most = math.max(most, (got - at * (mirrored(row[name]) * M)).Magnitude / M)
+				end
+				faceWorst = math.max(faceWorst, most)
+				check(`놀람 얼굴 자리 {standIn} {i}`, most <= 0.01, `차이 {most}m`)
+			end
+		end)
+		check("놀람 얼굴 오류 없음 " .. standIn, ok, tostring(err))
+		model:Destroy()
+	end
+	near("놀람 거리 재지 않은 대역", Scare.HoldDistance("mob.dummy.stand", 70), 0.34)
+
 	-- 19. 서 있을 때의 숨·흔들림: ProceduralIdle.LateUpdate와 같은 뼈 자리(IdleGolden, 차이 0.02m 이하). Loop 클립 위, 고개 돌림 아래.
 	local Idle = require(Controllers.ProceduralIdle)
 	local Idles = require(script.Parent.IdleGolden)
@@ -990,7 +1026,7 @@ local function run()
 	eq("tree 상자는 그대로", Clip.Playing(treeBox), nil)
 	treeBox:Destroy()
 
-	return { pass = pass, fail = fail, lines = lines, treeWorst = treeWorst, idleWorst = idleWorst, headWorst = headWorst, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
+	return { pass = pass, fail = fail, lines = lines, treeWorst = treeWorst, idleWorst = idleWorst, headWorst = headWorst, faceWorst = faceWorst, boneWorst = worst, neckWorst = neckWorst, rushWorst = rushWorst, clipWorst = clipWorst, bangWorst = bangWorst }
 end
 
 return { run = run }
