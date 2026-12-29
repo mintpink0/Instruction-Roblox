@@ -88,6 +88,12 @@ M.Steps = {
 			return out
 		end,
 	},
+	{
+		Id = "lightblockers", Why = "벽 메시가 손전등 빛을 못 막아 면 뒤에 얇은 판을 둔다(night/notes/L1.md)",
+		Run = function(make)
+			return require(script.Parent.LightBlockers).run(make)
+		end,
+	},
 }
 
 local function report(make)
