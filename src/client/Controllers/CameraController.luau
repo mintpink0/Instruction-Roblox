@@ -7,6 +7,7 @@
 	CameraController.Offsets[이름] = { Shift = Vector3(월드 stud), Rotation = CFrame(시선 기준) } — 연출의 흔들림·넘어짐(ViolationScare·ScreenFx).
 	ClientState Cutscene이면 마우스 시점을 받지 않는다.
 	ClientState DocumentOpen이면 마우스를 풀고 커서를 보이게 한다(문서 UI 조작용).
+	Studio Play에서는 게임 화면을 클릭할 때까지 커서를 묶지 않는다(같은 PC로 다른 일을 할 수 있게). 창 포커스를 잃으면 다시 푼다.
 
 	서버가 순간이동·연출 뒤 시선을 정할 때: 캐릭터 속성 "FaceLook" = Vector3(yaw°, pitch°, 아무 값)
 	— 값이 바뀔 때마다 그 방향으로 돌린다(같은 방향을 다시 주려면 Z를 바꾼다).
@@ -28,6 +29,7 @@ CameraController.Offsets = {}
 local player = Players.LocalPlayer
 local character, humanoid, root
 local yaw, pitch = 0, 0 -- 도
+local mouseHeld = not RunService:IsStudio() -- 커서를 묶어도 되는지. 게시된 게임은 늘 true
 
 -- 내 몸은 내 화면에서 숨긴다(다른 플레이어에겐 보임). bind 때 한 번 + DescendantAdded로 새로 붙은 조각만 처리한다.
 -- Roblox 기본 투명도 컨트롤러가 값을 되돌리니(Play에서 확인), 바뀔 때만 다시 1로 잡는다 — 매 프레임 순회 없이 이벤트로.
@@ -88,10 +90,11 @@ local function update()
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local documentOpen = ClientState.Get("DocumentOpen")
-	if UserInputService.MouseIconEnabled ~= (documentOpen == true) then
-		UserInputService.MouseIconEnabled = documentOpen == true
+	local showCursor = documentOpen == true or not mouseHeld
+	if UserInputService.MouseIconEnabled ~= showCursor then
+		UserInputService.MouseIconEnabled = showCursor
 	end
-	if documentOpen then
+	if showCursor then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	elseif not ClientState.Get("Paused") then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
@@ -114,7 +117,18 @@ local function update()
 end
 
 function CameraController.Start()
-	UserInputService.MouseIconEnabled = false
+	UserInputService.MouseIconEnabled = not mouseHeld
+	if RunService:IsStudio() then
+		-- UI를 누른 클릭도 센다: 계약서를 클릭으로 닫으면 전처럼 바로 묶인다.
+		UserInputService.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				mouseHeld = true
+			end
+		end)
+		UserInputService.WindowFocusReleased:Connect(function()
+			mouseHeld = false
+		end)
+	end
 	if player.Character then
 		task.spawn(bind, player.Character)
 	end
