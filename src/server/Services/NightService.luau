@@ -11,8 +11,10 @@
 	  지시 문장 목록은 Remotes.InspectionOrders로 보낸다(임시 HUD — 태블릿 P4에서 교체).
 	- 근무 지시: 여기서 켠다(DutiesEnabled). 지시 문자·수칙 목록·하루 요약은 Remotes.NightHud("log"·"rules"·"summary")로 보낸다.
 	  가짜 수칙 표시는 클라이언트에 보내지 않고, 요약에는 수치 없이 말만 싣는다.
+	- 태블릿 문자함(TabletMessages): 바뀔 때마다 NightHud "tablet"으로 목록 전체를 최신순으로 보낸다. "log"는 같은 목록의 임시 표시(TB6에서 제거).
+	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
-	외부 API: Start, RunOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
+	외부 API: Start, RunOf(player), TabletOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
 ]]
 
 local Players = game:GetService("Players")
@@ -27,6 +29,8 @@ local InspectionCatalog = require(Core.InspectionCatalog)
 local DutyCatalog = require(Core.DutyCatalog)
 local DaySummary = require(Core.DaySummary)
 local NightRun = require(ServerScriptService.Core.NightRun)
+local NightClockTracker = require(ServerScriptService.Core.NightClockTracker)
+local TabletMessages = require(ServerScriptService.Core.TabletMessages)
 local TensionDirector = require(ServerScriptService.Core.TensionDirector)
 local StagePoints = require(ServerScriptService.Core.StagePoints)
 local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
@@ -40,13 +44,19 @@ local K = Vocabulary.SignalKind
 local NightService = {}
 NightService.RunCreated = require(Core.Signal).new() -- (player, run) 플레이어의 NightRun을 처음 만들었을 때(DirectionService)
 
-local runs = {} -- player -> { run, real = 실시간 초, day, log = 받은 지시 문자 {dutyId, text} }
+local runs = {} -- player -> { run, real = 실시간 초, day, tablet = 태블릿 문자함, tracker = 정시 추적기 }
 local ordersRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("InspectionOrders")
 local hudRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("NightHud")
 
 function NightService.RunOf(player)
 	local e = runs[player]
 	return e and e.run or nil
+end
+
+-- 그 플레이어의 태블릿 문자함(TabletMessages).
+function NightService.TabletOf(player)
+	local e = runs[player]
+	return e and e.tablet or nil
 end
 
 local function minuteOf(e)
@@ -67,10 +77,9 @@ local function pushOrders(player, run)
 	ordersRemote:FireClient(player, lines)
 end
 
-local function pushLog(player, e)
-	local lines = {}
-	for _, m in e.log do table.insert(lines, m.text) end
-	hudRemote:FireClient(player, "log", lines)
+local function pushTablet(player, tablet)
+	hudRemote:FireClient(player, "tablet", tablet:View())
+	hudRemote:FireClient(player, "log", tablet:LogLines())
 end
 
 -- 태블릿 수칙 목록(본문만 — Id·Fake는 보내지 않는다).
@@ -106,7 +115,7 @@ end
 function NightService.Begin(player, day, seed)
 	local e = runs[player]
 	if not e then
-		e = { run = NightRun.new(player, seed or (os.time() % 100000)), real = 0, day = 1, log = {} }
+		e = { run = NightRun.new(player, seed or (os.time() % 100000)), real = 0, day = 1, tracker = NightClockTracker.new() }
 		e.run.AnchorProvider = function(id)
 			local p = SensorService.PointOf(id, player)
 			return p and UnityFrame.PointToUnity(p) or nil
@@ -120,33 +129,12 @@ function NightService.Begin(player, day, seed)
 		run.DutiesEnabled = true
 		run.BatteryEnabled = true
 		run.LobbyStareEnabled = true
-		local entry = e
-		run.Bus.DutySent:Connect(function(m)
-			-- 유도 문자의 취소선 알림(Text "-")은 임시 문자함에 줄로 넣지 않는다(태블릿 P4에서 취소선으로).
-			if m.Text == "-" and string.sub(m.Id, -5) == ".Done" then return end
-			table.insert(entry.log, { dutyId = m.DutyId, text = m.Text })
-			pushLog(player, entry)
-		end)
-		-- 역설 문자·답장: 재시작해도 남고, 역설이 끝나면 그 문자를 지운다(태블릿 P4에서는 지지직거리며 사라짐).
-		run.Bus.MessageSent:Connect(function(m)
-			table.insert(entry.log, { paradoxId = m.Id, text = m.Text })
-			pushLog(player, entry)
-		end)
-		run.Bus.ParadoxEnded:Connect(function(ruleId)
-			for i = #entry.log, 1, -1 do -- 그 역설의 문자는 모두 지운다(답장 paradox.ack.*은 남는다)
-				if entry.log[i].paradoxId == "paradox." .. ruleId then table.remove(entry.log, i) end
-			end
-			pushLog(player, entry)
-		end)
-		-- 재시작: 되돌린 스냅샷에서 끝난 지시의 문자만 남긴다(퇴근 알림은 다시 온다).
-		run.Bus.NightRestarted:Connect(function()
-			local kept = {}
-			for _, m in entry.log do
-				if m.paradoxId ~= nil or (m.dutyId ~= DutyCatalog.D.ShiftReadyId and run:DutyRecordStands(m.dutyId)) then table.insert(kept, m) end
-			end
-			entry.log = kept
-			pushLog(player, entry)
-			pushRules(player, run)
+		local tablet = TabletMessages.new(run, task.delay)
+		e.tablet = tablet
+		tablet.Changed:Connect(function() pushTablet(player, tablet) end)
+		run.Bus.NightRestarted:Connect(function() pushRules(player, run) end)
+		e.tracker.HourStruck:Connect(function(hour)
+			if not run.Finale.Active then tablet:NoteHour(hour) end
 		end)
 		run.Bus.DayEnded:Connect(function(summary) pushSummary(player, summary) end)
 		run.Bus.DirectionEmitted:Connect(function(ev)
@@ -157,7 +145,8 @@ function NightService.Begin(player, day, seed)
 	end
 	e.day =math.max(1, math.floor(day))
 	e.real = 0
-	e.log = {}
+	e.tablet:Clear() -- 지난 밤의 문자를 비운다
+	e.tracker:Reset(0)
 	BatteryService.CancelSwap(player) -- 지난 밤에 갈던 배터리가 새 밤에서 끝나지 않게
 	placeAtStart(player)
 	SensorService.SetActive(player, true)
@@ -165,7 +154,6 @@ function NightService.Begin(player, day, seed)
 	BatteryService.Bind(player, e.run) -- 1일차 0%, 그 뒤는 전날 충전량·예비 이월(NightRunBattery)
 	DoorService.ResetAll() -- 새 밤 = 유니티의 근무 씬 다시 열기. 연출 정리(clearAll의 문 닫기·재잠금)가 끝난 뒤에 덮는다. Restart에서는 부르지 않는다.
 	pushOrders(player, e.run) -- 지난 밤의 목록을 비운다
-	pushLog(player, e)
 	pushRules(player, e.run)
 	hudRemote:FireClient(player, "summary", nil)
 	return e.run
@@ -185,6 +173,7 @@ function NightService.Restart(player)
 	BatteryService.Sync(player) -- 스냅샷에서 되돌린 충전량·예비·책상 손전등
 	if result.StartMinute >= 0 then
 		e.real = NightClock.RealSecondsAt(result.StartMinute, e.day)
+		e.tracker:Reset(result.StartMinute)
 		placeAtStart(player)
 		SensorService.Reset(player)
 	end
@@ -196,6 +185,7 @@ function NightService.SetMinute(player, minute)
 	local e = runs[player]
 	if not e then return false end
 	e.real = NightClock.RealSecondsAt(math.clamp(minute, 0, NightClock.ShiftEnd), e.day)
+	e.tracker:Reset(minuteOf(e))
 	return true
 end
 
@@ -291,6 +281,7 @@ function NightService.Start()
 		for player, e in pairs(runs) do
 			local run = e.run
 			if run:IsNightActive() and not run:IsCaptured() then
+				e.tracker:Advance(minuteOf(e))
 				run:Tick(dt)
 				if not run:ClockHeld() then e.real += dt end
 				if minuteOf(e) >= NightClock.ShiftEnd then

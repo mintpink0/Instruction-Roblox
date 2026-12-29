@@ -177,7 +177,10 @@ function InspectionController.Start()
 	remotes:WaitForChild("NightHud").OnClientEvent:Connect(function(kind, payload)
 		local rows = {}
 		if kind == "log" then
-			for i = math.max(1, #payload - 3), #payload do table.insert(rows, escape(payload[i])) end
+			for i = math.max(1, #payload - 3), #payload do
+				local text = escape(payload[i].text)
+				table.insert(rows, if payload[i].done then "<s>" .. text .. "</s>" else text)
+			end
 			setBlock(hud.log, rows)
 		elseif kind == "rules" then
 			for i, text in payload do table.insert(rows, ("%d. %s"):format(i, DaySummary.RichText(text))) end

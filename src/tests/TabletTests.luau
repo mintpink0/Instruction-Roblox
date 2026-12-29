@@ -1,0 +1,179 @@
+-- 태블릿 문자함(TabletMessages) 테스트(TB2). 유니티 TabletBridge·TabletMessageList의 동작을 NightRun 손 시나리오로 본다.
+-- 사용: require(ServerStorage.DevTools.TabletTests).run()  → {pass, fail, lines}
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Server = game:GetService("ServerScriptService").Core
+
+local Vocabulary = require(Shared.Core.Vocabulary)
+local NightClock = require(Shared.Core.NightClock)
+local DutyCatalog = require(Shared.Core.DutyCatalog)
+local JudgeSignal = require(Shared.Core.JudgeSignal)
+local ParadoxCatalog = require(Shared.Core.ParadoxCatalog)
+local TabletData = require(Shared.TabletData)
+local NightRun = require(Server.NightRun)
+local TabletMessages = require(Server.TabletMessages)
+
+local D = DutyCatalog.D
+local Space = Vocabulary.SpaceId
+
+local pass, fail, lines = 0, 0, {}
+local function check(label, ok, detail)
+	if ok then pass += 1 else
+		fail += 1
+		table.insert(lines, "FAIL " .. label .. (if detail then ": " .. detail else ""))
+	end
+end
+local function eq(label, got, exp)
+	check(label, got == exp, `got={tostring(got)} exp={tostring(exp)}`)
+end
+
+local function open(day, clock, seed)
+	local run = NightRun.new(nil, seed or 77)
+	run.InspectionDripEnabled = true
+	run.DutiesEnabled = true
+	local later = {}
+	local tablet = TabletMessages.new(run, function(seconds, fn) table.insert(later, {seconds = seconds, fn = fn}) end)
+	run:BeginNight(day, function() return clock.v end)
+	run:Send(JudgeSignal.OfSpace(Vocabulary.SignalKind.SpaceExited, Space.SecurityRoom))
+	return run, tablet, later
+end
+
+local function capture(run)
+	run.Axes:Apply(Vocabulary.FearAxis.Auditory, 100, "test", Space.None)
+	run:_closeIfCaptured()
+	run:RestartAfterCapture()
+end
+
+-- 본문을 유니티 서식(<s>)으로 이어 붙인다.
+local function text(m)
+	local out = {}
+	for _, l in m.lines do table.insert(out, if l.done then `<s>{l.text}</s>` else l.text) end
+	return table.concat(out, "\n")
+end
+
+local function has(tablet, body)
+	for _, m in tablet:View() do
+		if text(m) == body then return m end
+	end
+	return nil
+end
+
+local function suiteOrders()
+	local clock = {v = 20}
+	local run, tablet = open(1, clock)
+	check("지시/첫 지시", run:DebugIssueOrder())
+	local order = run.Orders.Orders[1]
+	local first = tablet:View()[1]
+	eq("지시/한 통", #tablet:View(), 1)
+	eq("지시/줄 수 = 항목 수", #first.lines, #order.ItemIds)
+	eq("지시/받은 시각", first.t, 20)
+	clock.v = 25
+	local a = run.Board.Plan:Find(order.ItemIds[1])
+	eq("지시/본문", first.lines[1].text, a.Item.TabletLine)
+	run:ReportInspection(a.Id, a.IsAnomaly)
+	local after = tablet:View()[1]
+	check("보고/그 줄만 취소선", after.lines[1].done and (after.lines[2] == nil or not after.lines[2].done))
+	check("보고/새 문자가 아님", after.n == first.n and after.t == 20 and #tablet:View() == 1)
+
+	check("지시/둘째 지시", run:DebugIssueOrder())
+	local view = tablet:View()
+	check("지시/최신순", #view == 2 and view[1].n > view[2].n and view[2].n == first.n)
+	eq("지시/임시 목록에는 없음", #tablet:LogLines(), 0)
+	capture(run)
+	eq("재시작/되돌린 지시는 지움", #tablet:View(), #run.Orders.Orders)
+	run:DebugIssueOrder()
+	check("재시작/다시 낸 지시는 새 문자", tablet:View()[1].n > view[1].n)
+end
+
+local function suiteDuties()
+	local clock = {v = 20}
+	local run, tablet = open(1, clock)
+	local pickup = DutyCatalog.Find("130009")
+	run:DebugIssueDuty("130009")
+	local body = DutyCatalog.MessageText(pickup, 1, 20)
+	local issued = has(tablet, body)
+	check("근무/지시 문자", issued ~= nil)
+	run:PickUpDutyItem(D.LibraryBookTarget)
+	local done = has(tablet, `<s>{body}</s>\n{D.TrustLine}`)
+	check("근무/완료 = 취소선 + 신뢰 줄", done ~= nil and issued ~= nil and done.n == issued.n)
+	eq("근무/완료 답장은 따로 없음", #tablet:View(), 1)
+
+	run.Bus.DutySent:Fire({Id = "duty.130006.Missed", DutyId = "130006", Text = "미완료"})
+	check("근무/미완료 답장은 새 문자", has(tablet, "미완료") ~= nil and #tablet:View() == 2)
+	run.Bus.DutySent:Fire({Id = "duty.130007.Done", DutyId = "130007", Text = "답장"})
+	eq("근무/지시 없던 완료는 무시", #tablet:View(), 2)
+
+	-- 체크포인트에 담긴 완료는 재시작 뒤에도 남고 나머지는 지운다.
+	clock.v = NightClock.RelaxStart + 1
+	check("근무/서명", run:SignCheckpoint())
+	run.Bus.DutySent:Fire({Id = D.ShiftReadyId, DutyId = D.ShiftReadyId, Text = D.ShiftReadyText})
+	tablet:NoteHour(2)
+	capture(run)
+	check("재시작/끝낸 지시는 남음", has(tablet, `<s>{body}</s>\n{D.TrustLine}`) ~= nil)
+	check("재시작/되돌린 답장·퇴근 안내는 지움", has(tablet, "미완료") == nil and has(tablet, D.ShiftReadyText) == nil)
+	check("재시작/정시는 남음", has(tablet, TabletData.HourText[2]) ~= nil)
+	tablet:Clear()
+	eq("새 밤/비움", #tablet:View(), 0)
+end
+
+local function suiteGuide()
+	local run, tablet = open(1, {v = 20})
+	local function send(outcome, body) run.Bus.DutySent:Fire({Id = "guide.1." .. outcome, DutyId = "guide.1", Text = body}) end
+	send("Issued", "유도")
+	local old = tablet:View()[1].n
+	send("Issued", "유도")
+	check("유도/다시 내면 옛 것을 지움", #tablet:View() == 1 and tablet:View()[1].n > old)
+	send("Done", "-")
+	eq("유도/취소선만", text(tablet:View()[1]), "<s>유도</s>")
+end
+
+local function suiteParadox()
+	local run, tablet, later, id
+	for seed = 1, 20 do
+		run, tablet, later = open(3, {v = 20}, seed)
+		for _, def in run.Program.Deck do
+			local e = ParadoxCatalog.Find(def.Id)
+			if e and e.HasMessage and run.Final:Judge(def.Id) and not def.IsThreat then id = def.Id break end
+		end
+		if id then break end
+	end
+	check("역설/발송", id ~= nil and run:DebugSendParadox(id))
+	run.Bus.MessageSent:Fire({Id = "paradox.ack." .. id, CardId = id, Text = NightRun.ParadoxAck})
+	run.Bus.MessageSent:Fire({Id = "unavoidable.x", CardId = id, Text = "회피 불가"})
+	eq("역설/세 통", #tablet:View(), 3)
+	for _, m in tablet:View() do
+		local keys = {}
+		for k in m do table.insert(keys, k) end
+		table.sort(keys)
+		eq("역설/보내는 값은 번호·시각·본문뿐", table.concat(keys, ","), "lines,n,t")
+	end
+	run:DebugSafeRead()
+	check("역설/끝나도 잠깐 남음", #tablet:View() == 3 and #later == 1 and later[1].seconds == TabletData.Glitch.EndRemoveDelay)
+	if later[1] then later[1].fn() end
+	check("역설/그 문자만 지움", #tablet:View() == 2 and has(tablet, NightRun.ParadoxAck) ~= nil and has(tablet, "회피 불가") ~= nil)
+end
+
+local function suiteHour()
+	local run, tablet = open(1, {v = 61})
+	tablet:NoteHour(1)
+	local m = tablet:View()[1]
+	check("정시/본문과 시각", text(m) == TabletData.HourText[1] and m.t == 60)
+	tablet:NoteHour(1)
+	check("정시/같은 정시는 하나", #tablet:View() == 1 and tablet:View()[1].n > m.n)
+	tablet:NoteHour(2)
+	eq("정시/다른 정시는 따로", #tablet:View(), 2)
+	check("정시/밤은 그대로", run:IsNightActive())
+end
+
+local TabletTests = {}
+
+function TabletTests.run()
+	pass, fail, lines = 0, 0, {}
+	for name, fn in {orders = suiteOrders, duties = suiteDuties, guide = suiteGuide, paradox = suiteParadox, hour = suiteHour} do
+		local ok, err = pcall(fn)
+		if not ok then check(name .. "/오류", false, tostring(err)) end
+	end
+	table.insert(lines, 1, `TabletTests: 통과 {pass} · 실패 {fail}`)
+	return {pass = pass, fail = fail, lines = lines}
+end
+
+return TabletTests
