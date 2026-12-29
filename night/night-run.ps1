@@ -8,7 +8,7 @@
   자기 전 체크: 전원 연결 · 노트북 덮개 열어 두기 · Windows 업데이트 일시 중지 · 쿨링팬
               rojo serve 별도 창 · Studio(야간 근무) 하나 + Rojo 플러그인 연결 · Unity 열림(모달 없음)
   잠자기 방지는 스크립트가 실행되는 동안만 켠다(끝나면 자동으로 원래대로 돌아감). Studio 화면을 찍어야 해서 모니터도 켜 둔다.
-              Studio 창은 최소화하지 말 것(최소화되면 단계 시작 때 자동으로 복원한다). Win+L로 잠그지 말 것.
+              Studio 창은 최소화하지 말 것(최소화되면 30초 안에 자동으로 복원한다. 다른 일을 할 때는 다른 창 뒤에 둔다). Win+L로 잠그지 말 것.
   중단: 이 창에서 Ctrl+C(보고서는 그래도 작성된다).
 #>
 param(
@@ -142,8 +142,9 @@ function Invoke-Claude([string]$prompt, [string]$model, [string]$tag) {
   $p = Start-Process -FilePath "cmd.exe" -ArgumentList $argLine -WorkingDirectory $Root -NoNewWindow -PassThru `
        -RedirectStandardInput $pf -RedirectStandardOutput $of -RedirectStandardError $ef
   $timedOut = $false
-  if (-not $p.WaitForExit($RunTimeoutMin * 60000)) {
-    $timedOut = $true; & taskkill /T /F /PID $p.Id 2>&1 | Out-Null
+  while (-not $p.WaitForExit(30000)) {
+    if ($sw.Elapsed.TotalMinutes -ge $RunTimeoutMin) { $timedOut = $true; & taskkill /T /F /PID $p.Id 2>&1 | Out-Null; break }
+    Restore-Studio   # 단계 도중에 최소화돼도 사진이 찍히게
   }
   $sw.Stop(); $script:runs++
   $json = $null; try { $json = (ReadText $of) | ConvertFrom-Json } catch { }
