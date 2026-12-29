@@ -12,6 +12,7 @@
 	- 근무 지시: 여기서 켠다(DutiesEnabled). 지시 문자·수칙 목록·하루 요약은 Remotes.NightHud("log"·"rules"·"summary")로 보낸다.
 	  가짜 수칙 표시는 클라이언트에 보내지 않고, 요약에는 수치 없이 말만 싣는다.
 	- 태블릿 문자함(TabletMessages): 바뀔 때마다 NightHud "tablet"으로 목록 전체를 최신순으로 보낸다. "log"는 같은 목록의 임시 표시(TB6에서 제거).
+	- "tabletFx" {level, seconds, soft, sounds}: 태블릿 지지직과 소리 키(TabletMessages.Effect). 까닭은 보내지 않는다.
 	- "night" {day, minute, live, busy}: 태블릿을 보일지와 시계, 주요 연출 중인지(확대를 푼다). 바뀔 때만 보낸다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
@@ -143,7 +144,9 @@ function NightService.Begin(player, day, seed)
 		local tablet = TabletMessages.new(run, task.delay)
 		e.tablet = tablet
 		tablet.Changed:Connect(function() pushTablet(player, tablet) end)
+		tablet.Effect:Connect(function(effect) hudRemote:FireClient(player, "tabletFx", effect) end)
 		run.Bus.NightRestarted:Connect(function() pushRules(player, run) end)
+		run.Bus.SafeReadConfirmed:Connect(function() pushRules(player, run) end) -- 태블릿 글을 다시 읽는다(맨 위로)
 		e.tracker.HourStruck:Connect(function(hour)
 			if not run.Finale.Active then tablet:NoteHour(hour) end
 		end)
@@ -286,6 +289,7 @@ function NightService.Start()
 			e.run:NoteSpace(signal.Space)
 		end
 		e.run:Send(signal)
+		if signal.Kind == K.TabChanged and signal.Flag then e.tablet:NoteOpened() end
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)

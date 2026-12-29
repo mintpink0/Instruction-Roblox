@@ -1,6 +1,6 @@
 local ReplicatedShared = game:GetService("ReplicatedStorage").Shared
 -- 플레이어 한 명의 태블릿 문자함(유니티 TabletMessageList + TabletBridge의 문자 처리). NightRun의 Bus를 듣고 목록만 만든다.
--- 화면·알람·지지직은 모른다 — 바뀌면 Changed만 알리고, 보내는 것은 구동기(NightService)가 한다.
+-- 화면·알람은 모른다 — 목록이 바뀌면 Changed, 화면이 지지직거릴 때면 Effect만 알리고, 보내는 것은 구동기(NightService)가 한다.
 -- 문자 = {Key, Serial, Minute, Lines = {{Text, Done}}}. Lines의 Done이 유니티의 취소선(<s>)이다.
 -- Serial은 새 문자마다 하나씩 늘고 새 밤에도 되감지 않는다. 같은 문자의 본문만 고치면 그대로다(클라는 새 Serial만 새 문자로 본다).
 -- 빼 둔 것: 언어 전환(_live), 피날레 분기, 순차 지시에서 쓰지 않는 점검표 한 통(SyncChecklist).
@@ -10,6 +10,7 @@ local Signal = require(ReplicatedShared.Core.Signal)
 local Vocabulary = require(ReplicatedShared.Core.Vocabulary)
 local TabletData = require(ReplicatedShared.TabletData)
 
+local G = TabletData.Glitch
 local TRUST_LINE = DutyCatalog.D.TrustLine
 local ORDER_PREFIX = "inspect.order." -- NightRun.OrderMessagePrefix
 
@@ -23,6 +24,7 @@ local function startsWith(s, head) return string.sub(s, 1, #head) == head end
 function TabletMessages.new(run, later)
 	local self = setmetatable({
 		Changed = Signal.new(), -- () 목록이 바뀌었다
+		Effect = Signal.new(),  -- ({level = 세기, seconds = 길이, soft = 이미 지지직거리면 세기는 그대로, sounds = 앞에서부터 있는 것 하나를 낼 소리 키}) 지지직
 		_run = run,
 		_later = later,
 		_serial = 0,
@@ -40,6 +42,7 @@ function TabletMessages.new(run, later)
 	bus.DutySent:Connect(function(m) self:_onDuty(m) end)
 	bus.MessageSent:Connect(function(m) self:_onMessage(m) end)
 	bus.ParadoxEnded:Connect(function(ruleId) self:_onParadoxEnded(ruleId) end)
+	bus.SafeReadConfirmed:Connect(function() self.Effect:Fire({level = G.ConfirmGlitch, seconds = G.ConfirmHoldSeconds, soft = true, sounds = {"tablet.buzz"}}) end)
 	return self
 end
 
@@ -155,16 +158,28 @@ function TabletMessages:_onMessage(m)
 		table.insert(self._paradox[m.CardId], key)
 	end
 	self.Changed:Fire()
+	self.Effect:Fire({level = G.MessageGlitch, seconds = G.GlitchHoldSeconds})
 end
 
 function TabletMessages:_onParadoxEnded(ruleId)
 	local keys = self._paradox[ruleId]
 	if keys == nil then return end
 	self._paradox[ruleId] = nil
-	self._later(TabletData.Glitch.EndRemoveDelay, function()
+	self.Effect:Fire({level = G.EndGlitch, seconds = G.EndGlitchSeconds, sounds = {"tablet.corrupt", "tablet.buzz"}})
+	self._later(G.EndRemoveDelay, function()
 		for _, key in keys do self:_remove(key) end
 		self.Changed:Fire()
 	end)
+end
+
+-- 태블릿을 확대했다(ShowCorruptOnce). 변조·검게 지운 줄이 있는 편성이면 처음 한 번만 깨진다.
+function TabletMessages:NoteOpened()
+	if not self._run:IsNightActive() then return end
+	local plan = self._run.Paradox.Plan
+	if plan == self._corruptShownFor then return end
+	self._corruptShownFor = plan
+	if plan.Tampered == nil and plan.Blacked == nil then return end
+	self.Effect:Fire({level = G.ConfirmGlitch, seconds = G.CorruptHoldSeconds, soft = true, sounds = {"tablet.corrupt"}})
 end
 
 -- 정시 알림(시 1~3). 받은 시각은 지금이 아니라 그 정시다. 재시작으로 같은 정시가 다시 울리면 옛 것을 지우고 새로 넣는다.

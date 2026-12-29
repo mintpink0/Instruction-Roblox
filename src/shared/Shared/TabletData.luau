@@ -117,6 +117,7 @@ local TabletData = {
 		EndGlitchSeconds = 1.1,
 		EndRemoveDelay = 0.45,
 		TabletPan = -0.75,
+		CorruptHoldSeconds = 0.5, -- ShowCorruptOnce
 		ViolationShown = false, -- NightRun.ShowViolationStain: 꺼져 있으면 위반 때 지지직·진동이 없다
 	},
 	Sway = {
