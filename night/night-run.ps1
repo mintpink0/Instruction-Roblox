@@ -2,15 +2,18 @@
   야간 무인 작업 실행기 — night-run.ps1
   실행(프로젝트 루트에서):
     powershell -NoProfile -ExecutionPolicy Bypass -File night\night-run.ps1
-  리허설(S0 한 번만, 약 10~20분):
-    powershell -NoProfile -ExecutionPolicy Bypass -File night\night-run.ps1 -MaxRuns 1
+    연속 모드(기본): 아래 중단 조건까지 계속 돈다.
+      … -File night\night-run.ps1 -Mode Continuous
+    단일 단계 모드: 단계 하나만 끝내고([x]·[!]·3회 실패) 보고서를 쓴 뒤 멈춘다. 큐가 비었으면 한 단계만 세워서 한다.
+      … -File night\night-run.ps1 -Mode Single
+      … -File night\night-run.ps1 -Mode Single -StepId <단계ID>     (NIGHT_STATE.md의 [ ] 단계를 골라서)
 
   자기 전 체크: 전원 연결 · 노트북 덮개 열어 두기 · Windows 업데이트 일시 중지 · 쿨링팬
               rojo serve 별도 창 · Studio(야간 근무) 하나 + Rojo 플러그인 연결 · Unity 열림(모달 없음)
   잠자기 방지는 스크립트가 실행되는 동안만 켠다(끝나면 자동으로 원래대로 돌아감). Studio 화면을 찍어야 해서 모니터도 켜 둔다.
               Studio 창은 최소화하지 말 것(최소화되면 30초 안에 자동으로 복원한다. 다른 일을 할 때는 다른 창 뒤에 둔다). Win+L로 잠그지 말 것.
 
-  흐름: 큐가 비면 PLAN(단계 수립) → 단계 실행 → 다시 PLAN … 을 아래 중단 조건까지 반복한다.
+  연속 모드 흐름: 큐가 비면 PLAN(단계 수립) → 단계 실행 → 다시 PLAN … 을 아래 중단 조건까지 반복한다.
   중단: 프로젝트 루트에 OVERNIGHT_STOP 파일을 만들면 하던 단계만 끝내고 멈춘다. 다시 실행하기 전에 그 파일을 지운다.
             New-Item OVERNIGHT_STOP
         바로 멈추려면 이 창에서 Ctrl+C(보고서는 그래도 작성된다).
@@ -18,6 +21,8 @@
                       git 오류 · 유니티 저장소 변경 감지 · 유효한 변경 없는 주기 연속(-MaxIdleCycles)
 #>
 param(
+  [ValidateSet("Continuous", "Single")][string]$Mode = "Continuous",
+  [string]$StepId = "",        # Single에서만: 실행할 단계 ID(비우면 큐의 첫 단계)
   [double]$Hours = 0,          # 0 = 시간 제한 없음
   [int]$MaxRuns = 0,           # 0 = 횟수 제한 없음
   [int]$RunTimeoutMin = 75,
@@ -54,6 +59,8 @@ $Branch  = "night/$RunId"
 $MainLog = Join-Path $LogDir "run_$RunId.log"
 $Start   = Get-Date
 $Deadline = if ($Hours -gt 0) { $Start.AddHours($Hours) } else { [DateTime]::MaxValue }
+$Single  = $Mode -eq "Single"
+if ($Single) { $PlanMax = 1 }
 $StopFile = Join-Path $Root "OVERNIGHT_STOP"
 $DiscFile = Join-Path $Night "DISCONNECTED.txt"   # 단계가 Studio·MCP에 닿지 못하면 사유를 적는다
 
@@ -342,10 +349,12 @@ function Write-Report {
 }
 
 # ================= 시작 =================
-Log "야간 작업 시작 ($RunId, $(if ($Hours -gt 0) { "최대 $Hours 시간" } else { '시간 제한 없음' }), 모델 $Model → 막히면 $EscalateModel)"
+Log "야간 작업 시작 ($RunId, $(if ($Single) { '단일 단계 모드' } else { '연속 모드' }), $(if ($Hours -gt 0) { "최대 $Hours 시간" } else { '시간 제한 없음' }), 모델 $Model → 막히면 $EscalateModel)"
 if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Log "claude 명령을 찾을 수 없음 → 중단"; exit 1 }
 if (Test-Path $StopFile) { Log "OVERNIGHT_STOP 파일이 있음 → 지운 뒤 다시 실행"; exit 1 }
 if (& git status --porcelain -- src docs) { Log "src/docs에 커밋 안 된 변경이 있음 → 직접 커밋하거나 정리한 뒤 다시 실행"; exit 1 }
+if ($StepId -and -not $Single) { Log "-StepId는 -Mode Single과 함께만 쓴다 → 중단"; exit 1 }
+if ($StepId -and (Get-Mark $StepId) -ne ' ') { Log "할 일([ ])로 적힌 단계가 아님: $StepId → 중단"; exit 1 }
 $unityPrint = Get-UnityPrint
 if ($null -eq $unityPrint) { Log "유니티 저장소 상태를 읽을 수 없음($UnityRoot) → 변경 감지를 할 수 없어 중단"; exit 1 }
 $OrigBranch = (& git rev-parse --abbrev-ref HEAD)
@@ -365,7 +374,8 @@ try {
     if (Test-Path $StopFile) { continue }
     if ($bad) { Stop-Night "연결 불가: $bad"; break }
 
-    $step = Get-NextStep
+    $step = if ($StepId) { $StepId } else { Get-NextStep }
+    $finished = $null
     if (-not $step) {
       # 큐가 비었다: 끝난 주기를 평가하고 새 주기를 세운다. 수립이 실패했으면 같은 주기로 다시 세운다.
       if (-not $planRetry) {
@@ -378,7 +388,10 @@ try {
       }
       Log "큐가 비어 단계 수립(주기 $cycle)"
       $planRetry = -not (Invoke-Plan)
-      if (-not $planRetry) { $script:planFails = 0 }
+      if (-not $planRetry) {
+        $script:planFails = 0
+        if ($Single -and -not (Get-NextStep)) { $finished = "할 단계를 찾지 못함" }
+      }
     }
     else {
       if (-not $attempts.ContainsKey($step)) { $attempts[$step] = 0 }
@@ -422,10 +435,12 @@ try {
           Stop-Night "같은 단계가 3회 이어서 실패: $step"
         }
       }
+      if ($Single -and -not $script:current) { $finished = "$step [$(Get-Mark $step)]" }
     }
 
     $u = Get-UnityPrint
     if ($u -ne $unityPrint) { Stop-Night "유니티 저장소에 변경이 생김(직접 고친 것이 아니면 확인할 것)" }
+    if ($finished) { Stop-Night "단일 단계 모드 끝: $finished" }
   }
 }
 finally {
