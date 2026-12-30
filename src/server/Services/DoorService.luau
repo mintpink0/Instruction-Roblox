@@ -26,6 +26,7 @@ local InteractionService = require(ServerScriptService.Services.InteractionServi
 local CoreShared = game:GetService("ReplicatedStorage").Shared.Core
 local Signal = require(CoreShared.Signal)
 local Src = require(CoreShared.Vocabulary).ActionSource
+local DoorCurves = require(game:GetService("ReplicatedStorage").Shared.Config.DoorCurves)
 
 local DoorService = {}
 
@@ -58,8 +59,9 @@ local function refreshPrompt(model)
 	model:SetAttribute("Prompt", prompt)
 end
 
--- progress 0(닫힘)~1(열림), wobble = 덜컹임 각도(°)
+-- progress = 유니티 여는 클립의 재생 위치 0(닫힘)~1(열림), wobble = 덜컹임 각도(°)
 local function pose(entry, progress, wobble)
+	progress = DoorCurves.Sample(entry.curve, progress)
 	for _, part in ipairs(entry.parts) do
 		local closed = part:GetAttribute("ClosedCFrame")
 		if part:GetAttribute("Motion") == "Hinge" then
@@ -123,6 +125,8 @@ function DoorService.Close(model, player, source)
 		return
 	end
 	model:SetAttribute("IsOpen", false)
+	local e = doors[model]
+	e.progress = math.min(e.progress, e.curve.CloseFrom)
 	moveTo(model, 0)
 	refreshPrompt(model)
 	changed:Fire(model, false, player)
@@ -171,8 +175,7 @@ local function step()
 		local busy = false
 		if e.to then
 			local a = math.clamp((now - e.t0) / e.dur, 0, 1)
-			local s = a * a * (3 - 2 * a) -- 부드럽게 시작·멈춤
-			e.progress = e.from + (e.to - e.from) * s
+			e.progress = e.from + (e.to - e.from) * a -- 가감속은 클립 곡선(pose)에 있다. 닫기는 같은 클립의 역재생
 			if a >= 1 then
 				e.to = nil
 				setCollide(e, true)
@@ -240,7 +243,7 @@ local function register(model)
 	if kind == "Sealed" then
 		progress = 0
 	end
-	doors[model] = { parts = parts, progress = progress, startProgress = progress, startLocked = locked }
+	doors[model] = { parts = parts, curve = DoorCurves.For(path), progress = progress, startProgress = progress, startLocked = locked }
 	model:SetAttribute("IsOpen", progress > 0.5) -- 시작 자세와 상태 속성을 맞춘다
 	model:SetAttribute("Locked", locked)
 	model:SetAttribute("InteractKind", "Door")

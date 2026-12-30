@@ -13,10 +13,12 @@ return {
 	StudsPerMeter = STUDS_PER_METER,
 	Meters = m,
 
-	-- 몸 (11/17 플레이테스트: 유니티 키의 0.65배로 줄임)
-	BodyScale = 0.65,
-	Height = m(1.95) * 0.65, -- 키 (≈4.5 stud)
-	EyeHeight = m(1.70) * 0.65, -- 바닥에서 눈까지 (≈3.9 stud)
+	-- 몸 (유니티와 같은 크기. 11/17의 0.65배는 12/31에 되돌림)
+	Height = m(1.95), -- 키 (≈7 stud)
+	EyeHeight = m(1.70), -- 바닥에서 눈까지 (≈6.1 stud)
+	BodyRadius = m(0.25), -- 충돌 원통 반지름 (씬 FPController 캡슐)
+	MaxTorsoWidth = m(0.78), -- 보이는 몸통의 최대 폭 (≈2.8 stud, 기본 R15를 이 키로 키운 폭)
+	StepHeight = m(0.3), -- 이 아래의 턱은 충돌 없이 넘는다
 
 	-- 이동
 	WalkSpeed = m(2), -- ≈7.1 stud/s

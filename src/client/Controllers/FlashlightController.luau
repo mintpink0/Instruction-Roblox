@@ -26,7 +26,7 @@ FlashlightController.CanTurnOn = function()
 end
 
 local player = Players.LocalPlayer
-local holder, light
+local holder, light, near -- near = 근접 보조등
 local isOn = false
 local lastLocalToggle = 0
 local brightnessMul, rangeMul, tint = 1, 1, nil
@@ -41,6 +41,10 @@ local function apply()
 	light.Brightness = Rules.Brightness * brightnessMul
 	light.Range = math.min(60, Rules.Range * rangeMul)
 	light.Color = tint or Rules.Color
+	near.Enabled = light.Enabled
+	near.Brightness = Rules.NearBrightness * brightnessMul
+	near.Range = Rules.NearBack + Rules.NearReach * rangeMul
+	near.Color = light.Color
 end
 
 function FlashlightController.IsOn()
@@ -121,6 +125,16 @@ function FlashlightController.Start()
 	light.Angle = Rules.Angle
 	light.Shadows = Rules.Shadows
 	light.Parent = holder
+	local back = Instance.new("Attachment")
+	back.Name = "NearBack"
+	back.CFrame = CFrame.new(0, 0, Rules.NearBack)
+	back.Parent = holder
+	near = Instance.new("SpotLight")
+	near.Name = "NearLight"
+	near.Face = Enum.NormalId.Front
+	near.Angle = Rules.Angle
+	near.Shadows = false
+	near.Parent = back
 	holder.Parent = workspace.CurrentCamera
 	apply()
 
