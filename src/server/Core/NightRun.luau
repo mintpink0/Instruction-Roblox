@@ -481,6 +481,26 @@ function NightRun:InspectionStartle(itemId)
 end
 
 -- ── 밤 끝 ───────────────────────────────────────────────
+-- 항목 ID → 결과창에 적을 판정(유니티 ResultInspectionNotes.OnDayEnded). 점검판이 정본이다: 재시작으로 되돌려진 보고는 빠지고,
+-- 적어 둔 판정이 판과 어긋나면(되돌려진 정정) 판의 보고로 다시 정한다.
+local SAID_ANOMALY = {[Outcome.CorrectAnomaly] = true, [Outcome.FalseReport] = true, [Outcome.ReverseViolated] = true}
+function NightRun:_finalOutcomes()
+	local final, State = {}, Vocabulary.InspectionState
+	for _, a in self.Board.Plan.Assignments do
+		local state = self.Board:StateOf(a.Id)
+		if state == State.Pending then continue end
+		local said, noted = state == State.ReportedAnomaly, self.Outcomes[a.Id]
+		if noted ~= nil and (SAID_ANOMALY[noted] == true) == said then
+			final[a.Id] = noted
+		elseif said then
+			final[a.Id] = if a.IsAnomaly then Outcome.CorrectAnomaly else Outcome.FalseReport
+		else
+			final[a.Id] = if a.IsAnomaly then Outcome.Missed else Outcome.CorrectNormal
+		end
+	end
+	return final
+end
+
 -- 지금까지의 하룻밤 결과(유니티 DaySummary). 축 값은 결과창에 숫자로 보이지 않는다.
 function NightRun:BuildSummary()
 	local axes = self.Axes
@@ -494,7 +514,7 @@ function NightRun:BuildSummary()
 		Trust = axes:GetValue(A.Trust),
 		Outcome = if axes.IsLocked then NightOutcome.Captured else NightOutcome.Completed,
 		Cause = axes.Cause,
-		Marks = InspectionLedger.Build(self.Board.Plan, self.Outcomes),
+		Marks = InspectionLedger.Build(self.Board.Plan, self:_finalOutcomes()),
 		Warnings = self.Ledger.Count,
 		PendingPunishments = self.Ledger.PendingPunishments,
 		ViolationMinutes = table.clone(self.ViolationMinutes),
@@ -551,7 +571,7 @@ end
 
 -- 붙잡힌 밤을 다시 시작한다. 체크포인트가 있으면 그 스냅샷, 없으면 밤 시작 스냅샷으로 돌아간다.
 -- 감각 축 = max(min(스냅샷, 40), 스냅샷 − 10×k). 신뢰·연출 도달값·경고·점검판은 스냅샷 그대로. 편성은 다시 뽑지 않는다.
--- 구동기는 결과의 StartMinute로 게임 시계를 돌려놓는다. 결근 처리(5번째 재시작 뒤)는 최소판 — 밤을 닫고 DayEnded만 보낸다.
+-- 구동기는 결과의 StartMinute로 게임 시계를 돌려놓는다. 재시작 한도를 넘으면 결근(_endAsAbsent).
 function NightRun:RestartAfterCapture()
 	local axes = self.Axes
 	if not axes.IsLocked or self.Day <= 0 or self._nightStart == nil then
@@ -559,13 +579,7 @@ function NightRun:RestartAfterCapture()
 	end
 
 	local captured = axes.Cause.Axis
-	if RestartPolicy.IsAbsence(self.RestartsTonight) then
-		self.LastSummary = self:BuildSummary()
-		self.LastSummary.Outcome = NightOutcome.Absent
-		self:_closeNight()
-		self.Bus.DayEnded:Fire(self.LastSummary)
-		return {Kind = RestartKind.Absent, Restarts = self.RestartsTonight, StartMinute = -1, Axis = captured}
-	end
+	if RestartPolicy.IsAbsence(self.RestartsTonight) then return self:_endAsAbsent(captured) end
 
 	self.RestartsTonight += 1
 	local k = self.RestartsTonight
@@ -594,6 +608,54 @@ function NightRun:RestartAfterCapture()
 	}
 	self.Bus.NightRestarted:Fire(result)
 	return result
+end
+
+-- 결근(유니티 EndAsAbsent): 판정 없이 그 밤을 넘긴다. 감각 축은 상한까지 낮추고, 신뢰·연출 도달값·경고·밤 집계는 밤 시작 스냅샷으로,
+-- 남은 점검은 경고 없는 미완료. 편성기(S3 예약)는 스냅샷 부품으로 옮기지 않아 되돌릴 것이 없다.
+function NightRun:_endAsAbsent(captured)
+	local axes, from = self.Axes, self._nightStart
+	local cause = axes.Cause -- Restore가 지우기 전에 떠 둔다
+	axes:Restore(
+		RestartPolicy.AbsenceValue(axes:GetValue(A.Auditory)),
+		RestartPolicy.AbsenceValue(axes:GetValue(A.Illuminance)),
+		RestartPolicy.AbsenceValue(axes:GetValue(A.Layout)),
+		from:Value(A.Trust))
+	self.Bands:RestoreReached(from:ReachedCopy())
+	self.Ledger:RestoreFromSnapshot(from)
+	from:RestoreParts({self._tallies})
+	self.Board:Settle(axes, false)
+
+	self.LastSummary = self:BuildSummary()
+	self.LastSummary.Outcome = NightOutcome.Absent
+	self.LastSummary.Cause = cause
+	self:_closeNight()
+
+	local result = {Kind = RestartKind.Absent, Restarts = self.RestartsTonight, StartMinute = -1, Axis = captured}
+	self.Bus.NightRestarted:Fire(result)
+	self.Bus.DayEnded:Fire(self.LastSummary)
+	return result
+end
+
+-- 새 회차(유니티 StartNewRun). 열린 밤은 정산 없이 버린다.
+-- 편성기·지시 기억·역설·결말 기록은 1일차를 시작할 때 비운다(_beginCore). 여기서는 나머지를 비운다.
+function NightRun:StartNewRun()
+	if self._nightOpen then self:_closeNight() end
+	self.Axes:Restore(0, 0, 0, 0)
+	self.Bands:SetDayFloor(0)
+	self.Bands:RestoreReached({0, 0, 0})
+	self.Ledger.TotalTaken = 0
+	self.Ledger:Restore(0, 0)
+	self.WarnByAxis = {0, 0, 0}
+	self.Assigner:Reset()
+	self.Board:Begin(InspectionPlan.Plan.Empty(0))
+	self:_resetBattery()
+	self.Day = 0
+	self.RestartsTonight = 0
+	self._nightStart = nil
+	self._checkpoint = nil
+	self._clockMinutes = nil
+	self.ViolationMinutes = {}
+	self.LastSummary = nil
 end
 
 require(script.Parent.NightRunDuties)(NightRun)

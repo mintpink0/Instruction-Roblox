@@ -22,7 +22,7 @@ local CameraController = require(script.Parent.CameraController)
 local CaptureController = {}
 
 local OFFSET = "Capture"
-local ORDER, ORDER_BEHIND = 500, 10 -- 다른 화면 위 · 결근: 하루 요약(19) 아래
+local ORDER = 500 -- 다른 화면 위. 근무 일지(ResultController)만 이보다 위다
 local HIDDEN_HUD = { "HUD", "InspectionOrderHud" } -- 연출 동안 감출 화면(점검 안내와 태블릿은 붙잡히면 스스로 숨는다)
 local KEY_TYPES = {
 	[Enum.UserInputType.Keyboard] = true,
@@ -175,7 +175,6 @@ local function reset()
 	black.BackgroundTransparency = 1
 	setCard(0)
 	gui.Enabled = false
-	gui.DisplayOrder = ORDER
 	ClientState.Set("Caught", false)
 end
 
@@ -215,8 +214,7 @@ local function onPhase(p)
 		playSound("capture.return")
 		playSound("capture.wake")
 	elseif phase == "absent" then
-		-- 결근: 암전은 그대로 두고 결과가 그 위에 보이게 한다. 조작은 새 밤까지 막혀 있다.
-		gui.DisplayOrder = ORDER_BEHIND
+		-- 결근: 암전은 그대로 두고 근무 일지가 그 위에 뜬다. 조작은 새 밤까지 막혀 있다.
 		resumeSounds()
 		restoreHud()
 	end

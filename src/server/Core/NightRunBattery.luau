@@ -8,12 +8,17 @@ local NetCompat = require(game:GetService("ReplicatedStorage").Shared.Core.NetCo
 
 return function(NightRun)
 	function NightRun:_initBattery(seed)
-		self.BatteryEnabled = false -- 게임 구동기(NightService)가 켠다. 꺼져 있으면 아래 셋은 nil
+		self.BatteryEnabled = false -- 게임 구동기(NightService)가 켠다. 꺼져 있으면 _resetBattery의 셋은 nil
+		self._batterySeed = seed or os.time() % 100000
+		self:_resetBattery()
+	end
+
+	-- 새 회차: 충전량·예비·어제 자리를 잊는다.
+	function NightRun:_resetBattery()
 		self.Battery = nil
 		self.BatteryPlan = nil
 		self.DeskKit = nil
 		self.NightStartCharge = 1 -- 이 밤을 시작할 때의 충전량. 재시작은 이보다 낮아지지 않는다
-		self._batterySeed = seed or os.time() % 100000
 		self._batteryYesterday = {}
 	end
 

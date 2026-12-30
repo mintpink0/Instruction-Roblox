@@ -8,7 +8,7 @@
 	- 현황: ReplicatedStorage.Shared.ClockInState 속성 Ready(승인한 사람 수) · Total(서버 인원). 입장·퇴장 즉시 다시 센다.
 	- Ready == Total 이면 출발:
 	  1) Remotes.ClockInComplete("loading", LOAD_TIME) → 클라이언트가 팝업에 로딩 막대를 채우고 화면을 어둡게 한다.
-	  2) LOAD_TIME 뒤 밤 시작(NightService.Begin — 경비실 출근 자리 MapData.PlayerStart로 옮긴다)
+	  2) LOAD_TIME 뒤 밤 시작(NightService.BeginDay — 일차 소개, 경비실 출근 자리 MapData.PlayerStart로 옮긴다)
 	     + 여럿이면 서로 안 겹치게 벌려 세운다. 일차 = 플레이어 속성 NightDay(없으면 1).
 	  3) Remotes.ClockInComplete("done") → 클라이언트가 창을 닫고 화면을 밝힌다. ContractService.AllClockedIn(players)를 쏜다.
 	  로딩 중에는 취소를 받지 않는다. 그사이 나간 사람은 빼고, 들어온 사람은 다음 차례를 기다린다.
@@ -142,7 +142,7 @@ local function publish()
 			end
 		end
 		for _, p in ipairs(going) do
-			local ok, err = pcall(NightService.Begin, p, p:GetAttribute("NightDay") or 1)
+			local ok, err = pcall(NightService.BeginDay, p, p:GetAttribute("NightDay") or 1)
 			if not ok then
 				warn("[ContractService] 밤 시작 실패:", p.Name, err)
 			end

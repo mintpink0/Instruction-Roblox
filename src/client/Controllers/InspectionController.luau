@@ -2,7 +2,7 @@
 	InspectionController — 점검 보고 입력(내 화면). 정본: InspectionSensor.cs의 키·문구. 서버(InspectionSensor)가 보낸 보고 포커스가 있을 때만 동작한다.
 	Z = 정상(또는 있음) / X = 이상(또는 없음)을 0.5초(SensingRules.ReportHoldSeconds) 길게 누르면 서버에 보고 요청을 보낸다.
 	키를 바꿔 잡으면 처음부터. 보고했으면 «보고함 · 다른 키로 바꾸기»(정정). 판정은 서버가 한다 — 여기는 입력과 문구뿐이다.
-	임시 HUD: 가운데 하루 요약과 오른쪽 위 「[임시] 전화벨」(Remotes.NightHud). 점검 지시·문자·수칙은 태블릿(TabletController)이 보인다.
+	임시 HUD: 오른쪽 위 「[임시] 전화벨」(Remotes.NightHud). 밤이 열려 있는 동안만 보인다. 점검 지시·문자·수칙은 태블릿(TabletController)이 보인다.
 ]]
 
 local Players = game:GetService("Players")
@@ -94,7 +94,7 @@ local function setBlock(text, rows)
 	text.Visible = #rows > 0
 end
 
--- 임시 HUD: 오른쪽 위에 전화벨, 가운데에 하루 요약.
+-- 임시 HUD: 오른쪽 위에 전화벨.
 local function buildTempHud()
 	local orderGui = Instance.new("ScreenGui")
 	orderGui.Name = "InspectionOrderHud"
@@ -115,33 +115,10 @@ local function buildTempHud()
 	local hud = {
 		column = column,
 		ring = textBlock(column, 18, 0),
-		summary = textBlock(orderGui, 18, 0),
 	}
-	hud.summary.AnchorPoint = Vector2.new(0.5, 0.5)
-	hud.summary.Position = UDim2.new(0.5, 0, 0.45, 0)
-	hud.summary.Size = UDim2.new(0, 560, 0, 0)
-	hud.summary.BackgroundTransparency = 0.15
 
 	orderGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	return hud
-end
-
-local function escape(s)
-	return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
-end
-
--- 결과에는 수치 없이 말만. 어긴 수칙은 빨간 줄(유니티 결과창과 같다). 제목·항목 말은 임시 표기.
-local function summaryRows(s)
-	local rows = { ("<b>%d일차 %s</b>"):format(s.day, s.absent and "결근" or "근무 종료"), ("점검 %d/%d"):format(s.reported, s.total) }
-	if #s.times > 0 then table.insert(rows, "어긴 시각 " .. table.concat(s.times, " · ")) end
-	for i, line in s.lines do
-		local text = escape(line.text)
-		if line.struck then text = '<font color="#E06464"><s>' .. text .. "</s></font>" end
-		if line.mark ~= "" then text ..= '  <font color="#9AA5AB">— ' .. line.mark .. "</font>" end
-		if line.note ~= "" then text ..= '  <font color="#7FA6B8">(' .. escape(line.note) .. ")</font>" end
-		table.insert(rows, ("%d. %s"):format(i, text))
-	end
-	return rows
 end
 
 local function refresh()
@@ -163,9 +140,8 @@ function InspectionController.Start()
 	build()
 	local hud = buildTempHud()
 	remotes:WaitForChild("NightHud").OnClientEvent:Connect(function(kind, payload)
-		if kind == "summary" then
-			setBlock(hud.summary, payload and summaryRows(payload) or {})
-			hud.column.Visible = payload == nil -- 밤이 끝났으니 오른쪽 위는 감춘다
+		if kind == "night" then
+			hud.column.Visible = payload.live
 		elseif kind == "duty" then
 			-- 벨 소리 에셋이 아직 없어 글로 알린다(임시).
 			setBlock(hud.ring, payload.ringing and { "[임시] 전화벨" } or {})
