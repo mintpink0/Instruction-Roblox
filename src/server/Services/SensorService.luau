@@ -20,6 +20,7 @@
 			Sampled:Connect(function(player, step, gazeId, feet, feetU)) — 한 샘플의 응시 신호 직후, PointOf(judgeId, player?) — 대상 기준점(stud)
 	연출용(플레이어별): AddRuntimeTarget(player, id, kind, position, size) · RemoveRuntimeTarget(part)
 		SetRuntimeZone(player, id, center, size) · ClearRuntimeZone(player, id)
+		SetHidden(player, inst, on) — 그 플레이어에게는 없는 파트(화면에서 옮긴 소품의 원래 자리) · Sees(player, part, judge) — 화면에 보이는지
 ]]
 
 local Players = game:GetService("Players")
@@ -53,6 +54,7 @@ local CAMERA_CLAMP_STUDS = 3.5 -- 클라이언트 카메라가 서버 눈에서 
 local CAMERA_STALE_SECONDS = 0.5
 local PACKET_MIN_INTERVAL = 0.03
 local MAX_RAY_SKIPS = 16
+local SEES_ASPECT = 2.4 -- Sees가 잡는 화면 가로세로비
 -- 빔 가림 검사: 유니티는 «첫 충돌이 기준점의 소품(부모 아래)이면 보인다». Roblox 기준점 파트는 소품 밖에 있어
 -- 소품을 찾을 수 없다 → 기준점 근처(이 거리 이내)에서 맞은 첚 하는 충돌은 소품으로 본다. 근사치 — P3 때 Play에서 확인.
 local BEAM_PROP_SLACK_METERS = 1.0
@@ -109,6 +111,7 @@ SensorService.SpaceAt = spaceAt
 local candidates = {} -- inst -> { inst, id, kind, userId }
 local byId = {} -- JudgeId -> 후보(점검 센서가 대상 기준점을 찾는다)
 local ownedById = {} -- userId -> { JudgeId -> 후보 }
+local hidden = {} -- userId -> { 파트 -> true }
 
 -- 문 모델의 움직이는 문짝(ClosedCFrame 파트). 등록 때 한 번 모아 두고 centerOf가 이 배열만 읽는다(0.1초 핫패스에서 GetDescendants 금지).
 local function collectDoorParts(model)
@@ -210,6 +213,17 @@ function SensorService.RemoveRuntimeTarget(p)
 	p:Destroy()
 end
 
+function SensorService.SetHidden(player, inst, on)
+	local mine = hidden[player.UserId] or {}
+	hidden[player.UserId] = mine
+	mine[inst] = on or nil
+end
+
+local function isHidden(inst, userId)
+	local mine = userId and hidden[userId]
+	return mine ~= nil and mine[inst] == true
+end
+
 local function ownerOf(part)
 	local inst = part
 	while inst and inst ~= workspace do
@@ -227,6 +241,9 @@ local function isSolid(part, userId)
 	local owner = part:GetAttribute("OwnerUserId")
 	if owner and owner ~= userId then
 		return false -- 남의 연출 대상은 없는 것으로 본다
+	end
+	if isHidden(part, userId) then
+		return false
 	end
 	return part.CanCollide or part:GetAttribute("ClosedCFrame") ~= nil or CollectionService:HasTag(part, "JudgeTarget")
 end
@@ -324,7 +341,7 @@ local function probeGaze(character, origin, look, up, fov, tablet, userId)
 
 	local best, bestAngle
 	for _, c in pairs(candidates) do
-		if c.kind == "Point" or (c.userId and c.userId ~= userId) then
+		if c.kind == "Point" or (c.userId and c.userId ~= userId) or isHidden(c.inst, userId) then
 			continue
 		end
 		local center = centerOf(c)
@@ -443,6 +460,40 @@ end
 function SensorService.CameraOf(player)
 	local st = states[player]
 	return st and st.cam and st.cam.cf.Position or nil
+end
+
+-- 소품이 지금 화면에 보이는지(UnseenDespawn.Seen: 화면 안이고 가운데·위·아래 중 한 점이 안 가려짐). 카메라를 모르면 보인다고 본다.
+-- 화면 비율은 서버가 모르므로 넓은 화면으로 잡는다(보이는 데서 바뀌지 않는 쪽).
+function SensorService.Sees(player, part, judge)
+	local st = states[player]
+	local character = player.Character
+	if not (st and st.cam and character) or os.clock() - st.cam.t > CAMERA_STALE_SECONDS then
+		return true
+	end
+	local cf, h = st.cam.cf, part.Size / 2
+	local v = math.tan(math.rad(st.cam.fov) / 2)
+	local u = v * SEES_ASPECT
+	local right, left, top, bottom, front = 0, 0, 0, 0, 0
+	for i = 0, 7 do
+		local corner = part.CFrame * Vector3.new(i % 2 == 0 and h.X or -h.X, i % 4 < 2 and h.Y or -h.Y, i < 4 and h.Z or -h.Z)
+		local p = cf:PointToObjectSpace(corner)
+		if p.X > -p.Z * u then right += 1 end
+		if p.X < p.Z * u then left += 1 end
+		if p.Y > -p.Z * v then top += 1 end
+		if p.Y < p.Z * v then bottom += 1 end
+		if p.Z > 0 then front += 1 end
+	end
+	if right == 8 or left == 8 or top == 8 or bottom == 8 or front == 8 then
+		return false
+	end
+	for _, dy in { 0, 0.8, -0.8 } do
+		local at = judge.Position + Vector3.yAxis * (judge.Size.Y / 2 * dy)
+		local hit = firstSolid(character, cf.Position, at - cf.Position, player.UserId)
+		if hit == nil or hit.Instance == part or hit.Instance == judge then
+			return true
+		end
+	end
+	return false
 end
 
 -- 마지막 카메라 패킷에서 지난 실제 초(받은 적이 없으면 inf).

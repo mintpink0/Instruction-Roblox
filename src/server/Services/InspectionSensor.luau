@@ -68,7 +68,7 @@ local function onSampled(player, _, gazeId, _, feetU)
 	local e = entryOf(player)
 	if not e then return end
 	e.focus:Sample(e.run, function(targetId)
-		local point = SensorService.PointOf(targetId)
+		local point = SensorService.PointOf(targetId, player)
 		if not point then return nil end
 		return SensingRules.HorizontalDistance(feetU, UnityFrame.PointToUnity(point))
 	end, gazeId, STEP)

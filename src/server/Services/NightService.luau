@@ -17,6 +17,7 @@
 	- "capture" {phase, …}: 붙잡힘 연출의 단계(CaptureFlow). 도는 동안 밤 시계는 멈춘다. 클라는 "captureSkip"(카드 넘기기)을 보낸다.
 	- "result" {phase, …}: 밤이 정산된 뒤의 근무 일지와 일차 소개(ResultFlow). 클라는 "resultNext"(확인)를 보낸다.
 	  확인하면 다음 일차의 밤을 열고, 마지막 날이면 새 회차로 비우고 계약서 방에서 다시 태어난다(유니티의 메인 화면 자리).
+	- "props": 점검 이상으로 내 화면에서만 옮겨 놓은 소품 목록. 보내는 곳은 InspectionAnomalyService.
 	- 지금 일차는 플레이어 속성 NightDay(유니티 GameSession.CurrentDay). 밤을 열 때마다 적고 새 회차에 1로 되돌린다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
