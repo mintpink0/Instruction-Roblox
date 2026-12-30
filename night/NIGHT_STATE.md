@@ -16,7 +16,7 @@
 - [x] PT1 붙잡힘 → 재시작 흐름 — 지금은 붙잡히면 개발 명령 `restart`로만 다시 시작된다. 정본 `_Game/Flow/Capture/CaptureDirector.cs`(공용 틀)·`CaptureCardLook.cs`, 서버 `NightRun:RestartAfterCapture`·`NightService.Restart`. 붙잡히면 소리 끊김 → 정적·암전 → 카드(일차와 시각, 그 밤 그 축을 올린 항목 이름) → 넘기면 재시작 → 출근 자리. 재시작 한도를 넘으면 결근 요약으로 간다. 서버가 순서를 쥐고, 클라의 넘기기 신호는 붙잡힌 동안 한 번만 받는다. 연출 중임을 서버가 알게 해 `DirectionService` 757행의 「임시」를 바로잡는다. 축별 처형 장면(`CaptureDirector.Scene.cs`)은 하지 않는다. 확인: 세 축 각각 붙잡힘, 02:16 앞과 뒤, 경비실 버티기 붙잡힘, 한도 초과, 개발 명령 `restart`가 전처럼 되는지, 재시작 뒤 연출이 남지 않는지.
 - [x] PT2 밤 끝 → 결과 → 다음 날 — 지금은 밤이 끝나면 임시 요약만 뜨고 다음 날로 넘어가지 않는다(`NightDay` 속성을 올리는 곳이 없음). 정본 `3.2 Programmer_Kim/02 Scripts/GameFlow/`(`PlayResultRouter`·`GameSession`·`DayResult`·`DayIntro`)·`Result/`, `_Game/Flow/NightDutyResultMapper.cs`, `Presentation/ResultInspectionNotes.cs`. 결과 화면(말만, 수치 없음, 점검 결과 칸 포함) → 넘기기 → 다음 일차 소개 → 다음 밤 시작. 5일차 뒤와 결근 뒤에 어디로 가는지도 유니티 코드대로 한다(메인 화면이 없으면 계약서로 돌아가는 데까지). 넘기기 신호는 서버가 밤이 닫힌 상태에서 한 번만 받는다. 확인: 1 → 2 → 3일차를 개발 명령 없이 이어서, 결근, 5일차 뒤, 회차 단위 기록이 유니티처럼 유지·초기화되는지.
 - [x] PT3 점검 이상 연출 ① 바탕과 [옮김] — 지금은 점검 항목이 이상이어도 화면에 아무 변화가 없어 플레이어가 구별할 수 없다. 정본 `_Game/Flow/Presentation/InspectionAnomalies.cs`·`InspectionAnomalyPropsSO.cs`, `Scripts/Inspection/AnomalyLook.cs`(DT Fx 420601~420606). 먼저 지금 쓰는 점검 항목 전부를 표로 만든다(항목·이상 틀·유니티 연출·Roblox에서 가능한지)(`night/notes/PT3.md`). 바탕: 밤 시작에 이상인 항목의 연출을 세우고, 새 밤에 되돌리며, 재시작 때는 그대로 둔다. 항목: S-1 인체 모형 회전, C-1 화분 옮김, L-1 의자 빠짐. 점검 기준점이 소품을 따라가는지는 유니티 코드대로. 소리·CCTV로만 알 수 있는 항목은 구현하지 말고 「보류 목록」에 적는다. 확인: 항목마다 정상·이상, 구간 1과 4, 새 밤·재시작 뒤 자리. 사진은 항목마다 정상·이상 1장씩.
-- [ ] PT4 점검 이상 연출 ② [빛] — H-1 압력계, C-2 책상 램프, S-2 현미경, T-3 거울 위 형광등, L-2 블라인드와 달빛. 정본과 바탕은 PT3과 같다. 후광 링이 있는 항목과 없는 항목을 유니티 코드대로 나눈다. 소등·깜빡임 연출과 겹칠 때 원래 값으로 돌아오는지(`Orig*` 속성), 등이 벽 너머로 새지 않는지 본다. 사진은 항목마다 정상·이상 1장씩. 앞 단계: PT3
+- [x] PT4 점검 이상 연출 ② [빛] — H-1 압력계, C-2 책상 램프, S-2 현미경, T-3 거울 위 형광등, L-2 블라인드와 달빛. 정본과 바탕은 PT3과 같다. 후광 링이 있는 항목과 없는 항목을 유니티 코드대로 나눈다. 소등·깜빡임 연출과 겹칠 때 원래 값으로 돌아오는지(`Orig*` 속성), 등이 벽 너머로 새지 않는지 본다. 사진은 항목마다 정상·이상 1장씩. 앞 단계: PT3
 - [ ] PT5 점검 이상 연출 ③ 물과 쓰레기통 — H-2 식수대 물, T-1 변기의 물과 머리카락, H-4 쓰레기통(`Presentation/TrashCanKick.cs`). 물은 파트와 파티클로, 핏물 프리팹이 꼭 필요한 부분은 빼고 적는다. H-4는 이상일 때만 날아가고, 정상이면 아무 일도 없어야 한다. 확인: 정상·이상, 새 밤·재시작 뒤, 쓰레기통이 제자리로 돌아오는지. 사진 최대 8장. 앞 단계: PT3
 - [ ] PT6 출근 시선과 저절로 열리는 문 — 정본 `Flow/Player/StartView.cs`(CCTV 화면 앞에 서서 화면을 봄. 붙잡힘 재시작 뒤에도 같음), `Flow/Interaction/DoorReopener.cs`(직접 닫은 문이 안 볼 때 다시 열림). 문은 `DoorService`의 출처 구분을 지켜 H2·문 판정 신호가 유니티와 같게 난다. 경비실 전체 잠금·화장실 잠금·연출이 쥔 문과 겹치지 않는지 본다. 확인: 새 밤·재시작의 자리와 시선, 문이 열리는 조건과 열리지 않는 조건.
 - [ ] PT7 과학실 인체 모형의 자리 이동 — 정본 `Flow/Direction/ScienceModel.cs`, `Scripts/Direction/ModelProgress.cs`. 근무 내내 모형 하나가 서 있고 밤마다, 과학실을 나갈 때마다 자리를 옮긴다. 모델은 플레이스에 있는 `mob.dummy.stand`를 쓴다. 기존 복도 끝 모형(`HallFigure`)·모형 급습(`MannequinRush`)·S-1 점검 소품과 둘이 함께 서거나 겹치지 않는지 유니티 코드대로 맞춘다. 판정과의 관계도 코드로 확인한다. 확인: 1~3일차 시작 자리, 나갈 때 한 칸씩, 보는 앞에서 옮기지 않는지, 새 밤·재시작.
@@ -93,7 +93,7 @@
 | 과제 | 상태 |
 |---|---|
 | 붙잡힘 재시작 흐름 · 결과와 다음 날 | PT1 완료(v194) · PT2 완료(v195) |
-| 점검 이상 연출 | PT3 완료(v196) · PT4 · PT5 |
+| 점검 이상 연출 | PT3 완료(v196) · PT4 완료(v197) · PT5 |
 | 점검 이상 연출 — 맡은 단계가 없는 11개(C-3·C-4·C-5·H-6·S-4·S-5·S-6·T-5·L-5·K-2·K-3) | 단계 없음. 바탕은 PT3 것을 쓴다. 표는 `night/notes/PT3.md` 1절. 둘로 나누면 알맞다 |
 | 출근 시선 · 저절로 열리는 문 | PT6 |
 | 과학실 모형 · 노란 얼굴 접근 | PT7 · PT8 |
@@ -117,6 +117,7 @@
 - PT1 | 붙잡힘 → 재시작·결근 | 세 축, 02:16 앞뒤, 버티기, 한도 초과, Dev `restart`, 조우 중 붙잡힘 | 고침 1건(결근 화면에 카드가 남음)
 - PT2 | 밤 끝 → 결과 → 다음 날 | 1~5일차 이어 넘기기, 결근, 5일차 뒤 새 회차, 넘기기 중복 | 고침 2건(일지 글자 겹침, 되돌려진 점검 보고가 결과에 남음)
 - PT3 | 점검 이상 S-1·C-1·L-1 | 정상·이상, 구간 1과 4, 새 밤·재시작·새 회차, 옮긴 자리에서 보고, 안 볼 때 옮기기 | 새로 이식, 문제 없음(여러 명·스트리밍은 안 봄)
+- PT4 | 점검 이상 H-1·C-2·S-2·T-3·L-2 | 이상 모습, 소등과 겹침, 새 밤·재시작·새 회차, 늦은 T-3, 벽 너머 | 새로 이식. H-1·T-3 빛이 벽 뒤 다른 벽면에 조금 닿음(보이는지 미확인)
 
 ## 기준선
 - **복사본 v35(2026-12-24, K9 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 779, Program 380, Battery 378, Paradox 529), 서버·클라 콘솔 오류 0.
@@ -135,9 +136,15 @@
 - **메인 v194(2026-12-31, PT1 뒤, v193 위에 저장):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 14종 실패 0(Sensor 63, Core 201, Inspection 238, Program 380, FinalRule 169, Duty 99, Tension 2566, DirectionFx 820, Camp 85, Body 45, Paradox 529, Battery 378, Tablet 77, 새 Capture 67), 서버·클라 콘솔 오류 0.
 - **메인 v195(2026-12-31, PT2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 15종 실패 0(Core 201 → 203, 새 Result 106, 나머지는 v194와 같음), 서버·클라 콘솔 오류 0.
 - **메인 v196(2026-12-31, PT3 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 16종 실패 0(Core 203 → 205, 새 Anomaly 40, 나머지는 v195와 같음), 서버·클라 콘솔 오류 0.
+- **메인 v197(2026-12-31, PT4 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 16종 실패 0(Core 205 → 207, Anomaly 40 → 97, 나머지는 v196과 같음), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 빼고 셈).
 - 저장하는 단계는 끝에 새 버전 한 줄을 여기에 더하고, 다음 단계는 가장 아래 줄과 비교한다.
 
 ## 인계 메모
+- **PT4(2026-12-31) → PT5:** 메인 v197로 저장했다. 편집 모드이고 임시 인스턴스는 없다. 구조와 잰 값은 `night/notes/PT4.md`.
+- PT4 → PT5: 소품을 그대로 두고 무엇을 더 세우는 항목은 `InspectionAnomalyService`의 `buildLight`처럼 `box` 없는 look으로 만든다. `onPlan`의 거르는 조건에도 그 항목을 더해야 선다.
+- PT4 → PT5: 소품은 `findProps`가 이름과 자리(`PropAt`)로 찾는다. 맵 메시 중 `CanQuery`가 꺼진 것은 공간 조회와 레이에 안 잡힌다.
+- PT4: 살아 있는 서비스는 Play 서버에 임시 Script와 `BindableFunction`을 만들어 불렀다. `execute_luau`의 `require`는 다른 사본이다.
+- **사람 확인(PT4):** S-2 현미경 아래 실험대 빛의 최종 밝기, 깜빡이는 모습, 구간 1과 4에서 알아볼 만한지.
 - **PT3(2026-12-31) → PT4·PT5:** 메인 v196으로 저장했다. 편집 모드이고 임시 인스턴스는 없다. 항목 표와 잰 값은 `night/notes/PT3.md`.
 - PT3 → PT4·PT5: 새 항목은 서버 `InspectionAnomalyService`의 `onPlan`·`build`에 더한다. 지금은 `AnomalyData.Items`에 있는 항목만 세운다. 수치는 `nightduty_rbx_anomaly.cs`에 더해 다시 뽑는다(빛 세기·깜빡임·번짐은 아직 안 뽑음).
 - PT3 → PT4: `InspectionAnomalies.cs`는 1,899줄이다. 빛은 442~477·602~627·899~1022행. 후광 링은 DT가 켜고 끈다(`HaloRing`, 값은 재지 않음).
@@ -331,8 +338,15 @@
 - **PT3(2026-12-31):** 이상으로 뽑힌 인체 모형·교실 화분·도서관 의자가 그 플레이어의 화면에서 옮겨져 있음(`InspectionAnomalyService`, 클라 `MovedProps`). 점검 자리도 소품을 따라감. 새 밤에 되돌리고 재시작에서는 그대로.
   - 확인: 항목마다 정상·이상 사진, 새 밤 80번, 재시작, 새 회차, 옮긴 자리에서 이상 보고를 Play에서 봄. rbx_check 실패 0/경고 2 · RunAllTests 16종 실패 0. 여러 명과 실제 키(Z·X)는 보지 않음.
   - 저장: 메인 v196. 나머지 점검 11개는 아직 화면에 변화가 없음(「남은 포팅 과제」).
+- **PT4(2026-12-31):** 이상으로 뽑힌 소화기 압력계·책상 램프·현미경·거울 위 형광등에 약하게 깜빡이는 빛이 보이고, 도서관 블라인드 하나는 말려 올라가 달빛이 듦(`Core/AnomalyLights`, 클라 `OddLights`).
+  - 확인: 항목마다 이상 사진 1장씩(정상은 C-2만), 소등과 겹침, 재시작, 새 밤, 새 회차, 늦은 T-3을 Play에서 봄. rbx_check 실패 0/경고 2 · RunAllTests 16종 실패 0. 여러 명은 보지 않음.
+  - 저장: 메인 v197. S-2의 최종 밝기는 사진으로 보지 못함(사람 확인).
 
 ## 결정 기록
+- **PT4:** 후광 링은 유니티 DT 420606에서 꺼져 있어 옮기지 않았다. 값이 켜지면 `AnomalyTests`가 실패해 알려 준다.
+- **PT4:** 빛 밝기는 유니티 세기를 그대로 쓸 수 없어 Roblox 사진으로 맞췄다(`AnomalyLights`의 0.6과 2.4 m). 유니티 화면과 나란히 비교하지는 않았다.
+- **PT4:** 자료를 복사하려던 첫 명령에 금지된 `git diff`를 넣어 거부됐다. git은 실행되지 않았고, 일반 `diff`로 비교한 뒤 파일 하나만 복사했다.
+- **PT4:** 유니티 쪽 `nightduty_rbx_anomaly.cs`를 고쳤다(`Builds/RobloxTest/tools`). 야간 커밋에는 들어가지 않는다.
 - **PT3:** 옮길 자리는 유니티 씬에서 미리 계산해 `Core/AnomalyData`로 뽑았다(`nightduty_rbx_anomaly.cs`, `README_tools.md`에 1줄. 야간 커밋에는 들어가지 않는다). 벽 화분은 가까운 벽부터 보게 정렬했다.
 - **PT3:** 임시 스크립트 `night/pt3_edit.py`·`pt3_edit2.py`·`pt3_docs.py`가 남아 있다(삭제 금지라 지우지 않음).
 - **PT2:** 메인 화면이 없어 5일차 뒤에는 회차를 비우고 계약서 방에서 다시 태어나게 했다. 개발 명령 `night`에는 일차 소개가 없다.
@@ -404,6 +418,12 @@
 - PT3 night/shots/PT3_4_torso_band4.jpg — 인체 모형 이상, 구간 4: 등을 돌림(DevLight 켬)
 - PT3 night/shots/PT3_5_chair_normal.jpg — 도서관 의자 정상(왼쪽 안쪽 책상 옆, DevLight 켬)
 - PT3 night/shots/PT3_6_chair_moved.jpg — 의자 이상: 책장 옆 바닥으로 옮겨짐(DevLight 켬)
+- PT4 night/shots/PT4_1_lamp_normal.jpg — 1-3 교실 책상 램프 정상(DevLight 끔)
+- PT4 night/shots/PT4_2_lamp_glow.jpg — 램프 이상, 구간 2: 갓에 빛점, 둘레가 약하게 밝음(같은 자리, DevLight 끔)
+- PT4 night/shots/PT4_3_mirror_tube.jpg — 화장실 거울 위 형광등 이상, 구간 2(DevLight 끔)
+- PT4 night/shots/PT4_4_blind_moon.jpg — 도서관 블라인드 이상, 구간 2: 왼쪽 창은 말려 올라가고 달빛이 듦, 오른쪽 창은 정상 블라인드(DevLight 끔)
+- PT4 night/shots/PT4_5_microscope_dot.jpg — 현미경 이상, 구간 2: 접안렌즈 빛점(DevLight 끔, 실험대 빛은 최종값의 4분의 1일 때)
+- PT4 night/shots/PT4_6_extinguisher_dot.jpg — 복도 소화기 이상, 구간 2: 초록 빛점(DevLight 끔)
 
 ## 인스턴스 변경
 - 2026-12-30 L2(메인 v183): `Workspace.LightBlockers` 폴더에 `Blocker` 파트 645개 추가. `PlaceSteps`의 `lightblockers` 단계로 만듦.

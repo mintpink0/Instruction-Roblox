@@ -1,9 +1,11 @@
--- 점검 이상 [옮김]의 자리(AnomalyPlaces)와 센서의 플레이어별 숨김 테스트. 정본: 유니티 InspectionAnomalies.
+-- 점검 이상 [옮김]의 자리(AnomalyPlaces) · [빛]의 모습(AnomalyLights)과 센서의 플레이어별 숨김 테스트. 정본: 유니티 InspectionAnomalies.
 -- 실행: require(game.ServerStorage.DevTools.AnomalyTests).run()  → {pass, fail, lines}
 local SSS = game:GetService("ServerScriptService")
 local RS = game:GetService("ReplicatedStorage")
 local AnomalyData = require(SSS.Core.AnomalyData)
 local AnomalyPlaces = require(SSS.Core.AnomalyPlaces)
+local AnomalyLights = require(SSS.Core.AnomalyLights)
+local OddLights = require(game:GetService("StarterPlayer").StarterPlayerScripts.Controllers.OddLights)
 local InspectionCatalog = require(RS.Shared.Core.InspectionCatalog)
 
 local TORSO, PLANT, CHAIR = "135012", "135007", "135022"
@@ -78,11 +80,45 @@ local function suiteDays()
 	end
 end
 
+local function suiteLights()
+	local ids = { "135001", "135008", "135013", "135020", "135023" }
+	local n = 0
+	for id in AnomalyData.Lights do
+		n += 1
+		check("빛 항목은 옮김 항목과 겹치지 않는다 " .. id, AnomalyData.Items[id] == nil)
+	end
+	check("빛 항목 수", n == #ids, n)
+	check("후광 링은 꺼져 있다(켜지면 링을 옮겨야 한다)", AnomalyData.HaloRing == false)
+	for _, id in ids do
+		local last = 0
+		for band = 1, 4 do
+			local glow = AnomalyLights.Look(id, band, 7).glow
+			check(`빛 구간이 오르면 세진다 {id} {band}`, glow.brightness > last, glow.brightness)
+			last = glow.brightness
+			check(`깜빡임은 달빛만 없다 {id} {band}`, (glow.hz == nil) == (id == "135023"))
+		end
+		check("말린 블라인드는 L-2만 " .. id, (AnomalyLights.Look(id, 1, 7).rolled ~= nil) == (id == "135023"))
+	end
+	local mirror = AnomalyLights.Look("135020", 1, 7).glow
+	check("S-2는 빛점 둘", #AnomalyLights.Look("135013", 1, 7).glow.dots == 2)
+	check("T-3은 등 막대, 빛점 없음", mirror.tube ~= nil and mirror.dots == nil)
+	check("빛이 없는 항목은 nil", AnomalyLights.Look(TORSO, 1, 7) == nil)
+
+	-- 깜빡임: 유니티 PerlinNoise에서 잰 비율(꺼짐 0.158 · 반 0.101)과 같다
+	local random, off, half, count = Random.new(1), 0, 0, 50000
+	for _ = 1, count do
+		local k = OddLights.Flicker(random:NextNumber(0, 500), 1, random:NextNumber(0, 100))
+		if k == 0.04 then off += 1 elseif k == 0.45 then half += 1 end
+	end
+	check("깜빡임 꺼지는 비율", math.abs(off / count - 0.158) < 0.01, off / count)
+	check("깜빡임 반만 켜지는 비율", math.abs(half / count - 0.101) < 0.01, half / count)
+end
+
 local AnomalyTests = {}
 
 function AnomalyTests.run()
 	pass, fail, lines = 0, 0, {}
-	for name, suite in { turn = suiteTurn, plant = suitePlant, chair = suiteChair, days = suiteDays } do
+	for name, suite in { turn = suiteTurn, plant = suitePlant, chair = suiteChair, days = suiteDays, lights = suiteLights } do
 		local ok, err = pcall(suite)
 		if not ok then check(name .. " 오류", false, err) end
 	end

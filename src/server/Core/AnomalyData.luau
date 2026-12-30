@@ -93,4 +93,34 @@ return table.freeze({
 			},
 		},
 	},
+	-- [빛] 이상. 길이는 stud, Intensity는 유니티 세기(구간 1~4), FlickerHz는 구간별 깜빡임(초당)
+	HaloRing = false, -- DT 420606(후광 링. 꺼져 있어 옮기지 않았다)
+	FlickerHz = { 1.5, 2.5, 4, 6, },
+	Lights = {
+		["135001"] = {
+			Mesh = "FireExtinguisherHang", PropAt = Vector3.new(68.54206, 9.28923, 10.03952),
+			Light = { At = Vector3.new(68.54206, 10.03238, 9.63253), Color = Color3.new(0.45, 1, 0.55), Range = 3.25, Intensity = { 0.012, 0.018, 0.0255, 0.036, } },
+			Dots = { { At = Vector3.new(68.54206, 10.03238, 9.63253), Size = 0.1125, Color = Color3.new(0.45, 1, 0.55), Alpha = 0.55, Push = 0.10714 } },
+		},
+		["135008"] = {
+			Mesh = "LampDesk", PropAt = Vector3.new(-67.55561, 8.86349, 27.37871),
+			Light = { At = Vector3.new(-67.22141, 9.5127, 27.25274), Color = Color3.new(1, 0.78, 0.5), Range = 6.03571, Intensity = { 0.384, 0.576, 0.816, 1.152, } },
+			Dots = { { At = Vector3.new(-67.22141, 9.5127, 27.25274), Size = 0.2, Color = Color3.new(1, 0.78, 0.5), Alpha = 0.55, Push = 0.10714 } },
+		},
+		["135013"] = {
+			Mesh = "Vintage_Microscope", PropAt = Vector3.new(-80.74979, 8.73279, 47.76979),
+			Light = { At = Vector3.new(-80.74979, 8.45351, 47.76979), Color = Color3.new(0.82, 0.9, 1), Range = 2.90179, Intensity = { 0.0528, 0.0792, 0.1122, 0.1584, } },
+			Dots = { { At = Vector3.new(-80.74979, 8.45351, 47.76979), Size = 0.1, Color = Color3.new(0.82, 0.9, 1), Alpha = 0.55, Push = 0.10714 }, { At = Vector3.new(-80.74979, 9.35954, 47.76979), Size = 0.08929, Color = Color3.new(0.82, 0.9, 1), Alpha = 0.85, Push = 0.07143 } },
+		},
+		["135020"] = {
+			Mesh = "Toilet_MirrorB", PropAt = Vector3.new(78.20715, 10.72143, 24.65003),
+			Light = { At = Vector3.new(78.20715, 12.65, 23.50717), Color = Color3.new(0.86, 0.95, 1), Range = 6.03571, Intensity = { 0.072, 0.108, 0.153, 0.216, } },
+			Tube = { At = Vector3.new(78.20715, 12.65, 24.40003), Face = Vector3.new(0, 0, -1), Width = 1.66964, Height = 0.17857, Color = Color3.new(0.86, 0.95, 1), Alpha = 0.6 },
+		},
+		["135023"] = {
+			Mesh = "JalousieE", PropAt = Vector3.new(69.75445, 13.01139, 57.45356),
+			Rolled = { At = Vector3.new(69.75445, 15.63859, 57.45356), Height = 0.5 },
+			Moon = { From = Vector3.new(73.68302, 17.65425, 57.45356), To = Vector3.new(65.46873, 5.35714, 57.45356), Color = Color3.new(0.62, 0.72, 1), Angle = 62, Range = 25, Intensity = { 3.12, 4.68, 6.63, 9.36, } },
+		},
+	},
 })

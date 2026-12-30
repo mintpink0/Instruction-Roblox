@@ -25,6 +25,7 @@ local function findOriginal(spec)
 end
 
 local HIDDEN = { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
+local UNSEEN = { Transparency = 1, CastShadow = false }
 
 local function apply(item)
 	local original = findOriginal(item.spec)
@@ -33,14 +34,19 @@ local function apply(item)
 		local proxy = original:Clone()
 		proxy.Anchored = true
 		proxy.CFrame = item.spec.to
+		if item.spec.size then -- 모습만 바뀐 소품(말아 올린 블라인드): 충돌은 원본에 남는다
+			proxy.Size = item.spec.size
+			proxy.CanCollide, proxy.CanQuery, proxy.CanTouch = false, false, false
+		end
 		proxy.Parent = folder
 		item.proxy = proxy
 	end
+	local hide = if item.spec.size then UNSEEN else HIDDEN
 	if item.original ~= original then
 		item.original, item.saved = original, {}
-		for k in HIDDEN do item.saved[k] = original[k] end
+		for k in hide do item.saved[k] = original[k] end
 	end
-	for k, v in HIDDEN do
+	for k, v in hide do
 		if original[k] ~= v then original[k] = v end
 	end
 end

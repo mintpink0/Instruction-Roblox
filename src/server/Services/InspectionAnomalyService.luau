@@ -4,7 +4,8 @@
 	- 늦게 열리는 공간의 항목은 점검이 열린 뒤, 플레이어가 멀리서 안 볼 때 세운다(LiveTamper).
 	- 소품은 그 플레이어의 화면에서만 옮긴다: NightHud "props"로 옮길 소품과 자리의 전체 목록을 보낸다(항목 ID·이상 여부는 보내지 않는다).
 	- 점검 기준점은 소품을 따라간다: 그 플레이어 전용 판정 상자를 옮긴 자리에 세우고, 원래 상자와 소품은 그 플레이어의 센서에서 뺀다.
-	지금 있는 연출: [옮김] S-1 · C-1 · L-1. 나머지 항목은 night/notes/PT3.md의 표.
+	- [빛] 이상은 소품을 그대로 두고 약한 빛만 켠다: NightHud "glows"로 빛의 전체 목록을 보낸다. L-2는 블라인드도 말아 올린다.
+	지금 있는 연출: [옮김] S-1 · C-1 · L-1, [빛] H-1 · C-2 · S-2 · T-3 · L-2. 나머지 항목은 night/notes/PT3.md의 표.
 	외부 API: Start, Summary(player), DebugApply(player, itemId, band), DebugClear(player)
 ]]
 
@@ -19,27 +20,32 @@ local InspectionCatalog = require(Shared.Core.InspectionCatalog)
 local SensingRules = require(Shared.Core.SensingRules)
 local AnomalyData = require(ServerScriptService.Core.AnomalyData)
 local AnomalyPlaces = require(ServerScriptService.Core.AnomalyPlaces)
+local AnomalyLights = require(ServerScriptService.Core.AnomalyLights)
 local SensorService = require(script.Parent.SensorService)
 local NightService = require(script.Parent.NightService)
 
-local PROP_SEARCH_STUDS = 1.5 -- 점검 상자 가운데에서 이 안에 있는 같은 이름의 메시가 그 소품
+local PROP_SEARCH_STUDS = 1.5 -- 점검 상자 가운데(자료에 PropAt이 있으면 그 자리)에서 이 안에 있는 같은 이름의 메시가 그 소품
 
 local InspectionAnomalyService = {}
 
 local hudRemote = Shared.Remotes:WaitForChild("NightHud")
 local entries = {} -- player -> { run, plan, places, looks = {항목 ID -> look}, pending = {편성 줄} }
 local props = {} -- 항목 ID -> { part, judge }
+local random = Random.new()
 
 local function findProps()
 	local map = workspace:WaitForChild("RobloxTest_Map")
-	for id, d in AnomalyData.Items do
+	local wanted = table.clone(AnomalyData.Items)
+	for id, d in AnomalyData.Lights do wanted[id] = d end
+	for id, d in wanted do
 		local judge = map.JudgeTargets:FindFirstChild("JT_" .. InspectionCatalog.Find(id).TargetId)
 		local best, bestD = nil, PROP_SEARCH_STUDS
 		if judge then
-			for _, p in workspace:GetPartBoundsInRadius(judge.Position, PROP_SEARCH_STUDS) do
-				local dist = (p.Position - judge.Position).Magnitude
-				if p:IsA("MeshPart") and string.find(p.Name, d.Mesh, 1, true) and dist < bestD then
-					best, bestD = p, dist
+			local at = d.PropAt or judge.Position
+			for _, p in map:GetDescendants() do -- 공간 조회는 CanQuery가 꺼진 메시(화장실 거울)를 못 찾는다
+				if p:IsA("MeshPart") and string.find(p.Name, d.Mesh, 1, true) then
+					local dist = (p.Position - at).Magnitude
+					if dist < bestD then best, bestD = p, dist end
 				end
 			end
 		end
@@ -52,25 +58,44 @@ local function findProps()
 end
 
 local function push(player, e)
-	local list = {}
+	local list, glows = {}, {}
 	for id, look in e.looks do
-		local part = props[id].part
-		table.insert(list, { folder = part.Parent.Name, name = part.Name, at = part.Position, to = look.to, rope = look.rope })
+		if look.to then
+			local part = props[id].part
+			table.insert(list, { folder = part.Parent.Name, name = part.Name, at = part.Position, to = look.to, size = look.size, rope = look.rope })
+		end
+		if look.glow then table.insert(glows, look.glow) end
 	end
 	hudRemote:FireClient(player, "props", list)
+	hudRemote:FireClient(player, "glows", glows)
 end
 
 local function remove(player, e, id)
 	local look = e.looks[id]
 	if not look then return end
 	e.looks[id] = nil
+	if not look.box then return end -- [빛]은 소품과 점검 기준점이 제자리다
 	SensorService.RemoveRuntimeTarget(look.box)
 	SensorService.SetHidden(player, props[id].part, false)
 	SensorService.SetHidden(player, props[id].judge, false)
 end
 
+local function buildLight(player, e, id, band)
+	local look = AnomalyLights.Look(id, band, random:NextNumber(0, 100))
+	local part = props[id].part
+	remove(player, e, id)
+	local made = { band = band, glow = look.glow }
+	if look.rolled then
+		made.to = CFrame.new(look.rolled.At) * part.CFrame.Rotation
+		made.size = Vector3.new(part.Size.X, look.rolled.Height, part.Size.Z)
+	end
+	e.looks[id] = made
+	return true
+end
+
 local function build(player, e, id, band)
 	local prop = props[id]
+	if prop and AnomalyLights.Has(id) then return buildLight(player, e, id, band) end
 	local place = prop and e.places:Pick(id, e.run.Day, band)
 	if not place then return false end
 	remove(player, e, id)
@@ -94,7 +119,7 @@ local function onPlan(player, e, plan)
 	e.plan = plan
 	clear(player, e)
 	for _, row in plan.Assignments do
-		if not row.IsAnomaly or not AnomalyData.Items[row.Id] then continue end
+		if not row.IsAnomaly or not (AnomalyData.Items[row.Id] or AnomalyLights.Has(row.Id)) then continue end
 		if AnomalyData.LiveTamper and row.IsLate then
 			table.insert(e.pending, row)
 		else
@@ -144,7 +169,6 @@ end
 
 function InspectionAnomalyService.Start()
 	findProps()
-	local random = Random.new()
 	NightService.RunCreated:Connect(function(player, run)
 		entries[player] = {
 			run = run,

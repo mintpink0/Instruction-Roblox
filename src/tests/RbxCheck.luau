@@ -213,7 +213,7 @@ return function()
 	need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", "Direction") -- 없으면 DirectionService·Controller가 멈춘다
 	for _, n in { "ContractSigned", "ClockInCancel", "ClockInComplete" } do need(shared and shared:FindFirstChild("Remotes"), "Shared.Remotes", n) end -- 없으면 ContractService가 멈추고 뒤의 DevService도 시작하지 못한다
 	need(shared, "Shared", "ClockInState")
-	for _, n in { "DirectionRuntime", "DirectionLocal", "MovedProps" } do -- 연출이 런타임에만 만드는 폴더: 플레이스에 남으면 안 된다
+	for _, n in { "DirectionRuntime", "DirectionLocal", "MovedProps", "OddLights" } do -- 연출이 런타임에만 만드는 폴더: 플레이스에 남으면 안 된다
 		if not game:GetService("RunService"):IsRunning() and workspace:FindFirstChild(n) then table.insert(missing, "남은 연출 폴더 workspace." .. n) end
 	end
 	need(ServerScriptService, "ServerScriptService", "Main")
