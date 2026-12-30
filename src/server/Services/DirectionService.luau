@@ -754,18 +754,19 @@ local function onTreeStare(player, st)
 end
 
 -- GuardRoomCamp.Update: 자리를 알리고, 단계가 바뀌면 보내고, 끝까지 남으면 붙잡는다.
--- 임시: 유니티의 「붙잡힘·넘어짐 연출 중」(CaptureDirector.IsPlaying)은 서버가 모른다 — 넘어진 동안에도 시간이 쌓인다.
+-- 붙잡힘 연출·재시작 카드 중(run.CaptureScene)에는 경비실에 있지 않은 것으로 본다(그동안 시간이 쌓이지 않게).
 local function sampleCamp(player, st, feet)
 	local run, box = st.run, spaceBox(Space.SecurityRoom)
 	if not box then
 		return
 	end
+	local busy = run.CaptureScene
 	local point = feet + UP * S(0.5)
 	local d, h = point - box.Center, box.Size / 2
 	local gap = Vector3.new(math.max(0, math.abs(d.X) - h.X), math.max(0, math.abs(d.Y) - h.Y), math.max(0, math.abs(d.Z) - h.Z))
-	run:SetCampPresence(gap.Magnitude == 0, UnityFrame.ToMeters(gap.Magnitude) >= CAMP_FAR_METERS)
+	run:SetCampPresence(gap.Magnitude == 0 and not busy, not busy and UnityFrame.ToMeters(gap.Magnitude) >= CAMP_FAR_METERS)
 	if run:ConsumeCampCapture() then
-		if run:IsCaptured() then
+		if busy or run:IsCaptured() then
 			run:DeferCampCapture()
 		else
 			print("[연출] 경비실에 너무 오래 — 붙잡힘")
@@ -776,7 +777,7 @@ local function sampleCamp(player, st, feet)
 	if st.campCapturing then
 		return
 	end
-	local want = run:IsCaptured() and GuardRoomLoiter.Stage.None or run:CampStage()
+	local want = (busy or run:IsCaptured()) and GuardRoomLoiter.Stage.None or run:CampStage()
 	if want ~= (st.campShown or GuardRoomLoiter.Stage.None) then
 		st.campShown = want
 		send(player, "camp", { stage = want, center = box.Center, size = box.Size })

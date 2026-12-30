@@ -5,7 +5,7 @@
 	  04:00(ShiftEnd)에 닿으면 RequestEndNight. 재시작이 되면 결과의 StartMinute로 시계를 되돌린다.
 	- 신호: 센서가 낸 모든 판정 신호를 그 플레이어의 NightRun:Send로 넘긴다(공간 진입은 NoteSpace도). 매 프레임 NightRun:Tick(dt)(P3-3a 수칙 판정).
 - 기준점: run.AnchorProvider = 센서의 PointOf(stud) → 유니티 m(UnityFrame). 없는 기준점은 nil.
-	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 연출·붙잡힘 연출·결과창·일시정지 반영.
+	- 밤 편성(NightRun.Program)은 NightRun이 밤 시작에 만든다(P3-2). 아직 없음(뒤 단계): 조우 연출·결과창·일시정지 반영.
 	- 조우 시점(P5-2): 씬 고정 연출 자리를 StagePoints(유니티 m)에 적고, 디렉터의 연출 알림은 서버 출력에만 적는다(연출은 아직 없다).
 	- 점검 순차 지시: 여기서 켠다(InspectionDripEnabled). 시작 붙듦 동안(NightRun:ClockHeld)은 밤 시계를 누산하지 않는다.
 	- 근무 지시: 여기서 켠다(DutiesEnabled). 수칙 목록·하루 요약은 Remotes.NightHud("rules"·"summary")로 보낸다.
@@ -15,6 +15,7 @@
 	- "night" {day, minute, live, busy, intro}: 태블릿을 보일지와 시계, 주요 연출 중인지(확대를 푼다). 바뀔 때만 보낸다.
 	  intro = 1일차 태블릿 안내의 번호(TabletIntroHold가 시계를 붙드는 동안만).
 	- "glyphs" 글자 수: 태블릿 글자가 잠깐 깨진다(TabletGlyphs). 신뢰 값은 보내지 않는다.
+	- "capture" {phase, …}: 붙잡힘 연출의 단계(CaptureFlow). 도는 동안 밤 시계는 멈춘다. 클라가 보내는 것은 "captureSkip"(카드 넘기기)뿐이다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
 	외부 API: Start, RunOf(player), TabletOf(player), Begin(player, day, seed?), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
@@ -34,6 +35,7 @@ local DaySummary = require(Core.DaySummary)
 local NightRun = require(ServerScriptService.Core.NightRun)
 local NightClockTracker = require(ServerScriptService.Core.NightClockTracker)
 local TabletMessages = require(ServerScriptService.Core.TabletMessages)
+local CaptureFlow = require(ServerScriptService.Core.CaptureFlow)
 local TabletIntroHold = require(ServerScriptService.Core.TabletIntroHold)
 local TabletGlyphs = require(ServerScriptService.Core.TabletGlyphs)
 local TensionDirector = require(ServerScriptService.Core.TensionDirector)
@@ -49,7 +51,7 @@ local K = Vocabulary.SignalKind
 local NightService = {}
 NightService.RunCreated = require(Core.Signal).new() -- (player, run) 플레이어의 NightRun을 처음 만들었을 때(DirectionService)
 
-local runs = {} -- player -> { run, real = 실시간 초, day, tablet = 태블릿 문자함, tracker = 정시 추적기, intro = 1일차 안내, glyphs = 글자 깨짐 }
+local runs = {} -- player -> { run, real = 실시간 초, day, tablet = 태블릿 문자함, tracker = 정시 추적기, intro = 1일차 안내, glyphs = 글자 깨짐, capture = 붙잡힘 연출 }
 local hudRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("NightHud")
 
 function NightService.RunOf(player)
@@ -73,7 +75,7 @@ end
 
 -- 태블릿이 보일지(밤이 열려 있고 붙잡히지 않음)와 문서 머리·시계에 쓸 일차와 분. 바뀔 때만 보낸다.
 local function pushNight(player, e)
-	local live = e.run:IsNightActive() and not e.run:IsCaptured()
+	local live = e.run:IsNightActive() and not e.run:IsCaptured() and not e.run.CaptureScene
 	local busy = live and e.run:DirectorBusy()
 	local minute = minuteOf(e)
 	local intro = if live and e.intro.Active then e.intro.Serial else nil
@@ -129,6 +131,10 @@ function NightService.Begin(player, day, seed)
 		e.tablet = tablet
 		e.intro = TabletIntroHold.new(run)
 		e.glyphs = TabletGlyphs.new(math.random)
+		e.capture = CaptureFlow.new(run, function() return NightService.Restart(player) end, function(payload)
+			hudRemote:FireClient(player, "capture", payload)
+		end)
+		run.Bus.Captured:Connect(function(axis) e.capture:Begin(axis) end)
 		tablet.Changed:Connect(function() pushTablet(player, tablet) end)
 		tablet.Effect:Connect(function(effect) hudRemote:FireClient(player, "tabletFx", effect) end)
 		run.Bus.NightRestarted:Connect(function() pushRules(player, run) end)
@@ -145,6 +151,7 @@ function NightService.Begin(player, day, seed)
 	end
 	e.day =math.max(1, math.floor(day))
 	e.real = 0
+	e.capture:Cancel() -- 결근 뒤 남은 암전도 걷는다
 	e.tablet:Clear() -- 지난 밤의 문자를 비운다
 	e.tracker:Reset(0)
 	BatteryService.CancelSwap(player) -- 지난 밤에 갈던 배터리가 새 밤에서 끝나지 않게
@@ -164,7 +171,7 @@ function NightService.End(player)
 	return e ~= nil and e.run:RequestEndNight()
 end
 
--- 붙잡힌 밤을 다시 시작(개발자 모드). 센서 기억을 비우고 시계를 StartMinute로 되돌린다.
+-- 붙잡힌 밤을 다시 시작(CaptureFlow의 암전 동안, 또는 개발자 모드). 센서 기억을 비우고 시계를 StartMinute로 되돌린다.
 function NightService.Restart(player)
 	local e = runs[player]
 	if not e then return nil end
@@ -282,14 +289,20 @@ function NightService.Start()
 		end
 	end)
 
+	hudRemote.OnServerEvent:Connect(function(player, kind)
+		local e = runs[player]
+		if e and kind == "captureSkip" then e.capture:Skip() end
+	end)
+
 	RunService.Heartbeat:Connect(function(dt)
 		for player, e in pairs(runs) do
 			local run = e.run
 			e.intro:Tick(dt, SensorService.PacketAge(player))
+			e.capture:Tick(dt)
 			if run:IsNightActive() and not run:IsCaptured() then
 				e.tracker:Advance(minuteOf(e))
 				run:Tick(dt)
-				if not run:ClockHeld() then e.real += dt end
+				if not run:ClockHeld() and not run.CaptureScene then e.real += dt end
 				if minuteOf(e) >= NightClock.ShiftEnd then
 					run:RequestEndNight()
 				end

@@ -13,7 +13,7 @@
 > **확인:** 순수 계산은 테스트로 남기고 `RunAllTests`에 넣는다. 끝나면 「남은 포팅 과제」의 그 줄을 `완료(버전)`로 바꾼다.
 > **의존:** 줄 끝 「앞 단계」가 하나라도 `[x]`가 아니면 `[!] 앞 단계 <ID> 막힘`으로 막고 끝낸다. 한 번에 다 못 하면 된 데까지 검사·저장하고, 남은 것을 「남은 포팅 과제」에 적은 뒤 `[x]`로 한다.
 
-- [ ] PT1 붙잡힘 → 재시작 흐름 — 지금은 붙잡히면 개발 명령 `restart`로만 다시 시작된다. 정본 `_Game/Flow/Capture/CaptureDirector.cs`(공용 틀)·`CaptureCardLook.cs`, 서버 `NightRun:RestartAfterCapture`·`NightService.Restart`. 붙잡히면 소리 끊김 → 정적·암전 → 카드(일차와 시각, 그 밤 그 축을 올린 항목 이름) → 넘기면 재시작 → 출근 자리. 재시작 한도를 넘으면 결근 요약으로 간다. 서버가 순서를 쥐고, 클라의 넘기기 신호는 붙잡힌 동안 한 번만 받는다. 연출 중임을 서버가 알게 해 `DirectionService` 757행의 「임시」를 바로잡는다. 축별 처형 장면(`CaptureDirector.Scene.cs`)은 하지 않는다. 확인: 세 축 각각 붙잡힘, 02:16 앞과 뒤, 경비실 버티기 붙잡힘, 한도 초과, 개발 명령 `restart`가 전처럼 되는지, 재시작 뒤 연출이 남지 않는지.
+- [x] PT1 붙잡힘 → 재시작 흐름 — 지금은 붙잡히면 개발 명령 `restart`로만 다시 시작된다. 정본 `_Game/Flow/Capture/CaptureDirector.cs`(공용 틀)·`CaptureCardLook.cs`, 서버 `NightRun:RestartAfterCapture`·`NightService.Restart`. 붙잡히면 소리 끊김 → 정적·암전 → 카드(일차와 시각, 그 밤 그 축을 올린 항목 이름) → 넘기면 재시작 → 출근 자리. 재시작 한도를 넘으면 결근 요약으로 간다. 서버가 순서를 쥐고, 클라의 넘기기 신호는 붙잡힌 동안 한 번만 받는다. 연출 중임을 서버가 알게 해 `DirectionService` 757행의 「임시」를 바로잡는다. 축별 처형 장면(`CaptureDirector.Scene.cs`)은 하지 않는다. 확인: 세 축 각각 붙잡힘, 02:16 앞과 뒤, 경비실 버티기 붙잡힘, 한도 초과, 개발 명령 `restart`가 전처럼 되는지, 재시작 뒤 연출이 남지 않는지.
 - [ ] PT2 밤 끝 → 결과 → 다음 날 — 지금은 밤이 끝나면 임시 요약만 뜨고 다음 날로 넘어가지 않는다(`NightDay` 속성을 올리는 곳이 없음). 정본 `3.2 Programmer_Kim/02 Scripts/GameFlow/`(`PlayResultRouter`·`GameSession`·`DayResult`·`DayIntro`)·`Result/`, `_Game/Flow/NightDutyResultMapper.cs`, `Presentation/ResultInspectionNotes.cs`. 결과 화면(말만, 수치 없음, 점검 결과 칸 포함) → 넘기기 → 다음 일차 소개 → 다음 밤 시작. 5일차 뒤와 결근 뒤에 어디로 가는지도 유니티 코드대로 한다(메인 화면이 없으면 계약서로 돌아가는 데까지). 넘기기 신호는 서버가 밤이 닫힌 상태에서 한 번만 받는다. 확인: 1 → 2 → 3일차를 개발 명령 없이 이어서, 결근, 5일차 뒤, 회차 단위 기록이 유니티처럼 유지·초기화되는지.
 - [ ] PT3 점검 이상 연출 ① 바탕과 [옮김] — 지금은 점검 항목이 이상이어도 화면에 아무 변화가 없어 플레이어가 구별할 수 없다. 정본 `_Game/Flow/Presentation/InspectionAnomalies.cs`·`InspectionAnomalyPropsSO.cs`, `Scripts/Inspection/AnomalyLook.cs`(DT Fx 420601~420606). 먼저 지금 쓰는 점검 항목 전부를 표로 만든다(항목·이상 틀·유니티 연출·Roblox에서 가능한지)(`night/notes/PT3.md`). 바탕: 밤 시작에 이상인 항목의 연출을 세우고, 새 밤에 되돌리며, 재시작 때는 그대로 둔다. 항목: S-1 인체 모형 회전, C-1 화분 옮김, L-1 의자 빠짐. 점검 기준점이 소품을 따라가는지는 유니티 코드대로. 소리·CCTV로만 알 수 있는 항목은 구현하지 말고 「보류 목록」에 적는다. 확인: 항목마다 정상·이상, 구간 1과 4, 새 밤·재시작 뒤 자리. 사진은 항목마다 정상·이상 1장씩.
 - [ ] PT4 점검 이상 연출 ② [빛] — H-1 압력계, C-2 책상 램프, S-2 현미경, T-3 거울 위 형광등, L-2 블라인드와 달빛. 정본과 바탕은 PT3과 같다. 후광 링이 있는 항목과 없는 항목을 유니티 코드대로 나눈다. 소등·깜빡임 연출과 겹칠 때 원래 값으로 돌아오는지(`Orig*` 속성), 등이 벽 너머로 새지 않는지 본다. 사진은 항목마다 정상·이상 1장씩. 앞 단계: PT3
@@ -82,13 +82,14 @@
 
 ## 보류 목록 (직접 결정·확인할 것)
 (`- <단계ID> — 무엇을, 왜 확인이 필요한지, 권하는 답`. 보고서 맨 위에 그대로 실린다)
+- PT1 — 재시작 카드의 「YOU DIED」 로고와 배경 그림(유니티 `HUD_Death_Design`의 `Txt_Death`·`Backgrond`)을 올릴지. 업로드 승인이 필요하다. 권하는 답: 다른 화면 그림을 올릴 때 함께 올린다. 지금은 글자로 대신한다.
 - 맵 조명 2부 — 1부(재임포트)를 저장한 뒤에 시작하기로 정해져 있다. 그 전에는 단계로 만들지 않는다.
 
 ## 남은 포팅 과제 (PLAN이 1순위로 고른다)
 (2026-12-31에 문서와 `src`, 유니티 클래스 목록을 대조해 만든 표. `src`에 이름이 없는 것을 미이식으로 봤다. 위에서부터 고른다)
 | 과제 | 상태 |
 |---|---|
-| 붙잡힘 재시작 흐름 · 결과와 다음 날 | PT1 · PT2 |
+| 붙잡힘 재시작 흐름 · 결과와 다음 날 | PT1 완료(v194) · PT2 |
 | 점검 이상 연출 | PT3 · PT4 · PT5 |
 | 출근 시선 · 저절로 열리는 문 | PT6 |
 | 과학실 모형 · 노란 얼굴 접근 | PT7 · PT8 |
@@ -109,6 +110,7 @@
 - G1~G3·B4u | 현관 나무·교실 소년·교탁 옆 사람, 1·3·4일차 이어 돌리기 | 밤 종료·재시작 뒤 남는 것 | `night/notes/B4u.md`
 - TB1~TB6·B4v~B4x | 태블릿, 1~5일차 밤 흐름 | 문자·알람·재시작·자동 연출 | `night/notes/B4v.md`·`B4w.md`·`B4x.md`
 - L1·L2·B4q | 손전등이 벽·문을 뚫는 빛 | 벽 종류별 밝기 차 | `night/notes/L2.md`·`B4q.md`
+- PT1 | 붙잡힘 → 재시작·결근 | 세 축, 02:16 앞뒤, 버티기, 한도 초과, Dev `restart`, 조우 중 붙잡힘 | 고침 1건(결근 화면에 카드가 남음)
 
 ## 기준선
 - **복사본 v35(2026-12-24, K9 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 779, Program 380, Battery 378, Paradox 529), 서버·클라 콘솔 오류 0.
@@ -124,9 +126,15 @@
 - **메인 v190(2026-12-30, TB5 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 13종 실패 0(Tablet 35 → 53, 나머지는 v189와 같음), 서버·클라 콘솔 오류 0.
 - **메인 v191(2026-12-30, TB6 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 13종 실패 0(Core 195 → 199, Inspection 233 → 238, Tablet 53 → 77, 나머지는 v190과 같음), 서버·클라 콘솔 오류 0.
 - **메인 v192(2026-12-30, B4y 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 13종 실패 0(개수는 v191과 같음), 서버·클라 콘솔 오류 0. `idle Loop 위에 숨이 더해짐`의 가끔 나는 실패는 고쳤다(300번 실패 0). 이제 DirectionFx가 실패하면 이름을 보고 새 문제로 다룬다.
+- **메인 v194(2026-12-31, PT1 뒤, v193 위에 저장):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 14종 실패 0(Sensor 63, Core 201, Inspection 238, Program 380, FinalRule 169, Duty 99, Tension 2566, DirectionFx 820, Camp 85, Body 45, Paradox 529, Battery 378, Tablet 77, 새 Capture 67), 서버·클라 콘솔 오류 0.
 - 저장하는 단계는 끝에 새 버전 한 줄을 여기에 더하고, 다음 단계는 가장 아래 줄과 비교한다.
 
 ## 인계 메모
+- **PT1(2026-12-31) → PT2:** 메인 v194로 저장했다. 편집 모드이고 임시 인스턴스는 없다. 흐름과 잰 값은 `night/notes/PT1.md`.
+- PT1 → PT2: 결근 뒤에는 축이 100인 채라 새 밤이 바로 닫힌다. 유니티 `NightRun.EndAsAbsent`(축 낮추기·신뢰와 경고 되돌리기·`NightRestarted` Absent)를 옮겨야 다음 날로 갈 수 있다(노트 4절).
+- PT1 → PT2: 결근의 암전은 클라 `CaptureCard`(DisplayOrder 10)로 남고 `ClientState.Caught`도 켜져 있다. `NightService.Begin`이 `e.capture:Cancel()`로 걷는다. 하루 요약(19)은 그 위에 보인다.
+- PT1 → PT9: 붙잡힘 연출 중인지는 서버 `run.CaptureScene`으로 본다. 피날레 위반은 유니티처럼 재시작과 카드가 없는 길(`PlayFinaleCapture`)이 따로 필요하다.
+- PT1: `CanvasGroup`은 완전히 투명해도 지난 그림이 남을 때가 있다. `Visible`도 같이 끈다.
 - **B4y(2026-12-30) → 다음:** 메인 v192로 저장했다. 바뀐 것은 `src/tests/DirectionFxTests.luau`뿐이고 게임 코드는 그대로다. 편집 모드이고 임시 인스턴스는 없다. 값은 `night/notes/B4y.md`.
 - B4y: `DirectionFxTests` 300번은 약 2분 걸린다. `task.spawn`으로 돌리고 `_G`에 적은 값을 읽는다.
 - **B4x(2026-12-30) → B4y:** 코드와 저장본은 바꾸지 않았다(메인 v191 그대로). 편집 모드이고 임시 인스턴스는 없다. 값은 `night/notes/B4x.md`.
@@ -296,8 +304,15 @@
 - **B4y(2026-12-30, 테스트):** 가끔 실패하던 `idle Loop 위에 숨이 더해짐`은 테스트가 한 순간만 재서 생긴 것이었다(숨이 0을 지날 때 2000번 중 75번 실패). 5번 재게 고쳤고 기준값은 그대로다. 게임 코드 버그 아님.
   - 확인: 묶음 300번 실패 0, 숨을 뺀 대역 20번은 모두 숨 없음으로 판정(같은 절차의 임시 코드로 잼). 편집 rbx_check 실패 0/경고 2, `RunAllTests` 13종 실패 0, 콘솔 오류 0.
   - 저장: 메인 v192.
+- **PT1(2026-12-31):** 붙잡히면 흔들림 → 소리 끊김·암전 → 재시작 → 카드 → 출근 자리로 저절로 이어짐(`Core/CaptureFlow`, 클라 `CaptureController`). 한도를 넘으면 암전 위에 결근 요약. 연출 중에는 시계·배터리·경비실 체류 시간이 멈춤.
+  - 확인: 세 축, 02:16 앞뒤, 경비실 버티기, 한도 초과, 개발 명령 `restart`, 소년 조우 중 붙잡힘을 Play에서 봄. rbx_check 실패 0/경고 2 · RunAllTests 14종 실패 0. 실제 키로 카드를 넘기는 것은 사람 확인.
+  - 저장: 메인 v194.
 
 ## 결정 기록
+- **PT1:** 카드에 「축을 올린 항목 이름」을 넣지 않았다. 지금 유니티 코드가 숨기고(64차), 경비실 버티기일 때만 한 줄을 띄운다(104차).
+- **PT1:** 같은 축 세 번째부터 흔들림을 건너뛰는 유니티 동작은 뺐다(단계 줄의 「넘기기는 한 번만」을 따름).
+- **PT1:** 카드 자료는 유니티 저장소의 새 스크립트 `Builds/RobloxTest/tools/capture_payload.py`가 소스에서 뽑아 `Shared/CaptureData`로 만든다. `README_tools.md`에 1줄 더했다(야간 커밋에는 들어가지 않는다).
+- **PT1:** 임시 스크립트 `night/pt1_edit.py`·`pt1_fix.py`·`pt1_docs.py`가 남아 있다(삭제 금지라 지우지 않음).
 - **B4x:** 첫 시도가 끊기며 남긴 Play와 세션 기록의 값을 이어받고, 두 밤을 처음부터 다시 돌리지 않았다.
 - **B4w:** 3일차를 다시 볼 때 같은 쌍이 또 편성되도록 시험용으로 회차 기록(`_unavoidableInRun`)을 비웠다. 재입실 금지 때의 스크롤 차이는 고치지 않고 적기만 했다(사용자가 정함).
 - **B4v:** 재시작 뒤 알람 개수는 유니티와 같은 식이라 버그로 치지 않았다. 남은 안 읽은 수로 바꿀지는 사용자가 정한다.
@@ -346,6 +361,9 @@
 - B4q night/shots/B4q_5_door42_on.jpg — 문 42를 닫고 비췄을 때 문 너머 계단 앞(같은 조건)
 - B4v night/shots/B4v_1_zoom_messages_day4.jpg — 4일차 03:07, 메시지 탭을 확대한 모습. 답장·지시·정시 문자와 취소선이 최신순으로 보임(DevLight 끔)
 - B4w night/shots/B4w_1_unavoidable_message_day3.jpg — 3일차 00:00 재시작 뒤 경비실에서 메시지 탭을 확대한 모습. 회피 불가 문자(00:25)와 정시(01:00)가 남아 있음(DevLight 끔)
+- PT1 night/shots/PT1_1_restart_card.jpg — 경비실 버티기로 붙잡힌 뒤의 재시작 카드(3일차, DevLight 끔)
+- PT1 night/shots/PT1_2_absent_before.jpg — 고치기 전: 결근 요약 뒤에 지난 카드가 비쳐 보임(DevLight 끔)
+- PT1 night/shots/PT1_3_absent_after.jpg — 고친 뒤: 암전 위에 결근 요약만 보임(4일차, DevLight 끔)
 
 ## 인스턴스 변경
 - 2026-12-30 L2(메인 v183): `Workspace.LightBlockers` 폴더에 `Blocker` 파트 645개 추가. `PlaceSteps`의 `lightblockers` 단계로 만듦.

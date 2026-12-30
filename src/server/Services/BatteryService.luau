@@ -39,7 +39,7 @@ end
 
 local function live(player)
 	local run = runs[player]
-	return run ~= nil and run:IsNightActive() and not run:IsCaptured()
+	return run ~= nil and run:IsNightActive() and not run:IsCaptured() and not run.CaptureScene -- 재시작 카드가 떠 있는 동안에도 닳지 않는다
 end
 
 local function notice(player, text)

@@ -74,6 +74,7 @@ function NightRun.new(player, seed)
 		InspectionDripEnabled = false, -- 점검 순차 지시. 게임 구동기(NightService)가 켠다. 꺼져 있으면 전 항목이 지시된 상태
 		Orders = nil,                -- 오늘의 점검 지시기(InspectionDispatcher). 순차 지시가 꺼져 있으면 nil
 		ShiftStarted = false,        -- 경비실을 나섰거나 붙듦 상한이 지났다
+		CaptureScene = false,        -- 붙잡힘 연출·재시작 카드가 도는 중(CaptureFlow가 쓴다). 재시작 뒤에도 카드가 걷힐 때까지 참
 		StartHoldPinned = false,     -- 시작 붙듦을 ReleaseStartHold까지 잡아 두는 중(1일차 태블릿 안내)
 		_startHoldSeconds = 0,
 		_nightOpen = false,
