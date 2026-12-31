@@ -15,7 +15,7 @@
 	  intro = 1일차 태블릿 안내의 번호(TabletIntroHold가 시계를 붙드는 동안만).
 	- "glyphs" 글자 수: 태블릿 글자가 잠깐 깨진다(TabletGlyphs). 신뢰 값은 보내지 않는다.
 	- "capture" {phase, …}: 붙잡힘 연출의 단계(CaptureFlow). 도는 동안 밤 시계는 멈춘다. 클라는 "captureSkip"(카드 넘기기)을 보낸다.
-	- "result" {phase, …}: 밤이 정산된 뒤의 근무 일지와 일차 소개(ResultFlow). 클라는 "resultNext"(확인)를 보낸다.
+	- "result" {phase, …}: 밤이 정산된 뒤의 근무 일지와 일차 소개, 피날레 뒤의 엔딩 크레딧(ResultFlow). 클라는 "resultNext"(확인·넘기기)를 보낸다.
 	  확인하면 다음 일차의 밤을 열고, 마지막 날이면 새 회차로 비우고 계약서 방에서 다시 태어난다(유니티의 메인 화면 자리).
 	- "finale" {phase}: 5일차 피날레의 단계(FinaleFlow). 도는 동안 밤 시계는 멈춘다. 클라는 "finaleChecked"(메시지란을 봄)와 "finaleSight" 참·거짓(창밖 남자가 보임)을 보낸다.
 	- "props": 점검 이상으로 내 화면에서만 옮겨 놓은 소품 목록. "glows": 내 화면에만 켜지는 약한 빛 목록. 보내는 곳은 InspectionAnomalyService.
@@ -146,7 +146,13 @@ function NightService.Begin(player, day, seed)
 		end, function()
 			NightService.PlaceAtStart(player)
 			SensorService.NoteTeleport(player)
-		end, e.capture, Random.new())
+		end, e.capture, Random.new(), {
+			Wipe = function()
+				tablet:Clear()
+				pushRules(player, run)
+			end,
+			AddColored = function(text, color) tablet:AddColored(text, color) end,
+		})
 		e.result = ResultFlow.new(function(nextDay) NightService.BeginDay(player, nextDay) end, function() leaveToContract(player) end, function(payload)
 			hudRemote:FireClient(player, "result", payload)
 		end)
@@ -157,7 +163,7 @@ function NightService.Begin(player, day, seed)
 		e.tracker.HourStruck:Connect(function(hour)
 			if not run.Finale.Active then tablet:NoteHour(hour) end
 		end)
-		run.Bus.DayEnded:Connect(function(summary) e.result:Begin(summary) end)
+		run.Bus.DayEnded:Connect(function(summary) e.result:Begin(summary, run.LastFinaleEnding) end)
 		run.Bus.DirectionEmitted:Connect(function(ev)
 			print(("[연출] %s %s %s"):format(player.Name, NightClock.Clock(math.max(0, run:NightMinute())), TensionDirector.DescribeEvent(ev)))
 		end)
@@ -203,9 +209,10 @@ function NightService.StartNewRun(player)
 end
 
 -- 근무가 끝났다(04:00 또는 경비실 전화). 5일차는 정산하지 않고 피날레로 간다 — 피날레가 끝에 정산한다.
+-- 피날레가 전화 퇴근을 기다리는 중이면 그 퇴근이다.
 function NightService.EndShift(player)
 	local e = runs[player]
-	return e ~= nil and (e.finale:Begin() or e.run:RequestEndNight())
+	return e ~= nil and (e.finale:Checkout() or e.finale:Begin() or e.run:RequestEndNight())
 end
 
 -- 그 플레이어의 피날레 순서(FinaleFlow).

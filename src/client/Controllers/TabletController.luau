@@ -28,6 +28,7 @@ local Shared = ReplicatedStorage.Shared
 local BatteryRules = require(Shared.Config.BatteryRules)
 local ClientState = require(Shared.ClientState)
 local DirectionSounds = require(Shared.DirectionSounds)
+local FinaleData = require(Shared.FinaleData)
 local DaySummary = require(Shared.Core.DaySummary)
 local NightClock = require(Shared.Core.NightClock)
 local TabletData = require(Shared.TabletData)
@@ -246,7 +247,8 @@ local function buildMessages()
 			-- 여러 줄 본문은 줄마다 따로 긋는다
 			table.insert(lines, if l.done then "<s>" .. text:gsub("\n", "</s>\n<s>") .. "</s>" else text)
 		end
-		table.insert(rows, tinted(TabletData.Colors.MessageTime, NightClock.Clock(m.t)) .. "  " .. table.concat(lines, "\n"))
+		local content = table.concat(lines, "\n")
+		table.insert(rows, tinted(TabletData.Colors.MessageTime, NightClock.Clock(m.t)) .. "  " .. (if m.c then tinted(m.c, content) else content))
 	end
 	return table.concat(rows, "\n\n")
 end
@@ -307,8 +309,10 @@ local function render()
 	measure()
 end
 
+local pinned = false -- 메시지 탭과 확대를 고정했는지(TabletDocument.LockTab · TabletZoom.ForceZoom)
+
 function TabletController.SetTab(value)
-	if tab == value then return end
+	if tab == value or pinned then return end
 	tab = value
 	scrollLine = 0
 	if tab == "messages" then unread = {} end
@@ -636,8 +640,30 @@ end
 
 -- 확대 ↔ 든 상태. 주요 연출 중에는 확대하지 않는다.
 function TabletController.PressZoom()
-	if not shown or ClientState.Get("Paused") or (night.busy and not zoomWanted) then return end
+	if not shown or pinned or ClientState.Get("Paused") or (night.busy and not zoomWanted) then return end
 	setZoom(not zoomWanted)
+end
+
+-- 메시지 탭·확대로 고정한다. 풀어도 확대는 그대로다(우클릭으로 내린다).
+function TabletController.Pin(on)
+	if on then TabletController.SetTab("messages") end
+	pinned = on
+end
+
+local shake = 0
+
+-- 손 떨림 세기(0 = 없음, 1 = 기본). 확대 중에도 떤다.
+function TabletController.SetShake(amount)
+	shake = amount
+end
+
+-- 떨림을 유니티 축의 자리(m)와 회전(도)으로 돌려준다(TabletZoom.ApplyShake).
+local function handShake()
+	if shake <= 0 then return Vector3.zero, Vector3.zero end
+	local t = os.clock() * FinaleData.HandShakeSpeed
+	local function noise(a, b) return math.clamp(math.noise(a, b) * 2, -1, 1) end
+	local x, y, z = noise(t, 0.37), noise(0.71, t), noise(t * 0.8, 5.3)
+	return Vector3.new(x, y * 0.7, 0) * FinaleData.HandShakePosition * shake, Vector3.new(y * 0.6, x * 0.4, z) * FinaleData.HandShakeRotation * shake
 end
 
 -- 화면 판이 화면의 Fill만큼(세로·가로 중 먼저 닿는 쪽) 차지하는 카메라 거리(stud).
@@ -703,7 +729,7 @@ end
 
 local offset = CFrame.identity -- 지금 흔들림(일시정지 중에는 그대로 둔다)
 local offsetShift = Vector3.zero
-local buzzShift, buzzTurn = Vector3.zero, CFrame.identity -- 알람 떨림. 확대 중에도 떤다
+local buzzShift, buzzTurn = Vector3.zero, CFrame.identity -- 알람 떨림과 손 떨림. 확대 중에도 떤다
 
 -- 유니티 축의 자리(m)와 회전(도) → Roblox
 local function toRoblox(shift, turn)
@@ -729,7 +755,11 @@ local function wantShown()
 end
 
 local function stepZoom(dt)
-	if night.busy and zoomWanted then setZoom(false) end
+	if pinned then
+		if not zoomWanted then setZoom(true) end
+	elseif night.busy and zoomWanted then
+		setZoom(false)
+	end
 	local target = if zoomWanted then 1 else 0
 	if zoomBlend == target then return end
 	zoomBlend, zoomVelocity = TweenService:SmoothDamp(zoomBlend, target, zoomVelocity, math.max(0.02, TabletData.Zoom.ZoomSeconds * 0.45), math.huge, dt)
@@ -749,7 +779,7 @@ local function update(dt)
 		ClientState.Set("TabletZoomAmount", 0)
 		model.Parent = if want then camera else nil
 		if want then
-			tab, scrollLine = TAB_ORDER[1], 0
+			tab, scrollLine = if pinned then tab else TAB_ORDER[1], 0
 			lastLook, lastEye = nil, nil
 			render()
 		else
@@ -769,7 +799,9 @@ local function update(dt)
 		else
 			offsetShift, offset = toRoblox(sway(camera.CFrame, dt))
 		end
-		buzzShift, buzzTurn = toRoblox(stepAlarm(dt))
+		local alarmShift, alarmTurn = stepAlarm(dt)
+		local handShift, handTurn = handShake()
+		buzzShift, buzzTurn = toRoblox(alarmShift + handShift, alarmTurn + handTurn)
 		stepGlitch(dt)
 	end
 	local held = TabletData.Pose.Held

@@ -1,7 +1,8 @@
--- 5일차 피날레의 순서(유니티 FinaleDirector의 Begin ~ 결말 직전). 판정은 FinaleWatch가 하고, 여기는 순서와 시간만 쥔다. 그림은 클라 FinaleController.
+-- 5일차 피날레의 순서(유니티 FinaleDirector). 판정은 FinaleWatch가 하고, 여기는 순서와 시간만 쥔다. 그림은 클라 FinaleController.
 -- 강제 복귀(암전 · 문구) → 문자 공지 → 메시지란 확인을 기다림 → 창밖 남자와 두드림 → 괴이문자가 「들여보내줘」로 바뀌는 동안 응시 판정 → 결말.
--- K4 위반이면 붙잡힘 연출(재시작·카드 없음) 뒤 문자 공지부터 다시. 도는 동안 run.FinaleScene이 참이다(FinaleDirector.IsRunning) — 밤 시계가 서고 전화 퇴근을 받지 않는다.
--- 임시: 두 결말의 연출은 아직 없다. 응시 판정이 끝나면 곧바로 정산한다(NightRun:EndFinale).
+-- 봤다: 문자를 지움 → 태블릿 고정 → 「들어왔다」 → 문자 몰아치기 → 정지 → 검은 화면과 마지막 문구 → 정산. 안 봤다: 퇴근 안내 → 전화로 퇴근(Checkout) → 암전 → 정산.
+-- 정산 뒤의 엔딩 크레딧은 ResultFlow가 잇는다. 유니티는 엔딩 1의 크레딧을 정산 앞에 두지만 화면의 순서는 같다.
+-- K4 위반이면 붙잡힘 연출(재시작·카드 없음) 뒤 문자 공지부터 다시. 도는 동안 run.FinaleScene이 참이다(FinaleDirector.IsRunning) — 밤 시계가 서고 전화 퇴근은 run.FinaleCheckout일 때만 받는다.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local FinaleData = require(Shared.FinaleData)
 local ProgramCatalog = require(Shared.Core.ProgramCatalog)
@@ -21,16 +22,21 @@ local FinaleFlow = {}
 FinaleFlow.__index = FinaleFlow
 
 -- send(payload) = 클라에 단계를 알린다. place() = 출근 자리에 세운다. capture = CaptureFlow. random = Random.
--- Stage(DirectionService가 붙인다): Clear() 서 있는 연출을 거둠 · Seal()/Unseal() 경비실 문 · ShowWindow()/HideWindow() 창밖 남자 · Knock() 두드림 소리.
-function FinaleFlow.new(run, send, place, capture, random)
+-- tablet = {Wipe() 문자를 모두 지우고 수칙을 다시 읽힘, AddColored(글, 색)}.
+-- Stage(DirectionService가 붙인다): Clear() 서 있는 연출을 거둠 · Seal()/Unseal() 경비실 문 · BlockDoors(참·거짓) 그 문의 상호작용도 막음 · ShowWindow()/HideWindow() 창밖 남자 · Knock() 두드림 소리 · WipeSound().
+function FinaleFlow.new(run, send, place, capture, random, tablet)
 	local self = setmetatable({
-		Phase = nil, -- "fadeOut" · "notice" · "fadeIn" · "wait" · "lead" · "gaze" · "violation" · "reopen", 돌지 않으면 nil
+		-- "fadeOut" · "notice" · "fadeIn" · "wait" · "lead" · "gaze" · "violation" · "reopen",
+		-- 봤다: "seen" · "locked" · "burst" · "freeze" · "black" · "final" · "dark", 안 봤다: "checkout" · "leave". 돌지 않으면 nil
+		Phase = nil,
 		Stage = nil,
 		_run = run,
 		_send = send,
 		_place = place,
 		_capture = capture,
 		_random = random,
+		_tablet = tablet,
+		_ending = nil, -- 결말을 도는 코루틴. Tick이 지난 초를 넘겨 이어 간다
 		_left = 0,
 		_serial = 0,
 		_knock = nil, -- 다음 두드림까지(초). 창밖 남자가 없으면 nil
@@ -70,8 +76,8 @@ function FinaleFlow:_hideWindow()
 end
 
 function FinaleFlow:_stop()
-	self.Phase = nil
-	self._run.FinaleScene = false
+	self.Phase, self._ending = nil, nil
+	self._run.FinaleScene, self._run.FinaleCheckout = false, false
 	self._run.Finale:CloseGazeWindow()
 	self:_hideWindow()
 	self.Stage.Unseal()
@@ -139,8 +145,104 @@ function FinaleFlow:_tickGaze(dt)
 		return
 	end
 	print(("[Finale] 응시 판정 끝 — %s(합 %.1f초)"):format(if watch.Seen then "봤다" else "안 봤다", watch.GazeTotal))
+	watch:CloseGazeWindow()
+	self._ending = coroutine.create(if watch.Seen then self._seenEnding else self._checkoutEnding)
+	self:_stepEnding(self)
+end
+
+-- ── 결말 ────────────────────────────────────────────────
+function FinaleFlow:_stepEnding(value)
+	local ok, err = coroutine.resume(self._ending, value)
+	if not ok then error(err) end
+end
+
+-- 아래 셋은 결말 코루틴 안에서만 부른다.
+local function wait(seconds)
+	local t = 0
+	while t < seconds do t += coroutine.yield() end
+end
+
+-- 문자를 interval마다 연달아 보낸다. lines가 여럿이면 그중 무작위.
+function FinaleFlow:_repeat(lines, seconds, interval)
+	local t, next = 0, 0
+	while t < seconds do
+		if t >= next then
+			self:_message(lines[self._random:NextInteger(1, #lines)])
+			next += interval
+		end
+		t += coroutine.yield()
+	end
+end
+
+function FinaleFlow:_finish()
 	self:_stop()
-	self._run:EndFinale()
+	if not self._run:EndFinale() then self._run:RequestEndNight() end
+end
+
+-- 문자를 전부 지우고 G3 빈칸을 채운다(두 결말 공통).
+function FinaleFlow:_wipe()
+	self._run:FillFinaleBlank()
+	self._tablet.Wipe()
+	self.Stage.WipeSound()
+	self.Stage.BlockDoors(true)
+end
+
+function FinaleFlow:_seenEnding()
+	local D = FinaleData
+	self:_enter("seen", math.huge)
+	self:_wipe()
+	wait(D.SeenClearDelay)
+	self:_hideWindow() -- 들어왔다 — 창밖에서 사라진다
+	self:_enter("locked", math.huge)
+	wait(D.CameInLineGap)
+	self._tablet.AddColored(D.CameIn, D.CameInColor)
+	for _, line in D.SeenLines do
+		wait(D.CameInLineGap)
+		self:_message(line)
+	end
+	wait(D.BeforeBurstSeconds)
+
+	self:_enter("burst", math.huge)
+	self:_message(D.IncidentLine)
+	wait(D.SeenLineGap)
+	self:_repeat({D.ConfirmedLine}, D.ConfirmedSeconds, D.BurstInterval)
+	wait(D.SeenLineGap)
+	self:_repeat({D.ActionLine}, D.ActionSeconds, D.BurstInterval)
+	wait(D.SeenLineGap)
+	self:_message(D.TerminatedLine)
+	wait(D.SeenLineGap)
+	self:_message(D.HandoverLine)
+	wait(D.SeenLineGap)
+	self:_repeat(D.ChaosLines, D.ChaosSeconds, D.ChaosInterval)
+
+	self:_enter("freeze", math.huge)
+	wait(D.FreezeSeconds)
+	self:_enter("black", math.huge)
+	wait(D.BlackSilenceSeconds)
+	self:_enter("final", math.huge)
+	wait(D.FinalLineSeconds)
+	self:_enter("dark", math.huge)
+	wait(D.FinalBlackSeconds)
+	self:_finish()
+end
+
+function FinaleFlow:_checkoutEnding()
+	self:_enter("checkout", math.huge)
+	self:_wipe()
+	self:_hideWindow()
+	self:_message(FinaleData.CheckoutNotice)
+	self._run.FinaleCheckout = true
+	while self._run.FinaleCheckout do coroutine.yield() end
+	self:_enter("leave", math.huge)
+	wait(FinaleData.FadeSeconds)
+	self:_finish()
+end
+
+-- 퇴근 안내 뒤 경비실 전화로 퇴근한다. 안내 전이면 false.
+function FinaleFlow:Checkout()
+	if not self._run.FinaleCheckout then return false end
+	self._run.FinaleCheckout = false
+	return true
 end
 
 -- ── K4 위반 ─────────────────────────────────────────────
@@ -154,14 +256,16 @@ function FinaleFlow.HighestSensoryAxis(axes)
 end
 
 function FinaleFlow:_onViolation()
-	if not self.Phase or self.Phase == "violation" then return end
+	if not self.Phase or self.Phase == "violation" or self.Phase == "checkout" or self.Phase == "leave" then return end
 	local run = self._run
+	self._ending = nil
 	print("[Finale] K4 위반(" .. run.Finale.ViolationReason .. ") — 붙잡힘 뒤 피날레 처음부터")
 	run.Finale:CloseGazeWindow()
 	self:_enter("violation", math.huge)
 	self._capture:BeginFinale(FinaleFlow.HighestSensoryAxis(run.Axes), self._place, function()
 		if self.Phase ~= "violation" then return end
 		self:_hideWindow()
+		self.Stage.BlockDoors(false)
 		run:RestartFinale()
 		self:_enter("reopen", REOPEN_SECONDS)
 	end)
@@ -177,7 +281,10 @@ function FinaleFlow:Tick(dt)
 			self.Stage.Knock()
 		end
 	end
-	if phase == "gaze" then
+	if self._ending then
+		self:_stepEnding(dt)
+		return
+	elseif phase == "gaze" then
 		self:_tickGaze(dt)
 		return
 	end

@@ -29,13 +29,18 @@ local function start(day, space)
 	local run = NightRun.new(nil, 11)
 	local t = { run = run, log = {}, texts = {}, phases = {}, knocks = 0, ended = 0 }
 	t.capture = CaptureFlow.new(run, function() error("재시작하면 안 됨") end, function() end)
-	t.flow = FinaleFlow.new(run, function(p) table.insert(t.phases, p.phase) end, function() table.insert(t.log, "place") end, t.capture, Random.new(3))
+	t.flow = FinaleFlow.new(run, function(p) table.insert(t.phases, p.phase) end, function() table.insert(t.log, "place") end, t.capture, Random.new(3), {
+		Wipe = function() table.insert(t.log, "wipe") end,
+		AddColored = function(text, color) table.insert(t.texts, color .. text) end,
+	})
 	t.flow.Stage = {
 		Clear = function() table.insert(t.log, "clear") end,
 		Seal = function() table.insert(t.log, "seal") end,
 		Unseal = function() table.insert(t.log, "unseal") end,
 		ShowWindow = function() table.insert(t.log, "show") end,
 		HideWindow = function() table.insert(t.log, "hide") end,
+		BlockDoors = function(on) table.insert(t.log, if on then "block" else "unblock") end,
+		WipeSound = function() end,
 		Knock = function() t.knocks += 1 end,
 	}
 	run:BeginNight(day, function() return 200 end)
@@ -100,12 +105,23 @@ local function suiteGaze()
 	eq("끝 문구", t.texts[#t.texts], FinaleData.LetInLine)
 	local sent = #t.texts - before
 	check("0.2초마다 한 통", sent >= 20 and sent <= 23, sent)
+	check("퇴근 안내 전에는 전화로 못 끝냄", not t.flow:Checkout())
 	tick(t, 0.6)
+	eq("안 봤다/퇴근 안내", t.flow.Phase, "checkout")
+	eq("안 봤다/안내 문자", t.texts[#t.texts], FinaleData.CheckoutNotice)
+	eq("안 봤다/남자를 거두고 문을 막음", table.concat(t.log, " "), "clear seal show wipe block hide")
+	check("안 봤다/빈칸이 채워짐", t.run.FinaleBlankFilled)
+	tick(t, 60)
+	check("안 봤다/전화할 때까지 기다림", t.flow.Phase == "checkout" and t.run.FinaleCheckout and t.ended == 0)
+	t.run:Send(JudgeSignal.OfSpace(K.SpaceExited, Space.SecurityRoom))
+	eq("안 봤다/기다리는 동안은 위반이 없음", t.flow.Phase, "checkout")
+	check("안 봤다/퇴근은 한 번만", t.flow:Checkout() and not t.flow:Checkout())
+	tick(t, FinaleData.FadeSeconds + 0.2)
 	eq("정산 한 번", t.ended, 1)
 	check("안 봤다", not t.run.Finale.Seen and t.run.LastFinaleEnding == 1)
-	check("모두 풀림", t.flow.Phase == nil and not t.run.FinaleScene and not t.run:IsNightActive())
-	eq("거두고 문을 풂", table.concat(t.log, " "), "clear seal show hide unseal")
-	eq("클라도 되돌림", t.phases[#t.phases], "clear")
+	check("모두 풀림", t.flow.Phase == nil and not t.run.FinaleScene and not t.run.FinaleCheckout and not t.run:IsNightActive())
+	eq("문을 풂", t.log[#t.log], "unseal")
+	eq("클라 단계", table.concat(t.phases, " ", #t.phases - 2), "checkout leave clear")
 
 	t = start(5, Space.SecurityRoom)
 	toGaze(t)
@@ -118,8 +134,44 @@ local function suiteGaze()
 	tick(t, 0.6)
 	check("합쳐서 1.5초면 봤다", t.run.Finale.Seen)
 	eq("봤다가 되어도 끝까지", t.flow.Phase, "gaze")
-	tick(t, 3)
-	eq("결말", t.run.LastFinaleEnding, 2)
+	table.clear(t.log)
+	for _ = 1, 100 do
+		if t.flow.Phase == "gaze" then tick(t, STEP) end
+	end
+	eq("봤다/문자를 지움", t.flow.Phase .. " " .. table.concat(t.log, " "), "seen wipe block")
+	table.clear(t.texts)
+	tick(t, FinaleData.SeenClearDelay + 0.1)
+	eq("봤다/태블릿을 고정하고 남자가 사라짐", t.flow.Phase .. " " .. t.log[#t.log], "locked hide")
+	tick(t, FinaleData.CameInLineGap * 3 + 0.2)
+	eq("봤다/들어왔다부터 한 줄씩", table.concat(t.texts, "|"), FinaleData.CameInColor .. FinaleData.CameIn .. "|" .. table.concat(FinaleData.SeenLines, "|"))
+	table.clear(t.texts)
+	tick(t, FinaleData.BeforeBurstSeconds + 0.1)
+	eq("봤다/몰아치기", t.flow.Phase .. " " .. t.texts[1], "burst " .. FinaleData.IncidentLine)
+	local waited = 0
+	while t.flow.Phase == "burst" and waited < 30 do
+		tick(t, STEP)
+		waited += STEP
+	end
+	check("봤다/몰아치기 길이", math.abs(waited - 6) < 0.6, waited)
+	local count = {}
+	for _, text in t.texts do count[text] = (count[text] or 0) + 1 end
+	check("봤다/확인됨이 연달아", count[FinaleData.ConfirmedLine] >= 14 and count[FinaleData.ConfirmedLine] <= 18, count[FinaleData.ConfirmedLine])
+	eq("봤다/계약 해지는 한 번", count[FinaleData.TerminatedLine], 1)
+	eq("봤다/정산 전", t.ended, 0)
+	tick(t, FinaleData.FreezeSeconds + FinaleData.BlackSilenceSeconds + FinaleData.FinalLineSeconds + FinaleData.FinalBlackSeconds + 0.4)
+	eq("봤다/끝 단계", table.concat(t.phases, " ", #t.phases - 7), "seen locked burst freeze black final dark clear")
+	check("봤다/정산과 결말", t.ended == 1 and t.run.LastFinaleEnding == 2 and t.log[#t.log] == "unseal")
+
+	-- 결말 도중 새 밤이면 이어지지 않는다
+	t = start(5, Space.SecurityRoom)
+	toGaze(t)
+	t.flow:NoteSight(true)
+	tick(t, 6)
+	check("봤다/도는 중", t.flow.Phase ~= nil and t.run.Finale.Seen)
+	t.flow:Cancel()
+	local sentTexts = #t.texts
+	tick(t, 30)
+	check("봤다/거둔 뒤 문자도 정산도 없음", #t.texts == sentTexts and t.ended == 0 and t.flow.Phase == nil)
 end
 
 local function suiteMorph()
@@ -146,7 +198,7 @@ local function suiteViolation()
 		tick(t, STEP)
 		waited += STEP
 	end
-	eq("자리로 옮기고 남자를 거둔 뒤 문자부터", table.concat(t.log, " "), "place hide seal")
+	eq("자리로 옮기고 남자를 거둔 뒤 문자부터", table.concat(t.log, " "), "place hide unblock seal")
 	eq("첫 문자부터", table.concat(t.texts, "|"), FinaleData.OpeningNotice)
 	check("밤은 그대로", t.run:IsNightActive() and t.run.RestartsTonight == 0 and not t.run.CaptureScene and t.run.FinaleScene)
 	eq("둘째 시도", t.run.Finale.Attempt, 2)

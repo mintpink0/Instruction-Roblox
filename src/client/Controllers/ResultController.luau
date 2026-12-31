@@ -2,7 +2,8 @@
 	ResultController — 근무가 끝난 뒤의 화면(내 화면에만): 암전 → 근무 일지 → 일차 소개. 정본: DutyLogView.cs · ResultController.cs · ResultInspectionNotes.cs · DayIntro.cs.
 	순서는 서버(ResultFlow)가 쥐고 NightHud "result" {phase}로 알린다. 확인을 누르면 "resultNext"를 보낸다.
 	수치·등급·위반 이유는 적지 않는다. 어긴 수칙에 빨간 줄만 위에서부터 긋고, 다 그은 뒤에 확인이 열린다. 긋는 동안 아무 키나 누르면 바로 다 긋는다.
-	자리·글자·시간은 ResultData(생성 파일). 임시: 종이·폴더·배경·빨간 줄·일차 로고 그림이 없어 단색과 글자로 대신한다.
+	5일차 피날레 뒤에는 일지 대신 엔딩 크레딧(EndingCredits.cs)이 뜬다. QUIT 글자가 다 나타나면 QUIT이나 아무 키로 넘긴다. 로고 그림 둘(제작지원)은 아직 없다.
+	자리·글자·시간은 ResultData·FinaleData.Credits(생성 파일). 임시: 종이·폴더·배경·빨간 줄·일차 로고 그림이 없어 단색과 글자로 대신한다.
 ]]
 
 local Players = game:GetService("Players")
@@ -12,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientState = require(Shared.ClientState)
+local FinaleData = require(Shared.FinaleData)
 local ResultData = require(Shared.ResultData)
 local DaySummary = require(Shared.Core.DaySummary)
 
@@ -21,6 +23,7 @@ local ORDER = 600 -- 붙잡힘 암전(500)보다 위
 local STRIKE_HEIGHT = 3 -- 유니티는 높이 8의 붓 자국 그림. 단색으로 8이면 글자를 덮어 가늘게 한다
 local NBSP = "\u{00A0}"
 local Boxes, Texts = ResultData.Boxes, ResultData.Texts
+local CR = FinaleData.Credits
 local SKIP_TYPES = {
 	[Enum.UserInputType.Keyboard] = true,
 	[Enum.UserInputType.MouseButton1] = true,
@@ -32,6 +35,7 @@ local SKIP_TYPES = {
 
 local remote
 local gui, canvas, scale, doc, rows, black, intro, confirm
+local credits, endingLabel, quit
 local labels = {}
 local phase -- 서버가 알린 단계. 돌지 않으면 nil
 local clock = 0
@@ -103,8 +107,43 @@ local function fill(parent, name, color)
 	return f
 end
 
+-- 크레딧의 글 한 줄. d의 X·Y는 유니티 기준 해상도에서의 가운데 점.
+local function creditText(parent, d, class)
+	local t = Instance.new(class or "TextLabel")
+	t.Name = d.Text or "Txt_Ending"
+	t.AnchorPoint = Vector2.new(0.5, 0.5)
+	t.Position = UDim2.fromOffset(d.X, d.Y)
+	t.Size = UDim2.fromOffset(d.Width or CR.Paper.Width, d.Height or d.Size * 1.5)
+	t.BackgroundTransparency = 1
+	t.Font = if d.Bold then Enum.Font.SourceSansBold else Enum.Font.SourceSans
+	t.TextSize = d.Size
+	t.TextColor3 = CR.Ink
+	t.Text = d.Text or ""
+	t.Parent = parent
+	return t
+end
+
+local function buildCredits()
+	credits = fill(canvas, "Credits", Color3.new(0, 0, 0))
+	credits.Active = true
+	local page = Instance.new("Frame")
+	page.Name = "Page"
+	page.AnchorPoint, page.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	page.Size = UDim2.fromOffset(FinaleData.Canvas.X, FinaleData.Canvas.Y)
+	page.BackgroundTransparency = 1
+	page.Parent = credits
+	local paper = fill(page, "Paper", Boxes.Paper.Color)
+	paper.Position, paper.Size = UDim2.fromOffset(CR.Paper.X, CR.Paper.Y), UDim2.fromOffset(CR.Paper.Width, CR.Paper.Height)
+	for _, line in CR.Lines do creditText(page, line) end
+	endingLabel = creditText(page, CR.Ending)
+	quit = creditText(page, CR.Quit, "TextButton")
+	quit.TextColor3 = Color3.new(1, 1, 1)
+	quit.AutoButtonColor = false
+	quit.Activated:Connect(function() ResultController.Quit() end)
+end
+
 local function build()
-	gui = Instance.new("ScreenGui")
+	gui =Instance.new("ScreenGui")
 	gui.Name = "ResultScreen"
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
@@ -148,6 +187,8 @@ local function build()
 	text("Label", confirm, ResultData.Confirm)
 	confirm.Activated:Connect(function() ResultController.Confirm() end)
 	text("Txt_Remaining", paper)
+
+	buildCredits()
 
 	black = fill(canvas, "Black", Color3.new(0, 0, 0))
 	black.ZIndex = 2
@@ -227,9 +268,11 @@ local function onPhase(p)
 	gui.Enabled = phase ~= nil
 	doc.Visible = phase == "log"
 	intro.Visible = phase == "intro"
-	black.BackgroundTransparency = if phase == "fade" then 1 else 0
+	local ending = phase == "credits" or phase == "creditsOut"
+	credits.Visible = ending
+	black.BackgroundTransparency = if phase == "fade" or phase == "creditsOut" then 1 else 0
 	setConfirm(false)
-	ClientState.Set("DocumentOpen", phase == "log")
+	ClientState.Set("DocumentOpen", phase == "log" or ending)
 	ClientState.Set("DayIntro", phase == "intro")
 	ClientState.Set("Cutscene", phase == "intro")
 	if not phase then return end
@@ -238,6 +281,9 @@ local function onPhase(p)
 	if phase == "log" then
 		skipped = false
 		fillLog(p)
+	elseif phase == "credits" then
+		endingLabel.Text = CR.Ending.Format:format(p.ending)
+		quit.TextTransparency = 1
 	elseif phase == "intro" then
 		intro.Text = ResultData.IntroFormat:format(p.day)
 		intro.TextTransparency = 1
@@ -268,10 +314,21 @@ local function updateIntro()
 	end
 end
 
+local function updateCredits()
+	black.BackgroundTransparency = math.clamp(clock / CR.FadeInSeconds, 0, 1)
+	local k = math.clamp((clock - CR.QuitDelay) / CR.QuitFade, 0, 1)
+	quit.TextTransparency = (1 - k) ^ 2 -- DOTween OutQuad
+	canConfirm = k >= 1
+end
+
 local function update(dt)
 	if not phase then return end
 	clock += dt
-	if phase == "fade" then
+	if phase == "credits" then
+		updateCredits()
+	elseif phase == "creditsOut" then
+		black.BackgroundTransparency = 1 - math.clamp(clock / CR.FadeOutSeconds, 0, 1)
+	elseif phase == "fade" then
 		black.BackgroundTransparency = 1 - math.clamp(clock / ResultData.FadeOutSeconds, 0, 1)
 	elseif phase == "log" then
 		updateLog()
@@ -291,6 +348,11 @@ function ResultController.Confirm()
 	remote:FireServer("resultNext")
 end
 
+-- 크레딧을 넘긴다. 서버가 한 번만 받는다.
+function ResultController.Quit()
+	if phase == "credits" and canConfirm then remote:FireServer("resultNext") end
+end
+
 function ResultController.Start()
 	remote = Shared.Remotes:WaitForChild("NightHud")
 	build()
@@ -301,7 +363,9 @@ function ResultController.Start()
 		if phase then rescale() end
 	end)
 	UserInputService.InputBegan:Connect(function(input)
-		if SKIP_TYPES[input.UserInputType] then ResultController.Skip() end
+		if not SKIP_TYPES[input.UserInputType] then return end
+		ResultController.Skip()
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 then ResultController.Quit() end -- 왼쪽 클릭은 QUIT 버튼이 받는다
 	end)
 	RunService.RenderStepped:Connect(update)
 end

@@ -47,7 +47,13 @@ function FinaleStage.new(player, send, clearStage, box, doorCenter)
 		print(("[Finale] 경비실 문 %d개 잠금 — 경비실을 나갈 수 없다"):format(#doors))
 	end
 
+	-- 결말부터는 잠긴 문의 안내와 [E]도 막는다(FinaleDirector.Update).
+	function stage.BlockDoors(on)
+		for _, d in doors do d.door:SetAttribute("Enabled", if on then false else nil) end
+	end
+
 	function stage.Unseal()
+		stage.BlockDoors(false)
 		for _, d in doors do
 			if not d.wasLocked then DoorService.SetLocked(d.door, false) end
 			if d.wasOpen then DoorService.Open(d.door, player, Src.Direction) end
@@ -67,6 +73,12 @@ function FinaleStage.new(player, send, clearStage, box, doorCenter)
 
 	function stage.Knock()
 		send("sound", { name = FinaleData.KnockSound, position = anchor().Position + Vector3.yAxis * S(StandInShapes.Of(FinaleData.WindowStandIn).AimY) })
+	end
+
+	-- 플레이어 귀 자리에서 난다
+	function stage.WipeSound()
+		local head = player.Character and player.Character:FindFirstChild("Head")
+		if head then send("sound", { name = FinaleData.WipeSound, position = head.Position }) end
 	end
 
 	return stage

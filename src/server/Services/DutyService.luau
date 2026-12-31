@@ -4,7 +4,7 @@
 	- 물건 겉모습·겨눔 상자는 플레이어마다 다르므로 클라이언트(DutyController)가 만든다. 여기서는 상태를 보내고(Remotes.NightHud "duty")
 	  요청(Remotes.DutyAction)을 상태·머리 거리로 검증한 뒤 NightRun에 넘긴다.
 	- 벨 시각·길이는 CoreData.Duty(DT 390190~390193). 벨 소리는 아직 없다(에셋 없음) — 임시 HUD가 글로 알린다.
-	- 5일차의 근무 종료 보고는 피날레로 간다(NightService.EndShift). 피날레 「안 봤다」 결말의 퇴근, K5 연출 벨은 그 단계에서.
+	- 5일차의 근무 종료 보고는 피날레로 간다(NightService.EndShift). 피날레 「안 봤다」 결말의 퇴근도 이 전화로 한다. K5 연출 벨은 아직 없다.
 	외부 API: Start
 ]]
 
@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local Core = Shared.Core
 local DutyCatalog = require(Core.DutyCatalog)
 local JudgeSignal = require(Core.JudgeSignal)
+local FinaleData = require(Shared.FinaleData)
 local MapData = require(Shared.MapData)
 local DutySpots = require(Shared.DutySpots)
 local Rules = require(Shared.Config.InteractionRules)
@@ -76,11 +77,14 @@ end
 local function phoneOf(s, run, now)
 	if not open(run) then return "", nil end
 	if s.ringUntil > now then return "[E] 전화 받기", "answer" end
-	if run.FinaleScene or run.Finale.Active then return "", nil end -- 피날레 중에는 평소 조기 퇴근을 받지 않는다
-	if not run:CanEndShiftEarly() then
+	-- 피날레 중에는 평소 조기 퇴근을 받지 않는다. 「안 봤다」 결말의 퇴근 안내 뒤에만 퇴근한다
+	local finale = run.FinaleScene or run.Finale.Active
+	if finale then
+		if not run.FinaleCheckout then return "", nil end
+	elseif not run:CanEndShiftEarly() then
 		return if run:InstructionsPending() then D.PhoneLockedLine else "", nil
 	end
-	local steps = string.split(D.PhoneEndPrompt, " → ")
+	local steps = string.split(if finale then FinaleData.CheckoutPrompt else D.PhoneEndPrompt, " → ")
 	return (if s.armedUntil > now then steps[2] or steps[1] else steps[1]), "end"
 end
 

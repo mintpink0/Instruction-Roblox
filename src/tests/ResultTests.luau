@@ -2,6 +2,7 @@
 -- 실행: require(game.ServerStorage.DevTools.ResultTests).run()  → {pass, fail, lines}
 local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
+local FinaleData = require(RS.Shared.FinaleData)
 local ResultData = require(RS.Shared.ResultData)
 local NightClock = require(RS.Shared.Core.NightClock)
 local RestartPolicy = require(RS.Shared.Core.RestartPolicy)
@@ -76,6 +77,27 @@ local function suiteDays()
 	eq("날짜", table.concat(days, " "), "1 2 3 4 5")
 	eq("마지막 날 뒤 메인 한 번", mains, 1)
 	check("마지막 날 뒤 밤 없음", not run:IsNightActive())
+end
+
+-- 피날레로 끝난 밤: 일지 없이 크레딧 → 메인 한 번.
+local function suiteCredits()
+	local C = FinaleData.Credits
+	local sent, mains = {}, 0
+	local flow = ResultFlow.new(function() error("다음 날로 가면 안 됨") end, function() mains += 1 end, function(p) table.insert(sent, p.phase .. (p.ending or "")) end)
+	flow:Begin({}, 2)
+	tick(flow, C.QuitDelay + C.QuitFade - 0.2)
+	check("크레딧/QUIT이 나타나기 전에는 못 넘김", not flow:Next())
+	tick(flow, 0.3)
+	check("크레딧/넘기기는 한 번만", flow:Next() and not flow:Next())
+	tick(flow, C.FadeOutSeconds + 0.1)
+	eq("크레딧/메인 한 번", mains, 1)
+	eq("크레딧/창을 봄 = 엔딩 1", table.concat(sent, " "), "credits1 creditsOut")
+	table.clear(sent)
+	flow:Begin({}, 1)
+	tick(flow, C.FadeInSeconds + C.AutoReturnAfter + C.FadeOutSeconds + 0.3)
+	eq("크레딧/저절로 끝남", mains, 2)
+	eq("크레딧/안 봄 = 엔딩 2", table.concat(sent, " "), "credits2 creditsOut")
+	check("크레딧/끝난 뒤 돌지 않음", flow.Phase == nil)
 end
 
 local function suitePayload()
@@ -170,7 +192,7 @@ local ResultTests = {}
 
 function ResultTests.run()
 	pass, fail, lines = 0, 0, {}
-	for name, suite in { days = suiteDays, payload = suitePayload, absent = suiteAbsent, newRun = suiteNewRun } do
+	for name, suite in { days = suiteDays, payload = suitePayload, credits = suiteCredits, absent = suiteAbsent, newRun = suiteNewRun } do
 		local ok, err = pcall(suite)
 		if not ok then check(name .. " 오류", false, err) end
 	end

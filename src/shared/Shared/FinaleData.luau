@@ -51,4 +51,28 @@ return table.freeze({
 	Canvas = Vector2.new(1920, 1080),
 	DoorBoxExpandMeters = Vector3.new(1.5, 0, 1.5),
 	CaptureReturnSeconds = 0.6, -- 붙잡힘 뒤 검은 채 기다리는 시간(PlayFinaleCapture)
+	CheckoutPrompt = "[E] 퇴근하기 → [E] 한 번 더 — 퇴근합니다",
+	HandShakePosition = 0.0035,
+	HandShakeRotation = 1.6,
+	HandShakeSpeed = 28,
+	Credits = {
+		FadeInSeconds = 1.5,
+		FadeOutSeconds = 1,
+		AutoReturnAfter = 15,
+		QuitDelay = 2.5,
+		QuitFade = 4,
+		Ink = Color3.new(0.16, 0.16, 0.16),
+		Ending = { Format = "엔딩 %d", X = 1016, Y = 325, Size = 30 },
+		Quit = { Text = "QUIT", X = 1705, Y = 983.8044, Size = 40, Width = 208.8123, Height = 53.6088 },
+		Lines = {
+			{ Text = "야간 근무 완료", X = 1003, Y = 381, Size = 34, Bold = true },
+			{ Text = "TEAM", X = 1005, Y = 518, Size = 24 },
+			{ Text = "BROKEN", X = 1005, Y = 555, Size = 38, Bold = true },
+			{ Text = "COMPASS", X = 1005, Y = 586, Size = 38, Bold = true },
+			{ Text = "제작지원", X = 1004, Y = 668, Size = 26 },
+			{ Text = "근무해주셔서 감사합니다.", X = 1004, Y = 880, Size = 24 },
+			{ Text = "다시 뵐 날을 기대하겠습니다.", X = 1004, Y = 922, Size = 24 },
+		},
+		Paper = { X = 590, Y = 270, Width = 827, Height = 810 },
+	},
 })

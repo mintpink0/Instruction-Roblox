@@ -73,14 +73,21 @@ function TabletMessages:Clear()
 	self.Changed:Fire()
 end
 
--- 클라에 보낼 것: 최신순 {n = 일련번호, t = 받은 분, lines = {{text, done}}}. 종류나 ID는 싣지 않는다.
+-- 글씨 색을 준 문자 한 통(피날레의 「들어왔다」). 지지직은 없다.
+function TabletMessages:AddColored(text, color)
+	self:_add(`colored.{self._serial + 1}`, {{Text = text, Done = false}}, self:_now())
+	self._list[#self._list].Color = color
+	self.Changed:Fire()
+end
+
+-- 클라에 보낼 것: 최신순 {n = 일련번호, t = 받은 분, c = 본문 색(없으면 nil), lines = {{text, done}}}. 종류나 ID는 싣지 않는다.
 function TabletMessages:View()
 	local out = {}
 	for i = #self._list, 1, -1 do
 		local m = self._list[i]
 		local lines = {}
 		for _, l in m.Lines do table.insert(lines, {text = l.Text, done = l.Done}) end
-		table.insert(out, {n = m.Serial, t = m.Minute, lines = lines})
+		table.insert(out, {n = m.Serial, t = m.Minute, c = m.Color, lines = lines})
 	end
 	return out
 end
