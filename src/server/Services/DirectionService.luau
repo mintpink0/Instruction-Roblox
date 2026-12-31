@@ -11,6 +11,7 @@
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
 	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾인다(FixedMobStare → "neck"). 사망 컷신 중 숨기는 것은 아직 없음(컷신 없음).
 	과학실 인체 모형은 Services/ScienceModel(spawn·move).
+	도서관 노란 얼굴의 접근은 Services/LibraryDuck(duckMove·duckPause·duckFlee·duckRun·duckCatch) — 대면 때 만들고(entry.duck), 창이 끝나면 달아난다(clear).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
 	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림은 클라 DoorDuck. 사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 	사람 나무 = 현관 인체 나무(HumanTreeGrowth, sampleTree → 클라 HumanTree): 안 보는 사이 복도로("treeOut" → "treePlaced") · 조우가 끝나면 현관으로("treeHome").
@@ -49,6 +50,7 @@ local BatteryService = require(script.Parent.BatteryService)
 local NightService = require(script.Parent.NightService)
 local InspectionSensor = require(script.Parent.InspectionSensor)
 local ScienceModel = require(script.Parent.ScienceModel)
+local LibraryDuck = require(script.Parent.LibraryDuck)
 
 local E = CoreData.Encounter
 local Space = Vocabulary.SpaceId
@@ -290,6 +292,10 @@ end
 
 -- finish = 결과로 끝남(중단 아님) — 걷는 대역은 클라이언트에서 끝점까지 마저 걷고 사라진다.
 local function clear(player, st, id, finish)
+	local staged = st.staged[id]
+	if finish and staged and staged.duck then
+		staged.duck:Flee() -- 도서관 노란 얼굴은 지우지 않고 문 밖으로 달아난다(DirectionStage 2109)
+	end
 	release(player, st.presented[id])
 	release(player, st.staged[id])
 	st.presented[id], st.staged[id] = nil, nil
@@ -368,6 +374,7 @@ local function revealDoor(player, entry, ref)
 		warn("[Direction] 문 발신기가 달린 문은 연출로 열지 않습니다(H2 방아쇠가 됨): " .. door.Name)
 		return
 	end
+	entry.door = door
 	local wasLocked = door:GetAttribute("Locked") == true
 	local wasOpen = DoorService.IsOpen(door)
 	if wasLocked then
@@ -987,6 +994,7 @@ local function present(player, st, e, p)
 	if id == ProgramCatalog.YellowFace then
 		-- 문짝에 반쯤 가려도 문간 쪽을 보면 알아본 것으로 친다.
 		probe.look = entry.at + UP * S(1.5)
+		LibraryDuck.Prepare(entry.door, entry.at, p.feet) -- 대면 때 걸을 길을 미리 준비한다
 	end
 	send(player, "probe", probe)
 	if id == ProgramCatalog.ToiletGirl then
@@ -1052,6 +1060,12 @@ local function confront(player, st, e, p)
 		entry.at = entry.at or placeOrBorrow(player, st, entry, script, e, p)
 		seesTarget = true
 		startWalk(player, entry, id, script)
+		if id == ProgramCatalog.YellowFace then
+			LibraryDuck.Prepare(entry.door, entry.at, p.feet)
+			entry.duck = LibraryDuck.new(player, st.run, id, entry.at, flat(anchorById[script.StageAnchor].Look).Unit, entry.main, function(cmd, data)
+				send(player, cmd, data)
+			end)
+		end
 		if id == ProgramCatalog.ModelRush then
 			soundAt = entry.at
 			send(player, "rush", { id = id, at = entry.at }) -- 지켜보다 달려온다(MannequinRush, 클라이언트)
@@ -1509,6 +1523,10 @@ function DirectionService.Start()
 			sampleRed(player, st, feet)
 			sampleToilet(player, st, feet)
 			sampleBoyExit(player, st, feet)
+			local yellow = st.staged[ProgramCatalog.YellowFace]
+			if yellow and yellow.duck then
+				yellow.duck:Sample(step, feet)
+			end
 			sampleHall(player, st, step, gazeId)
 			st.science:Sample(step, feet, st.presented[ProgramCatalog.ModelRush] ~= nil, st.staged[ProgramCatalog.ModelRush] ~= nil)
 			sampleWindow(player, st)

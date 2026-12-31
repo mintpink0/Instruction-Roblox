@@ -79,7 +79,7 @@ end
 
 -- 태블릿이 보일지(밤이 열려 있고 붙잡히지 않음)와 문서 머리·시계에 쓸 일차와 분. 바뀔 때만 보낸다.
 local function pushNight(player, e)
-	local live = e.run:IsNightActive() and not e.run:IsCaptured() and not e.run.CaptureScene
+	local live = e.run:IsNightActive() and not e.run:IsCaptured() and not e.run.CaptureScene and not e.run.KnockedDown
 	local busy = live and e.run:DirectorBusy()
 	local minute = minuteOf(e)
 	local intro = if live and e.intro.Active then e.intro.Serial else nil
@@ -338,7 +338,7 @@ function NightService.Start()
 			elseif run:IsNightActive() and not run:IsCaptured() then
 				e.tracker:Advance(minuteOf(e))
 				run:Tick(dt)
-				if not run:ClockHeld() and not run.CaptureScene then e.real += dt end
+				if not run:ClockHeld() and not run.CaptureScene and not run.KnockedDown then e.real += dt end
 				if minuteOf(e) >= NightClock.ShiftEnd then
 					run:RequestEndNight()
 				end

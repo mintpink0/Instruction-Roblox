@@ -29,6 +29,7 @@ local ScreenFx = require(script.Parent.ScreenFx)
 local EncounterImpact = require(script.Parent.EncounterImpact)
 local ViolationScare = require(script.Parent.ViolationScare)
 local MannequinRush = require(script.Parent.MannequinRush)
+local LibraryDuck = require(script.Parent.LibraryDuck)
 local BoyHeadBang = require(script.Parent.BoyHeadBang)
 local ClipPlayer = require(script.Parent.ClipPlayer)
 local DoorDuck = require(script.Parent.DoorDuck)
@@ -125,6 +126,7 @@ local function clearAll()
 	table.clear(walkers)
 	CorpseScene.Clear()
 	MannequinRush.Clear()
+	LibraryDuck.Clear()
 	DistantGlimpse.Clear()
 	HumanTree.Clear()
 	HallFigure.Clear()
@@ -575,6 +577,7 @@ local function onFrame(dt)
 	FootstepScene.Update(camera, dt)
 	updateWalkers(camera, dt)
 	MannequinRush.Update(camera, dt)
+	LibraryDuck.Update(camera, dt)
 	DistantGlimpse.Update(camera, dt)
 	HumanTree.Update(camera, dt)
 	HallFigure.Update(camera, dt)
@@ -606,7 +609,26 @@ local function onFrame(dt)
 	CameraController.Offsets.ScreenFx = wobble ~= CFrame.identity and { Rotation = wobble } or nil
 end
 
+-- 도서관 노란 얼굴(LibraryDuck)에게 이 조우의 대역을 넘긴다. take면 조우에서 떼어 clear가 지우지 않게 한다.
+local function duck(fn, take)
+	return function(data)
+		local st = staged[data.id]
+		local model = st and st.models[1]
+		if model then
+			if take then
+				table.remove(st.models, 1)
+			end
+			fn(model, data)
+		end
+	end
+end
+
 local handlers = {
+	duckMove = duck(LibraryDuck.Move),
+	duckPause = duck(LibraryDuck.Pause),
+	duckFlee = duck(LibraryDuck.Flee, true),
+	duckRun = LibraryDuck.Run,
+	duckCatch = duck(LibraryDuck.Catch, true),
 	spawn = spawnStandIn,
 	move = function(data) -- 서 있는 대역을 단번에 옮긴다(과학실 모형)
 		local st = staged[data.id]

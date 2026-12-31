@@ -490,6 +490,17 @@ local function viewOf(player)
 	return nil
 end
 
+-- 점이 화면 안인지(가림은 보지 않음). 카메라를 모르면 안이라고 본다.
+function SensorService.OnScreen(player, point)
+	local st = viewOf(player)
+	if not st then
+		return true
+	end
+	local p = st.cam.cf:PointToObjectSpace(point)
+	local v = math.tan(math.rad(st.cam.fov) / 2) * -p.Z
+	return p.Z < 0 and math.abs(p.Y) < v and math.abs(p.X) < v * SEES_ASPECT
+end
+
 -- 소품이 지금 화면에 보이는지(UnseenDespawn.Seen: 화면 안이고 가운데·위·아래 중 한 점이 안 가려짐). 카메라를 모르면 보인다고 본다.
 function SensorService.Sees(player, part, judge)
 	local st = viewOf(player)
