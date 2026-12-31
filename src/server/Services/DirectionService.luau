@@ -38,6 +38,7 @@ local ProgramCatalog = require(Core.ProgramCatalog)
 local FinalCues = require(Core.FinalCues)
 local JudgeSignal = require(Core.JudgeSignal)
 local MapData = require(Shared.MapData)
+local LureData = require(Shared.LureData)
 local UnityFrame = require(Shared.UnityFrame)
 local StandInShapes = require(Shared.StandInShapes)
 local StagePoints = require(ServerScriptService.Core.StagePoints)
@@ -52,6 +53,7 @@ local InspectionSensor = require(script.Parent.InspectionSensor)
 local ScienceModel = require(script.Parent.ScienceModel)
 local LibraryDuck = require(script.Parent.LibraryDuck)
 local FinaleStage = require(script.Parent.FinaleStage)
+local ParadoxLureService = require(script.Parent.ParadoxLureService)
 
 local E = CoreData.Encounter
 local Space = Vocabulary.SpaceId
@@ -1227,7 +1229,10 @@ local function onRuleCue(player, st, e, p)
 		sound(player, "C3.cue", p.root + UP * S(2.4))
 		return
 	elseif id == "110016" then
-		sound(player, id .. ".cue", pointOr(e.Point, p, 3))
+		-- 가까운 변기가 내려간다(ToiletFlushCue): 소리는 그 변기에서, 역설 문자가 온 밤이면 「점검」 미끼. 소용돌이 모습은 아직 없음.
+		local trigger = EncounterScripts.FindRuleTrigger(id)
+		local seconds = if trigger and trigger.Duration > 0 then trigger.Duration else LureData.FlushFallbackSeconds
+		sound(player, id .. ".cue", ParadoxLureService.Flush(player, p.feet, seconds) or pointOr(e.Point, p, 3))
 		return
 	elseif id == "110020" then
 		local box = signalZone("toilet.stall.inner.inside")

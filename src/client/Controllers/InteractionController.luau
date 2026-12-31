@@ -8,6 +8,7 @@
 	  DutyAction 속성이 있는 대상(DutyController가 내 화면에만 만든 상자)은 Remotes.DutyAction으로 그 이름을 보낸다.
 	  DutyArg 속성이 있으면 같이 보낸다(배터리 칸 ID — BatteryStashController).
 	  OutlineTarget(ObjectValue) 자식이 있으면 외곽선은 그 대상에 그린다.
+	  HoldOnly 속성이 있는 대상(LureController의 「점검」 미끼)은 [E]를 눌러도 아무것도 보내지 않는다. Quiet 속성이면 안내 줄만 보인다.
 	- 붙잡힘·일시정지 중에는 대상 없음. 태블릿을 읽는 중에는 NotWhileReading 속성이 있는 대상(근무 지시 물건·전화)만 빠진다 — 문·배터리는 된다.
 ]]
 
@@ -22,6 +23,7 @@ local ClientState = require(ReplicatedStorage.Shared.ClientState)
 local DutyController = require(script.Parent.DutyController)
 local BatteryStashController = require(script.Parent.BatteryStashController)
 local DeskStarterController = require(script.Parent.DeskStarterController)
+local LureController = require(script.Parent:WaitForChild("LureController"))
 local remote = ReplicatedStorage.Shared.Remotes.InteractRequest
 local dutyRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("DutyAction")
 
@@ -109,15 +111,18 @@ local function setTarget(target)
 	outlineT = 0
 	local outline = target and target:FindFirstChild("OutlineTarget")
 	highlight.Adornee = outline and outline.Value or target
-	highlight.Enabled = target ~= nil
+	highlight.Enabled = target ~= nil and not target:GetAttribute("Quiet")
 	targetChanged:Fire(target)
 end
 
 local function update(dt)
-	setTarget(aim())
+	local lure = LureController.Step(dt, workspace.CurrentCamera)
+	setTarget(aim() or lure)
+	local quiet = currentTarget ~= nil and currentTarget:GetAttribute("Quiet") == true
+	if quiet then highlight.Enabled = false end -- 누르는 도중에 끝날 수 있다(대상은 그대로)
 
 	-- 조준선 밝기
-	local goal = currentTarget and Rules.CrosshairActiveAlpha or Rules.CrosshairIdleAlpha
+	local goal = currentTarget and not quiet and Rules.CrosshairActiveAlpha or Rules.CrosshairIdleAlpha
 	if crosshair then
 		local a = 1 - crosshair.BackgroundTransparency
 		a += (goal - a) * math.min(1, dt * Rules.CrosshairFadeSpeed)
@@ -142,7 +147,7 @@ local function onInteract(_, inputState)
 	if inputState ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
 	end
-	if not currentTarget or ClientState.InteractionBlocked() then
+	if not currentTarget or currentTarget:GetAttribute("HoldOnly") or ClientState.InteractionBlocked() then
 		return Enum.ContextActionResult.Pass
 	end
 	local duty = currentTarget:GetAttribute("DutyAction")

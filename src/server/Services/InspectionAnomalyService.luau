@@ -8,7 +8,7 @@
 	- [켬] 물(H-2 · T-1)은 NightHud "waters"로 보낸다. T-1은 정상이어도 역보고(T4) 지시가 나가면 핏물·머리카락이 쌓인다.
 	- [켬] H-4 쓰레기통은 이상이어도 그대로 있다가, 복도에서 다가가 보면 걷어차인다(TrashCanKick). 그 전에는 클라에 아무것도 보내지 않는다.
 	지금 있는 연출: [옮김] S-1 · C-1 · L-1, [빛] H-1 · C-2 · S-2 · T-3 · L-2, [켬] H-2 · T-1 · H-4. 나머지 항목은 night/notes/PT3.md의 표.
-	외부 API: Start, Summary(player), DebugApply(player, itemId, band), DebugClear(player)
+	외부 API: Start, Summary(player), HasWaterAt(player, at), DebugApply(player, itemId, band), DebugClear(player)
 ]]
 
 local Players = game:GetService("Players")
@@ -220,6 +220,15 @@ function InspectionAnomalyService.Summary(player)
 	for id, look in e.looks do table.insert(out, ("%s[%d]"):format(id, look.band)) end
 	for _, row in e.pending do table.insert(out, "대기 " .. row.Id) end
 	return table.concat(out, " · ")
+end
+
+-- 그 자리의 소품에 이상의 물([켬] H-2·T-1)이 지금 서 있는지.
+function InspectionAnomalyService.HasWaterAt(player, at)
+	local e = entries[player]
+	for id, look in e and e.looks or {} do
+		if look.water and (props[id].part.Position - at).Magnitude <= PROP_SEARCH_STUDS then return true end
+	end
+	return false
 end
 
 -- 개발용: 그 항목의 이상을 지금 세운다(이미 있으면 다시).

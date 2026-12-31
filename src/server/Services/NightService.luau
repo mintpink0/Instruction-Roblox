@@ -19,6 +19,7 @@
 	  확인하면 다음 일차의 밤을 열고, 마지막 날이면 새 회차로 비우고 계약서 방에서 다시 태어난다(유니티의 메인 화면 자리).
 	- "finale" {phase}: 5일차 피날레의 단계(FinaleFlow). 도는 동안 밤 시계는 멈춘다. 클라는 "finaleChecked"(메시지란을 봄)와 "finaleSight" 참·거짓(창밖 남자가 보임)을 보낸다.
 	- "props": 점검 이상으로 내 화면에서만 옮겨 놓은 소품 목록. "glows": 내 화면에만 켜지는 약한 빛 목록. 보내는 곳은 InspectionAnomalyService.
+	- "lures" {key, mesh, at} 목록: 겨누면 「점검」할 수 있는 소품. 보내는 곳은 ParadoxLureService.
 	- 지금 일차는 플레이어 속성 NightDay(유니티 GameSession.CurrentDay). 밤을 열 때마다 적고 새 회차에 1로 되돌린다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
 	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실 CCTV 화면 앞)에서 화면을 보며. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.

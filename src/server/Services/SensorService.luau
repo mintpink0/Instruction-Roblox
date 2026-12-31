@@ -157,7 +157,7 @@ local function unregister(inst)
 end
 
 local function centerOf(c)
-	if c.kind == "Box" then
+	if c.kind ~= "Door" then -- Box와 Point(문짝이 없는 Point를 문으로 재면 기준점이 nil이 되어 L1·L4·S1이 판정되지 않는다)
 		return c.inst.Position
 	end
 	-- 문: 움직이는 문짝(ClosedCFrame 파트)의 중심(유니티 콜라이더 bounds 중심과 0.05 m 안팀 — SensorTests에서 확인)

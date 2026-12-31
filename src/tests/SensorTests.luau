@@ -160,6 +160,12 @@ function M.run()
 		for id in pairs(BOX_CENTERS) do
 			check(false, "상자 파트 없음: " .. id)
 		end
+		-- 기준점만 있는 대상(L1·L4·S1·S3): 여기가 nil이면 그 수칙이 판정되지 않는다
+		for _, p in ipairs(map.JudgeTargets:GetChildren()) do
+			if p:GetAttribute("JudgeKind") == "Point" then
+				check(SensorService.CenterOf({ kind = "Point", inst = p }) == p.Position, "기준점 " .. p:GetAttribute("JudgeId"))
+			end
+		end
 	else
 		check(false, "RobloxTest_Map 없음")
 	end
