@@ -1,10 +1,15 @@
 --[[
 	MovedProps — 내 화면에서만 옮겨 놓는 맵 소품(점검 이상 [옮김]). 정본: InspectionAnomalies.MoveProp.
 	서버(InspectionAnomalyService)가 NightHud "props"로 보내는 전체 목록대로, 맵의 원본은 숨기고 같은 소품을 옮긴 자리에 세운다.
+	follow가 있으면 서버가 굴리는 몸통(DirectionRuntime)에 사본을 붙여 그린다(걷어차인 쓰레기통).
 	스트리밍으로 원본이 나갔다 들어오면 원래 모습으로 되돌아오므로 주기적으로 다시 숨긴다.
 ]]
 
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local DirectionSounds = require(ReplicatedStorage.Shared.DirectionSounds)
 
 local CHECK_SECONDS = 0.5
 local SAME_STUDS = 0.05
@@ -27,6 +32,27 @@ end
 local HIDDEN = { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
 local UNSEEN = { Transparency = 1, CastShadow = false }
 
+local function playSound(key, parent)
+	local entry = DirectionSounds.FindExact(key)
+	if not entry then
+		print(("[소리] %s 3D (에셋 없음)"):format(key))
+		return
+	end
+	local s = Instance.new("Sound")
+	s.SoundId, s.Volume = entry.Id, entry.Volume or 1
+	s.Parent = parent
+	s:Play()
+	Debris:AddItem(s, 20)
+end
+
+-- 몸통이 아직 안 왔으면 마지막 자리에 둔다.
+local function follow(item)
+	local runtime = workspace:FindFirstChild("DirectionRuntime")
+	local body = runtime and runtime:FindFirstChild(item.spec.follow)
+	local core = body and body:FindFirstChild("Core")
+	if core then item.proxy.CFrame = core.CFrame * item.spec.offset end
+end
+
 local function apply(item)
 	local original = findOriginal(item.spec)
 	if not original then return end
@@ -38,7 +64,9 @@ local function apply(item)
 			proxy.Size = item.spec.size
 			proxy.CanCollide, proxy.CanQuery, proxy.CanTouch = false, false, false
 		end
+		if item.spec.ghost then proxy.CanCollide = false end -- 플레이어 몸은 지나간다
 		proxy.Parent = folder
+		if item.spec.sound then playSound(item.spec.sound, proxy) end
 		item.proxy = proxy
 	end
 	local hide = if item.spec.size then UNSEEN else HIDDEN
@@ -86,6 +114,11 @@ function MovedProps.Start()
 	folder.Parent = workspace
 	ReplicatedStorage.Shared.Remotes:WaitForChild("NightHud").OnClientEvent:Connect(function(kind, payload)
 		if kind == "props" then show(payload) end
+	end)
+	RunService.RenderStepped:Connect(function()
+		for _, item in items do
+			if item.spec.follow and item.proxy then follow(item) end
+		end
 	end)
 	while true do
 		task.wait(CHECK_SECONDS)

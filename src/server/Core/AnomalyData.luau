@@ -123,4 +123,46 @@ return table.freeze({
 			Moon = { From = Vector3.new(73.68302, 17.65425, 57.45356), To = Vector3.new(65.46873, 5.35714, 57.45356), Color = Color3.new(0.62, 0.72, 1), Angle = 62, Range = 25, Intensity = { 3.12, 4.68, 6.63, 9.36, } },
 		},
 	},
+	-- [켬] 이상. 길이는 stud, 시간은 초. Size의 X는 소품 옆 방향, Z는 앞 방향
+	Waters = {
+		["135002"] = {
+			Mesh = "DrinkingFountain", PropAt = Vector3.new(-85.9961, 8.88235, 55.58664), Face = Vector3.new(0, 0, 1),
+			Water = Color3.new(0.1, 0.11, 0.12), Red = Color3.new(0.22642, 0, 0), Seconds = 5,
+			Basin = { At = Vector3.new(-86.01072, 8.78214, 55.625), Size = Vector3.new(0.92857, 0, 0.78571), Fade = { 0, 3.75 } },
+			PuddleFade = { 0.9375, 4.6875 },
+			Puddles = {
+				{ At = Vector3.new(-85.83215, 5.35714, 56.15), Size = Vector3.new(2.14286, 0, 2.14286) },
+				{ At = Vector3.new(-85.83215, 5.35714, 57.57858), Size = Vector3.new(1.96429, 0, 5) },
+				{ At = Vector3.new(-85.83215, 5.35714, 59.00714), Size = Vector3.new(4.28572, 0, 7.85714) },
+				{ At = Vector3.new(-85.83215, 5.35714, 61.15001), Size = Vector3.new(8.57143, 0, 12.14286) },
+			},
+			Drip = { At = Vector3.new(-85.83215, 7.06071, 55.97857), Floor = 5.35714, Size = 0.09286, Gravity = 14.01429, Rate = 0.7, WaterUntil = 1.875, RedFrom = 1.625, RedRate = 4 },
+			Stain = { At = Vector3.new(-86.47144, 19.64285, 56.58929), Size = Vector3.new(5.005, 0, 3.11071), Fade = { 2.625, 4.69 } },
+			CeilingDrips = {
+				{ At = Vector3.new(-87.50357, 19.42857, 56.51429), From = 2.625, Rate = 0.76071 },
+				{ At = Vector3.new(-85.90358, 19.42857, 56.71429), From = 3.95, Rate = 0.76154 },
+				{ At = Vector3.new(-85.43929, 19.42857, 56.46429), From = 3.18333, Rate = 0.7681 },
+			},
+			Zone = { At = Vector3.new(-86.01072, 8.35357, 58.07142), Size = Vector3.new(3.57143, 7.14286, 3.57143) },
+			UnseenSeconds = 0.5, WatchDistance = 53.57143,
+		},
+		["135018"] = {
+			Mesh = "ToiletA", PropAt = Vector3.new(61.95715, 6.98204, 23.43394), Face = Vector3.new(0, 0, -1),
+			Surface = { At = Vector3.new(61.95919, 6.25, 23.12787), Size = Vector3.new(0.95305, 0, 1.22997), Color = Color3.new(0.36, 0.02, 0.015) },
+			Hair = {
+				{ At = Vector3.new(61.95715, 6.26071, 23.17858), Size = Vector3.new(0.89286, 0, 0.96429), Color = Color3.new(0.02, 0.02, 0.02) },
+				{ At = Vector3.new(62.02858, 6.26786, 22.99999), Size = Vector3.new(0.64286, 0, 0.64286), Color = Color3.new(0.02, 0.02, 0.02) },
+			},
+			GushAt = Vector3.new(61.95715, 6.26071, 23.17858), GushRadius = 2.85714,
+			Gush = {
+				{ Count = 30, Life = { 0.6, 1.1 }, Speed = { 10, 15 }, Size = { 0.05357, 0.125 }, Gravity = 35.03572, Angle = 14, Dir = Vector3.new(0, 0.98481, -0.17365), Color = Color3.new(0.42353, 0.13333, 0.13333) },
+				{ Count = 14, Life = { 0.9, 1.4 }, Speed = { 8.57143, 12.14286 }, Size = { 0.10714, 0.17857 }, Gravity = 35.03572, Angle = 22, Dir = Vector3.new(0, 0.98481, -0.17365), Color = Color3.new(0.42353, 0.13333, 0.13333) },
+				{ Count = 24, Life = { 0.3, 0.5 }, Speed = { 3.57143, 7.14286 }, Size = { 0.05357, 0.10714 }, Gravity = 70.07143, Angle = 25, Dir = Vector3.new(0, 0.98481, -0.17365), Color = Color3.new(0.42353, 0.13333, 0.13333) },
+			},
+		},
+	},
+	Kick = {
+		Id = "135004", Mesh = "TrashCanBig_A", PropAt = Vector3.new(28.05357, 6.28214, 42.13572), Pivot = Vector3.new(28.05357, 5.35714, 42.13572), Radius = 0.76391, Height = 1.85,
+		TriggerDistance = 7, SeeSeconds = 0.25, KickSpeed = 7.5, LiftSpeed = 2.6, Sound = "inspect.H-4.kick", -- m, 초, m/s
+	},
 })

@@ -5,6 +5,8 @@ local RS = game:GetService("ReplicatedStorage")
 local AnomalyData = require(SSS.Core.AnomalyData)
 local AnomalyPlaces = require(SSS.Core.AnomalyPlaces)
 local AnomalyLights = require(SSS.Core.AnomalyLights)
+local AnomalyWaters = require(SSS.Core.AnomalyWaters)
+local KickAim = require(SSS.Core.KickAim)
 local OddLights = require(game:GetService("StarterPlayer").StarterPlayerScripts.Controllers.OddLights)
 local InspectionCatalog = require(RS.Shared.Core.InspectionCatalog)
 
@@ -114,11 +116,40 @@ local function suiteLights()
 	check("깜빡임 반만 켜지는 비율", math.abs(half / count - 0.101) < 0.01, half / count)
 end
 
+local function suiteWaters()
+	local FOUNTAIN, TOILET = "135002", "135018"
+	local length = 0
+	for band = 1, 4 do
+		local w = AnomalyWaters.Look(FOUNTAIN, band, band)
+		check("H-2 구간이 오르면 물이 더 번진다 " .. band, w.Puddle.Size.Z > length, w.Puddle.Size.Z)
+		length = w.Puddle.Size.Z
+		check("H-2 웅덩이는 식수대 앞에서 시작한다 " .. band, math.abs((w.Puddle.At - w.Puddle.Size.Z / 2 * w.Face).Z - (w.Basin.At.Z - 0.15 / 0.28)) < 0.05)
+		check("H-2 번호를 그대로 싣는다 " .. band, w.Key == band)
+		check("클라에 소품 이름과 구간 표를 보내지 않는다 " .. band, w.Mesh == nil and w.Puddles == nil)
+	end
+	local t = AnomalyWaters.Look(TOILET, 1, 9)
+	check("T-1 핏물과 머리카락", t.Surface ~= nil and #t.Hair == 2 and #t.Gush == 3)
+	check("물이 없는 항목은 nil", AnomalyWaters.Look(TORSO, 1, 1) == nil)
+	check("H-4는 물이 아니다", not AnomalyWaters.Has(AnomalyData.Kick.Id))
+	for id in AnomalyData.Waters do check("물 항목은 다른 틀과 겹치지 않는다 " .. id, AnomalyData.Items[id] == nil and AnomalyData.Lights[id] == nil) end
+end
+
+local function suiteKick()
+	local away, toPlayer = Vector3.zAxis, -Vector3.zAxis * 5
+	near("사방이 트이면 플레이어 반대쪽", (KickAim.Direction(away, toPlayer, function() return 7 end)), away)
+	local d, free = KickAim.Direction(away, toPlayer, function(dir) return if dir.X > 0.99 then 6 else 0.3 end)
+	near("벽이면 트인 쪽", d, Vector3.xAxis)
+	check("트인 거리", free == 6, free)
+	d = KickAim.Direction(away, toPlayer, function(dir) return if dir.Z < -0.99 then 7 elseif dir.X > 0.99 then 4 else 0.3 end)
+	near("플레이어 몸을 지나가지 않는다", d, Vector3.xAxis)
+	check("빠르기 최소·최대", KickAim.Speed(0.3, 7.5) == 4 and KickAim.Speed(7, 7.5) == 7.5 and KickAim.Speed(4, 7.5) == 6)
+end
+
 local AnomalyTests = {}
 
 function AnomalyTests.run()
 	pass, fail, lines = 0, 0, {}
-	for name, suite in { turn = suiteTurn, plant = suitePlant, chair = suiteChair, days = suiteDays, lights = suiteLights } do
+	for name, suite in { turn = suiteTurn, plant = suitePlant, chair = suiteChair, days = suiteDays, lights = suiteLights, waters = suiteWaters, kick = suiteKick } do
 		local ok, err = pcall(suite)
 		if not ok then check(name .. " 오류", false, err) end
 	end

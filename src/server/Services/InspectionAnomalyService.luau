@@ -5,7 +5,9 @@
 	- 소품은 그 플레이어의 화면에서만 옮긴다: NightHud "props"로 옮길 소품과 자리의 전체 목록을 보낸다(항목 ID·이상 여부는 보내지 않는다).
 	- 점검 기준점은 소품을 따라간다: 그 플레이어 전용 판정 상자를 옮긴 자리에 세우고, 원래 상자와 소품은 그 플레이어의 센서에서 뺀다.
 	- [빛] 이상은 소품을 그대로 두고 약한 빛만 켠다: NightHud "glows"로 빛의 전체 목록을 보낸다. L-2는 블라인드도 말아 올린다.
-	지금 있는 연출: [옮김] S-1 · C-1 · L-1, [빛] H-1 · C-2 · S-2 · T-3 · L-2. 나머지 항목은 night/notes/PT3.md의 표.
+	- [켬] 물(H-2 · T-1)은 NightHud "waters"로 보낸다. T-1은 정상이어도 역보고(T4) 지시가 나가면 핏물·머리카락이 쌓인다.
+	- [켬] H-4 쓰레기통은 이상이어도 그대로 있다가, 복도에서 다가가 보면 걷어차인다(TrashCanKick). 그 전에는 클라에 아무것도 보내지 않는다.
+	지금 있는 연출: [옮김] S-1 · C-1 · L-1, [빛] H-1 · C-2 · S-2 · T-3 · L-2, [켬] H-2 · T-1 · H-4. 나머지 항목은 night/notes/PT3.md의 표.
 	외부 API: Start, Summary(player), DebugApply(player, itemId, band), DebugClear(player)
 ]]
 
@@ -18,13 +20,19 @@ local Shared = ReplicatedStorage.Shared
 local UnityFrame = require(Shared.UnityFrame)
 local InspectionCatalog = require(Shared.Core.InspectionCatalog)
 local SensingRules = require(Shared.Core.SensingRules)
+local Space = require(Shared.Core.Vocabulary).SpaceId
 local AnomalyData = require(ServerScriptService.Core.AnomalyData)
 local AnomalyPlaces = require(ServerScriptService.Core.AnomalyPlaces)
 local AnomalyLights = require(ServerScriptService.Core.AnomalyLights)
+local AnomalyWaters = require(ServerScriptService.Core.AnomalyWaters)
 local SensorService = require(script.Parent.SensorService)
 local NightService = require(script.Parent.NightService)
+local TrashCanKick = require(script.Parent.TrashCanKick)
 
 local PROP_SEARCH_STUDS = 1.5 -- 점검 상자 가운데(자료에 PropAt이 있으면 그 자리)에서 이 안에 있는 같은 이름의 메시가 그 소품
+
+local KICK = AnomalyData.Kick
+local REVERSE_BAND = 2 -- 역보고 변기의 구간(유니티 InspectionAnomalies.Update의 Band2)
 
 local InspectionAnomalyService = {}
 
@@ -32,11 +40,14 @@ local hudRemote = Shared.Remotes:WaitForChild("NightHud")
 local entries = {} -- player -> { run, plan, places, looks = {항목 ID -> look}, pending = {편성 줄} }
 local props = {} -- 항목 ID -> { part, judge }
 local random = Random.new()
+local waterKey = 0
 
 local function findProps()
 	local map = workspace:WaitForChild("RobloxTest_Map")
 	local wanted = table.clone(AnomalyData.Items)
 	for id, d in AnomalyData.Lights do wanted[id] = d end
+	for id, d in AnomalyData.Waters do wanted[id] = d end
+	wanted[KICK.Id] = KICK
 	for id, d in wanted do
 		local judge = map.JudgeTargets:FindFirstChild("JT_" .. InspectionCatalog.Find(id).TargetId)
 		local best, bestD = nil, PROP_SEARCH_STUDS
@@ -58,23 +69,27 @@ local function findProps()
 end
 
 local function push(player, e)
-	local list, glows = {}, {}
+	local list, glows, waters = {}, {}, {}
 	for id, look in e.looks do
 		if look.to then
 			local part = props[id].part
-			table.insert(list, { folder = part.Parent.Name, name = part.Name, at = part.Position, to = look.to, size = look.size, rope = look.rope })
+			table.insert(list, { folder = part.Parent.Name, name = part.Name, at = part.Position, to = look.to, size = look.size, rope = look.rope, follow = look.follow, offset = look.offset, ghost = look.ghost, sound = look.sound })
+			look.sound = nil -- 소리는 한 번만
 		end
 		if look.glow then table.insert(glows, look.glow) end
+		if look.water then table.insert(waters, look.water) end
 	end
 	hudRemote:FireClient(player, "props", list)
 	hudRemote:FireClient(player, "glows", glows)
+	hudRemote:FireClient(player, "waters", waters)
 end
 
 local function remove(player, e, id)
 	local look = e.looks[id]
 	if not look then return end
 	e.looks[id] = nil
-	if not look.box then return end -- [빛]은 소품과 점검 기준점이 제자리다
+	if look.kicked then look.kicked.Destroy() end
+	if not look.box then return end -- [빛]·물은 소품과 점검 기준점이 제자리다
 	SensorService.RemoveRuntimeTarget(look.box)
 	SensorService.SetHidden(player, props[id].part, false)
 	SensorService.SetHidden(player, props[id].judge, false)
@@ -93,8 +108,24 @@ local function buildLight(player, e, id, band)
 	return true
 end
 
+local function buildWater(player, e, id, band)
+	remove(player, e, id)
+	waterKey += 1
+	e.looks[id] = { band = band, water = AnomalyWaters.Look(id, band, waterKey) }
+	return true
+end
+
+-- 걸어만 둔다. 걷어차는 것은 tickKick.
+local function armKick(player, e, band)
+	remove(player, e, KICK.Id)
+	e.looks[KICK.Id] = { band = band, seen = 0 }
+	return true
+end
+
 local function build(player, e, id, band)
 	local prop = props[id]
+	if prop and id == KICK.Id then return armKick(player, e, band) end
+	if prop and AnomalyWaters.Has(id) then return buildWater(player, e, id, band) end
 	if prop and AnomalyLights.Has(id) then return buildLight(player, e, id, band) end
 	local place = prop and e.places:Pick(id, e.run.Day, band)
 	if not place then return false end
@@ -119,7 +150,7 @@ local function onPlan(player, e, plan)
 	e.plan = plan
 	clear(player, e)
 	for _, row in plan.Assignments do
-		if not row.IsAnomaly or not (AnomalyData.Items[row.Id] or AnomalyLights.Has(row.Id)) then continue end
+		if not row.IsAnomaly or not props[row.Id] then continue end
 		if AnomalyData.LiveTamper and row.IsLate then
 			table.insert(e.pending, row)
 		else
@@ -127,6 +158,45 @@ local function onPlan(player, e, plan)
 		end
 	end
 	if had or next(e.looks) ~= nil then push(player, e) end
+end
+
+-- 역보고(T4): 목격 뒤 지시가 나가면 그 변기에 핏물·머리카락이 쌓여 있다(정답은 [정상]).
+local function tickReverse(player, e)
+	local id, board = InspectionCatalog.ReverseReportItem, e.run.Board
+	if e.looks[id] or not (board:IsReverse(id) and board:IsIssued(id)) then return end
+	if build(player, e, id, REVERSE_BAND) then push(player, e) end
+end
+
+local function kick(player, e, look)
+	local prop = props[KICK.Id]
+	local judge, home = prop.judge, prop.part.CFrame
+	local box = SensorService.AddRuntimeTarget(player, judge:GetAttribute("JudgeId"), "Box", judge.Position, judge.Size)
+	local judgeOffset = home:ToObjectSpace(judge.CFrame)
+	box.CFrame = judge.CFrame
+	SensorService.SetHidden(player, prop.part, true)
+	SensorService.SetHidden(player, judge, true)
+	look.box, look.to, look.ghost, look.sound = box, home, true, KICK.Sound
+	look.kicked = TrashCanKick.Launch(player, prop.part, function(cf)
+		box.CFrame = cf * judgeOffset
+	end, function(cf)
+		look.kicked, look.follow, look.offset = nil, nil, nil
+		look.to = cf
+		push(player, e)
+	end)
+	look.follow, look.offset = look.kicked.name, look.kicked.offset
+	push(player, e)
+end
+
+-- 이상인 쓰레기통: 복도에서 정해진 거리 안에 이어서 보이면 걷어차인다(TrashCanKick.Update).
+local function tickKick(player, e, dt, feetU)
+	local look = e.looks[KICK.Id]
+	if not look or look.box then return end
+	local run, prop = e.run, props[KICK.Id]
+	local seen = run:IsNightActive() and not run:IsCaptured() and run:CurrentSpace() == Space.Corridor
+		and SensingRules.HorizontalDistance(feetU, UnityFrame.PointToUnity(KICK.Pivot)) <= KICK.TriggerDistance
+		and SensorService.Sees(player, prop.part, prop.judge)
+	look.seen = if seen then look.seen + dt else 0
+	if look.seen >= KICK.SeeSeconds then kick(player, e, look) end
 end
 
 -- 기다리는 이상: 점검이 열렸고, 멀리 떨어져 있고, 소품이 화면에 안 보이면 세운다.
@@ -181,11 +251,14 @@ function InspectionAnomalyService.Start()
 	RunService.Heartbeat:Connect(function()
 		for player, e in entries do
 			if e.run.Board.Plan ~= e.plan then onPlan(player, e, e.run.Board.Plan) end
+			tickReverse(player, e)
 		end
 	end)
-	SensorService.Sampled:Connect(function(player, _, _, _, feetU)
+	SensorService.Sampled:Connect(function(player, dt, _, _, feetU)
 		local e = entries[player]
-		if e and #e.pending > 0 then tickTamper(player, e, feetU) end
+		if not e then return end
+		if #e.pending > 0 then tickTamper(player, e, feetU) end
+		tickKick(player, e, dt, feetU)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		local e = entries[player]
