@@ -17,7 +17,8 @@
   중단: 프로젝트 루트에 OVERNIGHT_STOP 파일을 만들면 하던 단계만 끝내고 멈춘다. 다시 실행하기 전에 그 파일을 지운다.
             New-Item OVERNIGHT_STOP
         바로 멈추려면 이 창에서 Ctrl+C(보고서는 그래도 작성된다).
-  스스로 멈추는 경우: 사용량 한도 · 로그인 만료 · Studio/MCP/Rojo 끊김 · 같은 단계 3회 실패 · 단계 수립 연속 실패 ·
+  사용량 한도: 끝내지 않는다. 리셋 시각까지 기다렸다가 하던 단계를 이어서 한다(실패 횟수에 세지 않음).
+  스스로 멈추는 경우: 로그인 만료 · 크레딧 부족 · Studio/MCP/Rojo 끊김 · 같은 단계 3회 실패 · 단계 수립 연속 실패 ·
                       git 오류 · 유니티 저장소 변경 감지 · 유효한 변경 없는 주기 연속(-MaxIdleCycles)
 #>
 param(
@@ -27,6 +28,8 @@ param(
   [int]$MaxRuns = 0,           # 0 = 횟수 제한 없음
   [int]$RunTimeoutMin = 75,
   [int]$RetryWaitSec = 120,    # 연결·일시 오류를 다시 확인하는 간격
+  [int]$LimitWaitMin = 30,     # 한도 안내에 리셋 시각이 없을 때 다시 해 보는 간격
+  [int]$LimitMarginSec = 90,   # 리셋 시각 뒤에 더 기다리는 여유
   [int]$PlanMax = 4,           # 한 주기에 새로 세우는 단계 수
   [int]$MaxIdleCycles = 2,     # 유효한 변경 없는 주기가 이만큼 이어지면 종료
   [string]$UnityRoot = "G:\NCAI_BrokenCompass",
@@ -64,7 +67,7 @@ if ($Single) { $PlanMax = 1 }
 $StopFile = Join-Path $Root "OVERNIGHT_STOP"
 $DiscFile = Join-Path $Night "DISCONNECTED.txt"   # 단계가 Studio·MCP에 닿지 못하면 사유를 적는다
 
-$script:runs = 0; $script:retries = 0; $script:timeouts = 0
+$script:runs = 0; $script:retries = 0; $script:timeouts = 0; $script:limitWaits = 0
 $script:stop = $null      # 중단 사유(값이 들어가면 루프가 끝난다)
 $script:current = $null   # 아직 [x]·[!]로 끝나지 않은 단계
 $script:child = $null
@@ -236,13 +239,51 @@ function Invoke-Claude([string]$prompt, [string]$model, [string]$tag) {
   }
   return [pscustomobject]@{ TimedOut = $timedOut; Minutes = $sw.Elapsed.TotalMinutes; Err = $err }
 }
-# 오류 종류: auth(로그인) · limit(사용량 한도) · transient(서버 과부하·네트워크, 너무 빨리 끝남) · 빈 값(보통 실패)
+# 오류 종류: auth(로그인) · credit(크레딧 부족, 기다려도 안 풀림) · limit(사용량 한도) · transient(서버 과부하·네트워크, 너무 빨리 끝남) · 빈 값(보통 실패)
 function Get-ErrKind($r) {
   if ($r.Err -match '(?i)Failed to authenticate|OAuth (session|token)[^.]*expired|Please run /login|Invalid API key') { return "auth" }
-  if ($r.Err -match '(?i)usage limit|hit your [\w -]*limit|limit reached|limit will reset|out of [\w ]*usage|credit balance') { return "limit" }
+  if ($r.Err -match '(?i)credit balance') { return "credit" }
+  if ($r.Err -match '(?i)usage limit|hit your [\w -]*limit|limit reached|limit will reset|out of [\w ]*usage') { return "limit" }
   if ($r.TimedOut -or $r.Err -match 'error_max_turns') { return "" }
   if ($r.Err -match '(?i)rate.?limit|overloaded|API Error|ECONN|ETIMEDOUT|fetch failed' -or $r.Minutes -lt 3) { return "transient" }
   return ""
+}
+# 한도 안내의 리셋 시각(「resets 5:50am」, 「resets Jan 3, 5am」)을 이 PC 시각으로 읽는다. 못 읽으면 $null
+function Get-ResetTime([string]$text, [DateTime]$now = (Get-Date)) {
+  $m = [regex]::Match($text, '(?i)resets?\s+(?:at\s+)?(?:([a-z]{3})[a-z]*\s+(\d{1,2})(?:,|\s+at)?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)')
+  if (-not $m.Success) { return $null }
+  $h = ([int]$m.Groups[3].Value) % 12; if ($m.Groups[5].Value -eq "pm") { $h += 12 }
+  $min = if ($m.Groups[4].Success) { [int]$m.Groups[4].Value } else { 0 }
+  try {
+    if ($m.Groups[1].Success) {
+      $mon = [array]::IndexOf(@("jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"), $m.Groups[1].Value.ToLower()) + 1
+      $t = New-Object DateTime($now.Year, $mon, [int]$m.Groups[2].Value, $h, $min, 0)
+      if ($t -lt $now.AddDays(-30)) { $t = $t.AddYears(1) }
+    }
+    else {
+      $t = $now.Date.AddHours($h).AddMinutes($min)
+      if ($t -lt $now.AddHours(-1)) { $t = $t.AddDays(1) }   # 한 시간 안쪽으로 지난 시각은 방금 풀린 것으로 본다
+    }
+  } catch { return $null }
+  return $t
+}
+# 사용량 한도: 리셋까지 기다린다. 하던 단계의 변경은 그대로 두고, 풀리면 같은 단계를 이어서 한다.
+function Wait-Limit($r) {
+  # 기다리는 동안 사람이 유니티를 고칠 수 있으니, 단계가 만든 변경은 지금 검사하고 기준은 기다린 뒤 다시 잡는다
+  if ((Get-UnityPrint) -ne $script:unityPrint) { Stop-Night "유니티 저장소에 변경이 생김(직접 고친 것이 아니면 확인할 것)"; return }
+  $script:limitWaits++
+  $now = Get-Date; $reset = Get-ResetTime $r.Err $now
+  if (-not $reset) { $until = $now.AddMinutes($LimitWaitMin); $why = "리셋 시각을 읽지 못해 $LimitWaitMin 분 뒤 다시 시도" }
+  elseif ($reset -le $now) { $until = $now.AddMinutes(5); $why = "리셋 시각이 막 지남" }
+  else { $until = $reset.AddSeconds($LimitMarginSec); $why = "리셋 $($reset.ToString('MM-dd HH:mm'))" }
+  if ($until -gt $Deadline) { $until = $Deadline }
+  Log "사용량 한도 도달($why) → $($until.ToString('MM-dd HH:mm:ss'))까지 대기"
+  Wait-Sec ([int][Math]::Max(1, ($until - (Get-Date)).TotalSeconds))
+  if (Test-Path $StopFile) { return }
+  $u = Get-UnityPrint
+  if ($null -eq $u) { Stop-Night "유니티 저장소 상태를 읽을 수 없음($UnityRoot)"; return }
+  $script:unityPrint = $u
+  Log "한도 대기 끝 → 이어서 진행"
 }
 # 진행이 없는 실행의 오류를 처리한다. $true면 이번 실행은 실패 횟수에 세지 않는다.
 function Test-NoFault($r, [string]$what) {
@@ -255,7 +296,8 @@ function Test-NoFault($r, [string]$what) {
   }
   switch (Get-ErrKind $r) {
     "auth"  { Stop-Night "로그인 만료(터미널에서 claude 실행 후 /login)"; return $true }
-    "limit" { $m = $r.Err.Trim(); Stop-Night "사용량 한도 도달: $($m.Substring(0, [Math]::Min(120, $m.Length)))"; return $true }
+    "credit" { Stop-Night "크레딧 부족(기다려도 풀리지 않음)"; return $true }
+    "limit" { Wait-Limit $r; return $true }
     "transient" {
       $script:transient++; $script:retries++
       if ($script:transient -ge 3) { Stop-Night "일시 오류가 3번 이어짐($what, night/logs 참고)" }
@@ -273,7 +315,7 @@ function Invoke-Plan {
   $oldIds = @(Get-StepMatches | ForEach-Object { $_.Groups[2].Value })
   $heads = @([regex]::Matches($before, '(?m)^## [^\r\n(]+') | ForEach-Object { $_.Value.Trim() })
   $extra = "- 새 단계 ID 앞부분: $prefix (예: ${prefix}1) · 최대 $PlanMax 줄`n" +
-           "- 유효한 변경 없는 주기: 연속 $idle/$MaxIdleCycles (한도에 닿으면 실행기가 끝난다)`n"
+           "- 유효한 변경 없는 주기: 연속 $idle/$MaxIdleCycles (이만큼 이어지면 실행기가 끝난다)`n"
   if ($before.Length -gt 40000) {
     $arc = Join-Path $Night "archive"; New-Item -ItemType Directory -Force $arc | Out-Null
     $name = "NIGHT_STATE_${RunId}_c$cycle.md"; WriteText (Join-Path $arc $name) $before
@@ -332,7 +374,7 @@ function Write-Report {
   }
   $txt = "# 야간 작업 보고서 ($RunId)`n`n" +
     "- **끝난 이유:** $($script:stop)`n" +
-    "- 실행: $($Start.ToString('HH:mm')) ~ $(Get-Date -Format 'HH:mm') · claude 실행 $($script:runs)회 · 단계 수립 $cycle 주기 · 유효한 변경 $totalValid 건 · 일시 오류 $($script:retries)회 · 시간 초과 $($script:timeouts)회`n" +
+    "- 실행: $($Start.ToString('HH:mm')) ~ $(Get-Date -Format 'HH:mm') · claude 실행 $($script:runs)회 · 단계 수립 $cycle 주기 · 유효한 변경 $totalValid 건 · 한도 대기 $($script:limitWaits)회 · 일시 오류 $($script:retries)회 · 시간 초과 $($script:timeouts)회`n" +
     "- 브랜치: $Branch (시작 커밋 $BaseCommit, 원래 브랜치 $OrigBranch)`n`n" +
     "## 보류 목록 (직접 결정·확인할 것)`n$hold`n`n" +
     "## 커밋`n$commits`n`n## 보관한 실패 작업 (git stash)`n$stashes`n`n" +
@@ -414,8 +456,8 @@ try {
         $script:current = $null
         if (($h -and (Test-SrcChanged)) -or (Get-Section "인스턴스 변경") -ne $instBefore) { $cycleValid++; $totalValid++ }
         $script:transient = 0; $script:disc = 0
-        # 단계는 끝났지만 바로 뒤에 한도·로그인에 걸렸으면 여기서 멈춘다
-        if ((Get-ErrKind $r) -in @("auth", "limit")) { Test-NoFault $r $step | Out-Null }
+        # 단계는 끝났지만 바로 뒤에 한도(기다림)·로그인(멈춤)에 걸린 경우. 단일 단계 모드는 어차피 여기서 끝난다
+        if (-not $Single -and (Get-ErrKind $r) -in @("auth", "credit", "limit")) { Test-NoFault $r $step | Out-Null }
       }
       elseif ($mark -eq '!') {
         Stash-Src $step
