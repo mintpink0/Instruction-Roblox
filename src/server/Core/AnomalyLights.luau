@@ -1,4 +1,4 @@
--- 점검 이상 [빛]의 모습. 정본: 유니티 InspectionAnomalies(Glow · Mirror · Blind · AddFlicker). 자료는 AnomalyData.Lights(유니티 덤프). 판정과 무관하다.
+-- 점검 이상 [빛]의 모습. 정본: 유니티 InspectionAnomalies(Glow · Mirror · Blind · AddFlicker · GlowFlasks). 자료는 AnomalyData.Lights(유니티 덤프). 판정과 무관하다.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UnityFrame = require(ReplicatedStorage.Shared.UnityFrame)
@@ -33,6 +33,8 @@ function AnomalyLights.Look(itemId, band, seed)
 		glow = {
 			at = l.At, color = l.Color, range = l.Range, brightness = brightness(l.Intensity[band], UnityFrame.ToMeters(l.Range) * GLOW_REFERENCE_RANGE),
 			hz = AnomalyData.FlickerHz[band], seed = seed, dots = d.Dots, tube = d.Tube,
+			-- 유리 발광(S-5): 더해지는 밝기를 덧씌우는 막의 진하기로 바꾼다(세질수록 1에 가까워짐)
+			glass = d.Emission and { alpha = 1 - math.exp(-d.Emission[band]) },
 		},
 	}
 end

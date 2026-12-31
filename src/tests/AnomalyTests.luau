@@ -120,6 +120,55 @@ local function suiteTurnedChairs()
 	end
 end
 
+local function suiteSides()
+	local judges = workspace.RobloxTest_Map.JudgeTargets
+	local function judgeAt(id) return judges["JT_" .. InspectionCatalog.Find(id).TargetId].Position end
+	local map, bench = propAt("135017", judgeAt("135017")), propAt("135006", judgeAt("135006"))
+	for side = 0, 1 do
+		for band, degrees in { 35, 90, 150, 180 } do -- S-6: 벽에 붙은 채 가운데 둘레로 기운다
+			local move = fixed(side):Pick("135017", 2, band).Move
+			near(`S-6 제자리 {side} {band}`, move * map.Position, map.Position)
+			near(`S-6 벽 법선은 그대로 {side} {band}`, move.LookVector, -Vector3.zAxis)
+			check(`S-6 각도 {side} {band}`, math.abs(math.deg(math.acos(math.clamp(move.UpVector.Y, -1, 1))) - degrees) < 0.1, move.UpVector)
+		end
+		for band, degrees in { 25, 40, 55, 70 } do -- H-6: 한쪽 끝을 축으로 돈다
+			local move = fixed(side):Pick("135006", 2, band).Move
+			near(`H-6 똑바로 {side} {band}`, move.UpVector, Vector3.yAxis)
+			check(`H-6 각도 {side} {band}`, math.abs(math.deg(math.acos(math.clamp(move.LookVector:Dot(-Vector3.zAxis), -1, 1))) - degrees) < 0.1, move.LookVector)
+			check(`H-6 바닥 높이는 그대로 {side} {band}`, math.abs((move * bench.Position).Y - bench.Position.Y) < 0.01)
+		end
+	end
+	local a, b = fixed(0):Pick("135006", 2, 4).Move * bench.Position, fixed(1):Pick("135006", 2, 4).Move * bench.Position
+	check("H-6 어느 끝이든 같은 쪽(복도)으로 나온다", (a.X - bench.Position.X) * (b.X - bench.Position.X) > 1, `{a} {b}`)
+	check("H-6 두 끝은 서로 다른 자리", (a - b).Magnitude > 1)
+	check("S-6 겹친 두 번째 지도를 숨긴다", AnomalyData.Items["135017"].HideTwin == true)
+end
+
+local function suiteStay()
+	local last = 0
+	for band = 1, 4 do -- S-4: 제자리에서 돌고 구간이 오르면 빨라진다
+		local pick = fixed(0):Pick("135015", 2, band)
+		check("S-4 제자리 " .. band, pick.Move == CFrame.identity)
+		check("S-4 구간이 오르면 빨라진다 " .. band, math.abs(pick.Spin.Speed) > last, pick.Spin.Speed)
+		last = math.abs(pick.Spin.Speed)
+	end
+	check("S-4 지구본이 축 위에 있다", propAt("135015", AnomalyData.Items["135015"].Pivot) ~= nil)
+	local gone = fixed(0):Pick("135009", 2, 1) -- C-3: 옮기지 않고 사라진다
+	local ladder = propAt("135009", workspace.RobloxTest_Map.JudgeTargets["JT_inspect.C-3"].Position)
+	check("C-3 옮길 자리가 없다", gone.Move == nil and gone.Mark ~= nil)
+	check("C-3 자국은 사다리 아래 바닥", ((gone.Mark.At - ladder.Position) * Vector3.new(1, 0, 1)).Magnitude < 0.1 and math.abs(gone.Mark.At.Y - (ladder.Position.Y - ladder.Size.Y / 2)) < 0.2, gone.Mark.At)
+	local flasks = AnomalyData.Lights["135016"]
+	for i, at in flasks.Glass do -- S-5: 빛날 유리가 모두 맵에 있다
+		local found = false
+		for _, p in workspace.RobloxTest_Map:GetDescendants() do
+			if p:IsA("MeshPart") and string.find(p.Name, flasks.Mesh, 1, true) and (p.Position - at).Magnitude < 0.05 then found = true end
+		end
+		check("S-5 유리가 맵에 있다 " .. i, found, at)
+	end
+	check("S-5만 유리가 빛난다", AnomalyLights.Look("135016", 1, 7).glow.glass ~= nil and AnomalyLights.Look("135001", 1, 7).glow.glass == nil)
+	check("S-5 구간이 오르면 더 붉다", AnomalyLights.Look("135016", 4, 7).glow.glass.alpha > AnomalyLights.Look("135016", 1, 7).glow.glass.alpha)
+end
+
 local function suiteDays()
 	local n = 0
 	local places = AnomalyPlaces.new(function(count)
@@ -138,7 +187,7 @@ local function suiteDays()
 end
 
 local function suiteLights()
-	local ids = { "135001", "135008", "135013", "135020", "135023" }
+	local ids = { "135001", "135008", "135013", "135016", "135020", "135023" }
 	local n = 0
 	for id in AnomalyData.Lights do
 		n += 1
@@ -204,7 +253,7 @@ local AnomalyTests = {}
 
 function AnomalyTests.run()
 	pass, fail, lines = 0, 0, {}
-	for name, suite in { turn = suiteTurn, plant = suitePlant, chair = suiteChair, fallen = suiteFallen, turnedChairs = suiteTurnedChairs, days = suiteDays, lights = suiteLights, waters = suiteWaters, kick = suiteKick } do
+	for name, suite in { turn = suiteTurn, plant = suitePlant, chair = suiteChair, fallen = suiteFallen, turnedChairs = suiteTurnedChairs, sides = suiteSides, stay = suiteStay, days = suiteDays, lights = suiteLights, waters = suiteWaters, kick = suiteKick } do
 		local ok, err = pcall(suite)
 		if not ok then check(name .. " 오류", false, err) end
 	end

@@ -36,7 +36,7 @@
 ## 추가 작업 (본 단계가 다 끝나거나 막힌 뒤, 위에서부터)
 > 네 단계는 서로 기대지 않는다. 위 「남은 포팅 과제」의 **공통 규칙·에셋·확인**을 그대로 따른다. 앞의 두 단계는 같은 파일(`InspectionAnomalyService`·`AnomalyData`)에 더하므로, 앞 단계가 막혀도 뒤 단계는 v206의 바탕만으로 할 수 있다.
 - [x] A1231_3c1-1 점검 이상 연출 ④ [옮김] 떨어짐·쓰러짐·돌아앉음 6개 — C-4 교실 시계와 T-5 화장실 수건(벽 아래 바닥에 떨어짐), L-5 도서관 쓰레기통(누워 있던 것이 섬), K-3 경비실 화분(트인 쪽으로 쓰러짐), C-5 교사 의자(돌아앉음), K-2 경비실 접이식 의자(둘 중 그날 하나가 돌아앉음). 정본 `_Game/Flow/Presentation/InspectionAnomalies.cs`의 `Build` 531~558행과 `FallToFloor`·`StandUp`·`TipOver`·`TurnAboutUp`·`TurnOneChair`(642~772행), 소품 찾기는 `RuntimeInspectTargets`. 바탕은 PT3 것을 그대로 쓴다(`night/notes/PT3.md` 2절: 서버 `InspectionAnomalyService`·`Core/AnomalyPlaces`, 클라 `MovedProps`). 벽 방향·바닥 높이·트인 쪽처럼 레이캐스트가 필요한 자리는 유니티에서 셈해 `nightduty_rbx_anomaly.cs`로 뽑고, 손으로 옮기지 않는다. 점검 기준점이 소품을 따라가는지는 항목마다 유니티 코드대로(K-2는 의자만 돌고 기준점은 그대로). 확인: 항목마다 정상·이상, 구간 1과 4, 재시작 때 그대로, 새 밤에 원래 자리, 바닥·벽에 묻히거나 뜨지 않는지(값), 옮긴 자리에서 응시가 잡히는지, 늦게 열리는 도서관·화장실 항목은 안 볼 때 바뀌는지. `AnomalyTests`에 더한다. 사진 최대 12장(항목마다 정상·이상). 끝난 상태: 6개가 화면에 보이고 저장됨. 노트 `night/notes/A1231_3c1-1.md`.
-- [ ] A1231_3c1-2 점검 이상 연출 ⑤ 나머지 5개 — S-6 세계 지도(벽에서 기울거나 거꾸로, 겹친 두 번째 지도는 숨김), H-6 복도 벤치(한쪽 끝이 복도로 돌아 나옴), C-3 사다리(사라지고 바닥에 자국), S-4 지구본(혼자 천천히 돎), S-5 플라스크(유리가 붉게 빛나며 깜빡임). 정본 `InspectionAnomalies.cs`의 `Build` 515~518·534~549·559~561행과 `TiltOnWall`·`HideTwin`·`BenchOut`·`HideProp`·`EmptyMark`·`SpinGlobe`·`GlowFlasks`(577~930행), 도는 것은 `Update`·`LateUpdate`의 `look.Spin`. 바탕은 PT3(`MovedProps`)과 PT4(`Core/AnomalyLights`·클라 `OddLights`)를 쓴다. 도는 것은 클라에서 매 프레임 돌린다. 자국 그림은 올리지 않고 얇은 파트로 대신하고, 유리 발광이 메시 재질로 안 되면 붉은 빛만 두고 노트에 적는다. **C-3은 시체 낙하 조우의 응시 대상(`inspect.C-3`)이기도 하다:** 사다리가 사라진 밤에 그 조우가 어떻게 되는지 유니티 코드로 확인해 맞추고, 두 연출이 겹치지 않는지 본다. 확인: 항목마다 정상·이상, 구간 1과 4, 재시작·새 밤 뒤 원래 모습(두 번째 지도와 유리 재질 포함), 벤치가 길을 다 막지 않는지, 소등과 겹칠 때 S-5의 빛, 콘솔 오류. `AnomalyTests`에 더한다. 사진 최대 10장. 끝난 상태: 5개가 화면에 보이고 저장됨. 노트 `night/notes/A1231_3c1-2.md`.
+- [x] A1231_3c1-2 점검 이상 연출 ⑤ 나머지 5개 — S-6 세계 지도(벽에서 기울거나 거꾸로, 겹친 두 번째 지도는 숨김), H-6 복도 벤치(한쪽 끝이 복도로 돌아 나옴), C-3 사다리(사라지고 바닥에 자국), S-4 지구본(혼자 천천히 돎), S-5 플라스크(유리가 붉게 빛나며 깜빡임). 정본 `InspectionAnomalies.cs`의 `Build` 515~518·534~549·559~561행과 `TiltOnWall`·`HideTwin`·`BenchOut`·`HideProp`·`EmptyMark`·`SpinGlobe`·`GlowFlasks`(577~930행), 도는 것은 `Update`·`LateUpdate`의 `look.Spin`. 바탕은 PT3(`MovedProps`)과 PT4(`Core/AnomalyLights`·클라 `OddLights`)를 쓴다. 도는 것은 클라에서 매 프레임 돌린다. 자국 그림은 올리지 않고 얇은 파트로 대신하고, 유리 발광이 메시 재질로 안 되면 붉은 빛만 두고 노트에 적는다. **C-3은 시체 낙하 조우의 응시 대상(`inspect.C-3`)이기도 하다:** 사다리가 사라진 밤에 그 조우가 어떻게 되는지 유니티 코드로 확인해 맞추고, 두 연출이 겹치지 않는지 본다. 확인: 항목마다 정상·이상, 구간 1과 4, 재시작·새 밤 뒤 원래 모습(두 번째 지도와 유리 재질 포함), 벤치가 길을 다 막지 않는지, 소등과 겹칠 때 S-5의 빛, 콘솔 오류. `AnomalyTests`에 더한다. 사진 최대 10장. 끝난 상태: 5개가 화면에 보이고 저장됨. 노트 `night/notes/A1231_3c1-2.md`.
 - [ ] A1231_3c1-3 변기의 맑은 물과 물 내림 — 지금은 변기가 늘 비어 있고, 수칙 T1의 물 내림 단서는 소리 키와 미끼만 있다(`DirectionService` 1232행 주석). 정본 `_Game/Flow/Presentation/ToiletBowls.cs`(변기마다 맑은 물, ToiletC는 조금 낮게, 핏물 변기에서는 맑은 물을 감추고 걷히면 되돌림)와 `_Game/Flow/Direction/ToiletFlushCue.cs`(가장 가까운 변기에서 소용돌이·물방울, 단서 길이 동안 맑은 물을 감췄다가 되돌림). 물 면의 크기·높이·색과 소용돌이·물방울 값은 `Assets/_Game/Resources/StandIns/prop.toilet.water`·`prop.toilet.flush` 프리팹에서 읽기 전용으로 뽑는다. 변기 자리는 `Shared/LureData`의 4곳이 유니티 목록과 같은지 먼저 견준다. 화면은 클라 `OddWater`의 물 면을 다시 쓰고 소용돌이는 도는 얇은 면과 파티클로 만든다(그림은 올리지 않음). 물 내림은 이미 있는 단서 신호에 잇고, 단서 시간·판정·미끼는 바꾸지 않는다. 확인: 변기 4개의 물 높이(변기 밖으로 새지 않는지), T-1 핏물과 T4 역보고 때 맑은 물이 겹치지 않고 새 밤에 돌아오는지, 물 내림이 가까운 변기 하나에서만 돌고 끝나면 돌아오는지, 도중 붙잡힘·재시작·새 밤, 핏물 변기는 빼는지. 사진 최대 8장. 끝난 상태: 저장됨. 노트 `night/notes/A1231_3c1-3.md`.
 - [ ] A1231_3c1-4 엔딩 2의 성공 엔딩(전화 퇴근과 크레딧 사이) — 지금은 전화 퇴근 뒤 바로 크레딧이다(`Core/ResultFlow` 5행 주석). 정본 `Assets/1. Design/01 Scene/SuccessEnding/SuccessEndingSequence.cs`의 `Run`(655~749행)·`DepartureTail`·`HeadcountGlitch`·`PlayLine`·`BreakLine`·`SpawnCopies`·`SpawnFlood`·`SustainFlood`·`HardCut`, 잇는 곳은 `GameFlow/SuccessEndingFlow.cs`. 값은 코드 기본값이 아니라 `Assets/0. Main/01 Scene/SuccessEnding.unity`에 저장된 것을 쓴다(씬을 열지 말고 YAML을 글로 읽는다. 문구는 유니코드 이스케이프). 그 씬은 `useDepartureTail: 1`이라 751행 뒤(끊김·알림·`DeathEnding`)는 돌지 않으니 옮기지 않는다. 줄 길이가 음성 길이를 따르므로(`extendToVoice`) 클립 길이도 에셋에서 읽어 자료에 넣는다. 순서: 생성기와 `Shared` 자료 → 시간표를 셈하는 순수 모듈과 테스트(`RunAllTests`에 넣음) → 클라 검은 화면·글자(타자, 무작위 자리, 가득 채움, 깨짐, 흔들림) → `ResultFlow`에서 엔딩 2의 `credits` 앞에 끼움. 소리는 키만 부르고 글꼴은 Roblox에 있는 것을 쓴다. 넘기기는 유니티에 없으면 넣지 않는다. 한 번에 다 못 하면 게임에 잇지 않은 데까지 검사·저장하고 남은 것을 「남은 포팅 과제」에 적는다. 확인: 전화 퇴근 → 성공 엔딩 → 「엔딩 2」 크레딧 → 계약서 방을 처음부터 끝까지, 단계별 시각을 자료와 비교, 「엔딩 1」 길은 전과 같은지, 도중에 새 밤을 걸면 글자가 남지 않는지, 클라가 소식을 보내지 않아도 서버가 크레딧으로 넘어가는지. 사진 최대 8장. 노트 `night/notes/A1231_3c1-4.md`.
 
@@ -58,7 +58,7 @@
 |---|---|
 | 붙잡힘 재시작 흐름 · 결과와 다음 날 | PT1 완료(v194) · PT2 완료(v195) |
 | 점검 이상 연출 | PT3 완료(v196) · PT4 완료(v197) · PT5 완료(v200) |
-| 점검 이상 연출 — 맡은 단계가 없는 11개(C-3·C-4·C-5·H-6·S-4·S-5·S-6·T-5·L-5·K-2·K-3) | A1231_3c1-1(C-4·T-5·L-5·K-3·C-5·K-2) 완료(v207) · A1231_3c1-2(S-6·H-6·C-3·S-4·S-5) 할 일. 표는 `night/notes/PT3.md` 1절 |
+| 점검 이상 연출 — 맡은 단계가 없는 11개(C-3·C-4·C-5·H-6·S-4·S-5·S-6·T-5·L-5·K-2·K-3) | A1231_3c1-1(C-4·T-5·L-5·K-3·C-5·K-2) 완료(v207) · A1231_3c1-2(S-6·H-6·C-3·S-4·S-5) 완료(v208). 표는 `night/notes/PT3.md` 1절 |
 | 변기마다 늘 있는 맑은 물(`ToiletBowls.Awake`) | A1231_3c1-3 할 일 |
 | 출근 시선 · 저절로 열리는 문 | PT6 완료(v201) |
 | 과학실 모형 · 노란 얼굴 접근 | PT7 완료(v202) · PT8 완료(v203) |
@@ -67,7 +67,7 @@
 | 역설 미끼 | PT11 완료(v206) |
 | 물 내림 단서(T1)의 소용돌이 모습(`ToiletFlushCue`) | A1231_3c1-3 할 일. 소리 자리와 미끼는 PT11에서 옮김 |
 | 유니티에는 콜라이더가 없는 책 더미 4개 | 단계 없음. 조준선과 몸을 막는다. 자리는 `night/notes/PT11.md` 4절(책장 L1의 더미는 PT11에서 고침) |
-| 찾은 버그 | PT12: 3일차가 끝나지 않음(조우 120015가 CCTV를 기다리며 03:30에 시계를 붙듦. 「보류 목록」의 결정 뒤에 고친다. `night/notes/PT12.md` 5절) · PT6: 여럿이 함께 출근하면 벌려 서지 못하고 같은 자리에 설 것으로 보임(`ContractService.startSpots`, 편집 모드에서 잰 값으로 추정. `night/notes/PT6.md` 3절) |
+| 찾은 버그 | A1231_3c1-2: ㄱ자 모서리 벽의 충돌이 안쪽을 비스듬히 메워 보이지 않는 벽이 됨. 벤치 H-6 앞의 하나는 고침(v208), 같은 이름의 벽 6개는 재지 않음(자리와 고친 방법은 `night/notes/A1231_3c1-2.md` 2절) · PT12: 3일차가 끝나지 않음(조우 120015가 CCTV를 기다리며 03:30에 시계를 붙듦. 「보류 목록」의 결정 뒤에 고친다. `night/notes/PT12.md` 5절) · PT6: 여럿이 함께 출근하면 벌려 서지 못하고 같은 자리에 설 것으로 보임(`ContractService.startSpots`, 편집 모드에서 잰 값으로 추정. `night/notes/PT6.md` 3절) |
 | 붙잡힘 축별 처형 장면(`CaptureDirector.Scene`) | PT1 뒤. 모델·클립이 플레이스에 있는 축만 단계로 만든다 |
 | 근접 자동문(`ProximityDoors`) · 배치 구간의 관물대(`LayoutCabinets`) | 김진선님 프리셋의 동작을 문·파트로 옮길 수 있는지 먼저 조사하는 단계로 만든다 |
 | 배치 축 맵 변화(`LayoutCorridorMap`·`LayoutToiletMap`·`LayoutRoomMap`·`LayoutScienceMap`·`LayoutLibraryMap`·`LayoutClassroomMap`) | 위와 같음. 조사 뒤 공간별로 나눈다 |
@@ -99,15 +99,22 @@
 - RI3 | 2순위 소품 약 25~35% 묶음 13종 | DevLight를 켜고 약 2~7 stud에서 본 모습, 삼각형 수·겉넓이 | 깨져 보이는 것 없음(괜찮음 6, 조금 거칢 7). 위층 블라인드와 소품 뒷면은 안 봄
 - RI4 | 2순위 소품 약 50~57% 묶음 36종 | DevLight를 켜고 본 모습, 삼각형 수·겉넓이·빠진 조각 | 깨져 보임 1(위층 카드 서랍장, 고치지 않음), 괜찮음 30, 조금 거칢 3. `LampFluoHangingE`와 대걸레 머리는 못 봄
 - A1231_3c1-1 | 점검 이상 C-4·T-5·L-5·K-3·C-5·K-2 | 정상·이상, 구간 1과 4, 새 자리 응시, 재시작·새 밤, 늦은 L-5·T-5 | 새로 이식, 문제 없음(시계가 기대 둔 칠판에 일부 파묻힘, 유니티도 같은 자리. 보고·여러 명·게임 조명은 안 봄)
+- A1231_3c1-2 | 점검 이상 S-6·H-6·C-3·S-4·S-5 | 정상·이상, 구간 1과 4, 응시, 재시작·새 밤, 소등과 겹침, C-3과 시체 낙하 | 새로 이식, 고침 1건(정상인 벤치도 응시가 안 잡히던 보이지 않는 벽). 실제 보고·여러 명은 안 봄
 
 ## 기준선
 - **메인 v204(2026-12-31, PT9 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 20종 실패 0(Core 212 → 214, 새 Finale 58, 나머지는 v203과 같음), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 경고라 세지 않음).
 - **메인 v205(2026-12-31, PT10 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 20종 실패 0(Finale 58 → 77, Result 113, Core 214, Tablet 77), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 경고라 세지 않음).
 - **메인 v206(2026-12-31, PT11 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 21종 실패 0(Sensor 63 → 67, Core 214 → 216, 새 Lure 28, 나머지는 v205와 같음), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 경고라 세지 않음).
 - **메인 v207(2026-12-31, A1231_3c1-1 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 21종 실패 0(Anomaly 155, 나머지는 v206 기준선에 적힌 값과 같음), 서버·클라 콘솔 오류 0.
+- **메인 v208(2026-12-31, A1231_3c1-2 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 21종 실패 0(Anomaly 155 → 240), 서버·클라 콘솔 오류 0.
 - 저장하는 단계는 끝에 새 버전 한 줄을 여기에 더하고, 다음 단계는 가장 아래 줄과 비교한다.
 
 ## 인계 메모
+- **A1231_3c1-2 → A1231_3c1-3:** 메인 v208, 편집 모드, 임시 인스턴스 없음. 점검 이상은 이제 [소리]와 CCTV 항목만 남았다.
+- A1231_3c1-2: 응시가 이유 없이 안 잡히면 눈에서 대상까지 레이를 쏴 막는 파트를 본다. ㄱ자 모서리 벽(`WallInterior_CornerOutside`)이 보이지 않게 막는 곳이 있다.
+- A1231_3c1-2: 클라 `NightHud` 「props」 항목은 `to`가 없으면 숨기기만, `mark`는 바닥 자국, `spin`은 제자리 돌기다. 「glows」의 `glass`는 맵 메시 위에 빛나는 막을 씌운다.
+- A1231_3c1-2: SurfaceGui에서 정사각형이 아닌 고리를 `UIStroke`로 그리면 틈이 생긴다. 비율 크기의 `Frame` 띠를 쓴다.
+- **사람 확인(A1231_3c1-2):** 게임 조명에서 붉은 플라스크가 너무 튀지 않는지, 사다리 자국을 알아볼 만한지, 벤치 앞을 걸어 지날 수 있는지.
 - **A1231_3c1-1 → A1231_3c1-2:** 메인 v207, 편집 모드. 새 [옮김]은 `nightduty_rbx_anomaly.cs`의 「C-4·T-5 떨어짐」 블록에 더하면 된다(`Settled`·`BoundsAt`·`TurnRow` 도우미). 소품은 `RuntimeInspectTargets.Prop(id, 번호)`로 찾는다.
 - A1231_3c1-1: 서버 look은 이제 `moved`(옮길 메시들)와 `move`(왼쪽에서 곱할 CFrame)이다. `to`는 블라인드와 쓰레기통만 쓴다. 숨기기만 하는 소품(C-3·S-6의 두 번째 지도)은 클라 `props`에 `to` 없이 보내면 `MovedProps`가 숨기기만 한다(코드로만 봄).
 - A1231_3c1-1: `AnomalyData.Items`에 넣은 항목은 `findProps`가 찾고 `AnomalyPlaces:Pick`이 자리를 준다. `Pick`은 모르는 모양이면 화분으로 넘어가 오류가 난다.
@@ -201,8 +208,14 @@
 - **A1231_3c1-1:** 점검 이상 6개(C-4·T-5·L-5·K-3·C-5·K-2)가 화면에 보이고, 기준점이 유니티처럼 따라간다(K-2는 그대로).
   - rbx_check 실패 0/경고 2 · RunAllTests 21종 실패 0(Anomaly 155) · 콘솔 오류 0.
   - 메인 v207 저장. `night/notes/A1231_3c1-1.md`.
+- **A1231_3c1-2:** 점검 이상 5개(S-6·H-6·C-3·S-4·S-5)가 화면에 보인다. 정상인 벤치도 응시가 잡히지 않던 보이지 않는 벽 하나를 고쳤다.
+  - rbx_check 실패 0/경고 2 · RunAllTests 21종 실패 0(Anomaly 240) · 콘솔 오류 0.
+  - 메인 v208 저장. `night/notes/A1231_3c1-2.md`.
 
 ## 결정 기록
+- **A1231_3c1-2:** 단계 줄에 없던 벽 충돌을 하나 껐다. 그대로 두면 벤치를 점검할 수 없었고, 유니티에는 그 자리에 막는 것이 없다. 같은 이름의 벽 6개는 이 단계의 구역이 아니라 「남은 포팅 과제」에 적었다.
+- **A1231_3c1-2:** S-5의 유리 발광은 네온 막을 덧씌워 만들었다. 유리 무늬가 가려져 한 색으로 보인다.
+- **A1231_3c1-2:** 유니티 쪽 `nightduty_rbx_anomaly.cs`·`README_tools.md`·`export/AnomalyData.luau`를 고쳤다(야간 커밋에는 들어가지 않는다). 일회용 스크립트 4개가 `night/notes`에 남아 있다(삭제 금지).
 - **A1231_3c1-1:** 떨어진 시계가 기대 둔 칠판에 일부 파묻히지만, 유니티의 자리와 같아 옮기지 않았다.
 - **A1231_3c1-1:** 유니티 쪽 `nightduty_rbx_anomaly.cs`·`README_tools.md`·`export/AnomalyData.luau`를 고쳤다(야간 커밋에는 들어가지 않는다). 일회용 스크립트 3개가 `night/notes`와 `night/archive`에 남아 있다(삭제 금지라 지우지 않음).
 - **PLAN(주기 1):** 「남은 포팅 과제」 표를 위에서부터 골라 4단계를 세웠다. 점검 이상 11개는 둘로, 맑은 물과 물 내림은 하나로 묶었다. 성공 엔딩은 두 단계로 나누면 뒤가 앞에 기대게 되어 한 단계로 두고, 다 못 하면 멈출 자리를 줄 안에 적었다.
@@ -352,8 +365,13 @@
 - A1231_3c1-1 night/shots/A1231_3c1-1_4_plant_fallen.jpg — 화분이 쓰러짐(DevLight 켬)
 - A1231_3c1-1 night/shots/A1231_3c1-1_12_folding_chairs_normal.jpg — 경비실 접이식 의자 둘 정상(DevLight 켬)
 - A1231_3c1-1 night/shots/A1231_3c1-1_5_folding_chair_turned.jpg — 왼쪽 의자가 돌아앉음(구간 1)(DevLight 켬)
+- A1231_3c1-2 night/shots/A1231_3c1-2_1_map_tilted_globe.jpg — 과학실: 지도가 기울고(구간 1) 오른쪽 지구본이 돎(DevLight 켬)
+- A1231_3c1-2 night/shots/A1231_3c1-2_2_flasks_red.jpg — 과학실 선반의 플라스크 7개 중 보이는 것이 붉게 빛남(구간 1, DevLight 켬)
+- A1231_3c1-2 night/shots/A1231_3c1-2_5_bench_out.jpg — 복도 벤치가 돌아 나옴(구간 4, DevLight 켬)
+- A1231_3c1-2 night/shots/A1231_3c1-2_9_ladder_mark.jpg — 사다리가 사라진 바닥의 자국(DevLight 켬)
 
 ## 인스턴스 변경
 - 2026-12-30 L2(메인 v183): `Workspace.LightBlockers` 폴더에 `Blocker` 파트 645개 추가. `PlaceSteps`의 `lightblockers` 단계로 만듦.
 - 2026-12-31 PT11(메인 v206): `Workspace.RobloxTest_Map.Chunk4.F009_BooksHeap_combined01_BooksHeap_combined01`(40.77, 8.59, 84.75) 1개의 `CanCollide`·`CanQuery`를 true → false. 유니티의 같은 더미에는 콜라이더가 없고, 책장을 겨눌 수 없었다.
 (src 밖, 플레이스에만 있는 변경: 경로와 이유. 실패해서 되돌렸으면 그 사실도)
+- A1231_3c1-2: `RobloxTest_Map/GapCorridors/Q165_WallInterior_CornerOutside_WallInterior_CornerOutside` 1개의 `CanCollide`·`CanQuery`를 true → false(v208). 되돌리려면 둘 다 true.

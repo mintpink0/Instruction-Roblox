@@ -104,6 +104,16 @@ return table.freeze({
 			{ PropAt = Vector3.new(-48.00916, 6.38261, 58.22313), Pivot = Vector3.new(-48.00916, 6.38261, 58.22313), Turn = { { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -120 }, { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, } },
 			{ PropAt = Vector3.new(-45.89874, 6.38261, 58.22377), Pivot = Vector3.new(-45.89874, 6.38261, 58.22377), Turn = { { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -120 }, { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, } },
 		} },
+		["135017"] = { Mesh = "Map_Map", Pivot = Vector3.new(-81.98928, 11.00714, 40.83609), HideTwin = true, SideKey = ".sign", Sides = { -- 겹친 두 번째 지도는 숨긴다
+			{ { To = Vector3.new(-81.9893, 11.00719, 40.83609), Axis = Vector3.new(0, 0, 1), Degrees = -35.00001 }, { To = Vector3.new(-81.98927, 11.00727, 40.83609), Axis = Vector3.new(0, 0, 1), Degrees = -89.99999 }, { To = Vector3.new(-81.98918, 11.00729, 40.83609), Axis = Vector3.new(0, 0, 1), Degrees = -150 }, { To = Vector3.new(-81.98914, 11.00726, 40.83609), Axis = Vector3.new(0, 0, 1), Degrees = -180 }, },
+			{ { To = Vector3.new(-81.98923, 11.00711, 40.83609), Axis = Vector3.new(0, 0, -1), Degrees = -35.00001 }, { To = Vector3.new(-81.98916, 11.00714, 40.83609), Axis = Vector3.new(0, 0, -1), Degrees = -89.99999 }, { To = Vector3.new(-81.98911, 11.00722, 40.83609), Axis = Vector3.new(0, 0, -1), Degrees = -150 }, { To = Vector3.new(-81.98914, 11.00726, 40.83609), Axis = Vector3.new(0, 0, -1), Degrees = -180 }, },
+		} },
+		["135006"] = { Mesh = "Bench_Bench", Pivot = Vector3.new(39.30357, 5.35714, 17.74285), SideKey = ".end", Sides = {
+			{ { To = Vector3.new(38.02544, 5.35714, 18.0262), Axis = Vector3.new(0, -1, 0), Degrees = -25 }, { To = Vector3.new(37.35958, 5.35714, 18.45041), Axis = Vector3.new(0, -1, 0), Degrees = -40 }, { To = Vector3.new(36.8262, 5.35714, 19.03249), Axis = Vector3.new(0, -1, 0), Degrees = -55.00001 }, { To = Vector3.new(36.46165, 5.35714, 19.73279), Axis = Vector3.new(0, -1, 0), Degrees = -70.00001 }, },
+			{ { To = Vector3.new(38.02544, 5.35714, 17.4595), Axis = Vector3.new(0, 1, 0), Degrees = -25 }, { To = Vector3.new(37.35958, 5.35714, 17.03529), Axis = Vector3.new(0, 1, 0), Degrees = -40 }, { To = Vector3.new(36.8262, 5.35714, 16.45321), Axis = Vector3.new(0, 1, 0), Degrees = -55.00001 }, { To = Vector3.new(36.46165, 5.35714, 15.75292), Axis = Vector3.new(0, 1, 0), Degrees = -70.00001 }, },
+		} },
+		["135015"] = { Mesh = "Globe_Globe", Pivot = Vector3.new(-77.53513, 9.88595, 41.63929), Spin = { -25, -40, -65, -100, } }, -- 초당 각도(도)
+		["135009"] = { Mesh = "LibraryLadder", Mark = { At = Vector3.new(-111.3536, 5.35714, 15.425), Face = Vector3.new(-0.31098, 0, 0.95042), Width = 1.3125, Length = 3.12971, Color = Color3.new(0.03, 0.026, 0.022), Alpha = 0.9 } }, -- 사라지고 바닥에 자국만 남는다
 	},
 	-- [빛] 이상. 길이는 stud, Intensity는 유니티 세기(구간 1~4), FlickerHz는 구간별 깜빡임(초당)
 	HaloRing = false, -- DT 420606(후광 링. 꺼져 있어 옮기지 않았다)
@@ -133,6 +143,20 @@ return table.freeze({
 			Mesh = "JalousieE", PropAt = Vector3.new(69.75445, 13.01139, 57.45356),
 			Rolled = { At = Vector3.new(69.75445, 15.63859, 57.45356), Height = 0.5 },
 			Moon = { From = Vector3.new(73.68302, 17.65425, 57.45356), To = Vector3.new(65.46873, 5.35714, 57.45356), Color = Color3.new(0.62, 0.72, 1), Angle = 62, Range = 25, Intensity = { 3.12, 4.68, 6.63, 9.36, } },
+		},
+		["135016"] = {
+			Mesh = "Aged_Erlenmeyer_Flask", PropAt = Vector3.new(-115.0066, 7.71797, 46.28969),
+			Light = { At = Vector3.new(-115.0066, 8.98452, 44.3429), Color = Color3.new(1, 0.16, 0.1), Range = 4.17857, Intensity = { 0.168, 0.252, 0.357, 0.504, } },
+			Emission = { 0.88, 1.32, 1.87, 2.64, }, -- 유리 발광(빛 색에 곱함)
+			Glass = {
+				Vector3.new(-115.0066, 7.71797, 46.28969),
+				Vector3.new(-115.0066, 8.65725, 46.28969),
+				Vector3.new(-115.0066, 10.39905, 46.28969),
+				Vector3.new(-115.0066, 10.31269, 45.38),
+				Vector3.new(-115.0066, 7.71797, 42.26112),
+				Vector3.new(-115.0066, 7.71797, 41.62899),
+				Vector3.new(-115.0066, 10.36876, 42.26112),
+			},
 		},
 	},
 	-- [켬] 이상. 길이는 stud, 시간은 초. Size의 X는 소품 옆 방향, Z는 앞 방향
