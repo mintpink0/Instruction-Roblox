@@ -4,10 +4,11 @@
 	- 늦게 열리는 공간의 항목은 점검이 열린 뒤, 플레이어가 멀리서 안 볼 때 세운다(LiveTamper).
 	- 소품은 그 플레이어의 화면에서만 옮긴다: NightHud "props"로 옮길 소품과 자리의 전체 목록을 보낸다(항목 ID·이상 여부는 보내지 않는다).
 	- 점검 기준점은 소품을 따라간다: 그 플레이어 전용 판정 상자를 옮긴 자리에 세우고, 원래 상자와 소품은 그 플레이어의 센서에서 뺀다.
+	  K-2만 예외: 의자 둘 중 하나만 돌고, 둘을 함께 감싼 기준점은 그대로다.
 	- [빛] 이상은 소품을 그대로 두고 약한 빛만 켠다: NightHud "glows"로 빛의 전체 목록을 보낸다. L-2는 블라인드도 말아 올린다.
 	- [켬] 물(H-2 · T-1)은 NightHud "waters"로 보낸다. T-1은 정상이어도 역보고(T4) 지시가 나가면 핏물·머리카락이 쌓인다.
 	- [켬] H-4 쓰레기통은 이상이어도 그대로 있다가, 복도에서 다가가 보면 걷어차인다(TrashCanKick). 그 전에는 클라에 아무것도 보내지 않는다.
-	지금 있는 연출: [옮김] S-1 · C-1 · L-1, [빛] H-1 · C-2 · S-2 · T-3 · L-2, [켬] H-2 · T-1 · H-4. 나머지 항목은 night/notes/PT3.md의 표.
+	지금 있는 연출: [옮김] S-1 · C-1 · L-1 · C-4 · T-5 · L-5 · K-3 · C-5 · K-2, [빛] H-1 · C-2 · S-2 · T-3 · L-2, [켬] H-2 · T-1 · H-4. 나머지 항목은 night/notes/PT3.md의 표.
 	외부 API: Start, Summary(player), HasWaterAt(player, at), DebugApply(player, itemId, band), DebugClear(player)
 ]]
 
@@ -30,6 +31,7 @@ local NightService = require(script.Parent.NightService)
 local TrashCanKick = require(script.Parent.TrashCanKick)
 
 local PROP_SEARCH_STUDS = 1.5 -- 점검 상자 가운데(자료에 PropAt이 있으면 그 자리)에서 이 안에 있는 같은 이름의 메시가 그 소품
+local SAME_PROP_STUDS = 0.3 -- 유니티 소품 하나가 메시 여러 개로 나뉜 것(C-4 시계): 가운데가 이 안이면 함께 옮긴다
 
 local KICK = AnomalyData.Kick
 local REVERSE_BAND = 2 -- 역보고 변기의 구간(유니티 InspectionAnomalies.Update의 Band2)
@@ -38,9 +40,30 @@ local InspectionAnomalyService = {}
 
 local hudRemote = Shared.Remotes:WaitForChild("NightHud")
 local entries = {} -- player -> { run, plan, places, looks = {항목 ID -> look}, pending = {편성 줄} }
-local props = {} -- 항목 ID -> { part, judge }
+local props = {} -- 항목 ID -> { part, judge, parts = 함께 옮길 메시(part 포함), chairs = K-2의 의자마다 parts }
 local random = Random.new()
 local waterKey = 0
+
+local function nearestMesh(map, mesh, at)
+	local best, bestD = nil, PROP_SEARCH_STUDS
+	for _, p in map:GetDescendants() do -- 공간 조회는 CanQuery가 꺼진 메시(화장실 거울)를 못 찾는다
+		if p:IsA("MeshPart") and string.find(p.Name, mesh, 1, true) then
+			local dist = (p.Position - at).Magnitude
+			if dist < bestD then best, bestD = p, dist end
+		end
+	end
+	return best
+end
+
+local function samePropMeshes(map, mesh, part)
+	local parts = { part }
+	for _, p in map:GetDescendants() do
+		if p ~= part and p:IsA("MeshPart") and string.find(p.Name, mesh, 1, true) and (p.Position - part.Position).Magnitude < SAME_PROP_STUDS then
+			table.insert(parts, p)
+		end
+	end
+	return parts
+end
 
 local function findProps()
 	local map = workspace:WaitForChild("RobloxTest_Map")
@@ -50,18 +73,19 @@ local function findProps()
 	wanted[KICK.Id] = KICK
 	for id, d in wanted do
 		local judge = map.JudgeTargets:FindFirstChild("JT_" .. InspectionCatalog.Find(id).TargetId)
-		local best, bestD = nil, PROP_SEARCH_STUDS
-		if judge then
-			local at = d.PropAt or judge.Position
-			for _, p in map:GetDescendants() do -- 공간 조회는 CanQuery가 꺼진 메시(화장실 거울)를 못 찾는다
-				if p:IsA("MeshPart") and string.find(p.Name, d.Mesh, 1, true) then
-					local dist = (p.Position - at).Magnitude
-					if dist < bestD then best, bestD = p, dist end
-				end
-			end
+		local chairs = {}
+		for i, chair in d.Chairs or {} do
+			local p = judge and nearestMesh(map, d.Mesh, chair.PropAt)
+			if p then chairs[i] = samePropMeshes(map, d.Mesh, p) end
+		end
+		local best
+		if d.Chairs then
+			best = #chairs == #d.Chairs and chairs[1][1]
+		else
+			best = judge and nearestMesh(map, d.Mesh, d.PropAt or judge.Position)
 		end
 		if best then
-			props[id] = { part = best, judge = judge }
+			props[id] = { part = best, judge = judge, parts = AnomalyData.Items[id] and samePropMeshes(map, d.Mesh, best), chairs = d.Chairs and chairs }
 		else
 			warn("[InspectionAnomalyService] 맵에 " .. id .. " 소품이 없어 이상을 세우지 못합니다.")
 		end
@@ -71,9 +95,12 @@ end
 local function push(player, e)
 	local list, glows, waters = {}, {}, {}
 	for id, look in e.looks do
+		for _, part in look.moved or {} do
+			table.insert(list, { folder = part.Parent.Name, name = part.Name, at = part.Position, to = look.move * part.CFrame, rope = if part == look.moved[1] then look.rope else nil })
+		end
 		if look.to then
 			local part = props[id].part
-			table.insert(list, { folder = part.Parent.Name, name = part.Name, at = part.Position, to = look.to, size = look.size, rope = look.rope, follow = look.follow, offset = look.offset, ghost = look.ghost, sound = look.sound })
+			table.insert(list, { folder = part.Parent.Name, name = part.Name, at = part.Position, to = look.to, size = look.size, follow = look.follow, offset = look.offset, ghost = look.ghost, sound = look.sound })
 			look.sound = nil -- 소리는 한 번만
 		end
 		if look.glow then table.insert(glows, look.glow) end
@@ -91,7 +118,7 @@ local function remove(player, e, id)
 	if look.kicked then look.kicked.Destroy() end
 	if not look.box then return end -- [빛]·물은 소품과 점검 기준점이 제자리다
 	SensorService.RemoveRuntimeTarget(look.box)
-	SensorService.SetHidden(player, props[id].part, false)
+	for _, part in look.moved or { props[id].part } do SensorService.SetHidden(player, part, false) end
 	SensorService.SetHidden(player, props[id].judge, false)
 end
 
@@ -130,13 +157,15 @@ local function build(player, e, id, band)
 	local place = prop and e.places:Pick(id, e.run.Day, band)
 	if not place then return false end
 	remove(player, e, id)
+	local look = { band = band, move = place.Move, moved = if place.Chair then prop.chairs[place.Chair] else prop.parts, rope = place.Rope }
+	e.looks[id] = look
+	if place.Chair then return true end -- 기준점이 제자리(소품은 기준점 상자 안에서 돈다)
 	local judge = prop.judge
 	local cf = place.Move * judge.CFrame
-	local box = SensorService.AddRuntimeTarget(player, judge:GetAttribute("JudgeId"), "Box", cf.Position, judge.Size)
-	box.CFrame = cf
-	SensorService.SetHidden(player, prop.part, true)
+	look.box = SensorService.AddRuntimeTarget(player, judge:GetAttribute("JudgeId"), "Box", cf.Position, judge.Size)
+	look.box.CFrame = cf
+	for _, part in look.moved do SensorService.SetHidden(player, part, true) end
 	SensorService.SetHidden(player, judge, true)
-	e.looks[id] = { band = band, to = place.Move * prop.part.CFrame, rope = place.Rope, box = box }
 	return true
 end
 

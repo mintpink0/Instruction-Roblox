@@ -92,6 +92,18 @@ return table.freeze({
 				{ To = Vector3.new(28.42858, 5.35714, 77.00002), Axis = Vector3.new(0, -1, 0), Degrees = -121.0651 },
 			},
 		},
+		["135010"] = { Mesh = "ClockC", Pivot = Vector3.new(-59.60714, 16.17143, 25.24682), Place = { To = Vector3.new(-61.40847, 5.60064, 25.24682), Axis = Vector3.new(0, 0, 1), Degrees = -90 } },
+		["135021"] = { Mesh = "TowelB", Pivot = Vector3.new(70.82465, 13.65042, 23.83571), Place = { To = Vector3.new(70.82465, 5.81874, 22.93328), Axis = Vector3.new(-1, 0, 0), Degrees = -89.99999 } },
+		["135024"] = { Mesh = "TrashCanSmall", Pivot = Vector3.new(38.10361, 5.7825, 58.81428), Place = { To = Vector3.new(38.58833, 5.25661, 58.32931), Axis = Vector3.new(-0.7073, 0, -0.70692), Degrees = -85.62263 } },
+		["135027"] = { Mesh = "Plant01", Pivot = Vector3.new(-32.63572, 5.35714, 66.73572), Falls = { -- 트인 쪽마다 하나
+			{ To = Vector3.new(-32.59001, 7.07442, 66.78143), Axis = Vector3.new(0.70711, 0, -0.70711), Degrees = -88 },
+			{ To = Vector3.new(-32.63572, 6.7439, 66.66714), Axis = Vector3.new(1, 0, 0), Degrees = -88 },
+		} },
+		["135011"] = { Mesh = "TeacherChair", PropAt = Vector3.new(-65.38571, 7.0764, 25.91786), Pivot = Vector3.new(-65.38571, 7.0764, 25.91786), Turn = { { To = Vector3.new(-65.38571, 7.0764, 25.91786), Axis = Vector3.new(0, 1, 0), Degrees = -135 }, { To = Vector3.new(-65.38571, 7.0764, 25.91786), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-65.38571, 7.0764, 25.91786), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-65.38571, 7.0764, 25.91786), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, } },
+		["135026"] = { Mesh = "Distressed_Metal_Folding_Chair", Chairs = { -- 그날 하나만 돈다. 점검 기준점은 그대로
+			{ PropAt = Vector3.new(-48.00916, 6.38261, 58.22313), Pivot = Vector3.new(-48.00916, 6.38261, 58.22313), Turn = { { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -120 }, { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-48.00916, 6.38261, 58.22313), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, } },
+			{ PropAt = Vector3.new(-45.89874, 6.38261, 58.22377), Pivot = Vector3.new(-45.89874, 6.38261, 58.22377), Turn = { { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -120 }, { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, { To = Vector3.new(-45.89874, 6.38261, 58.22377), Axis = Vector3.new(0, 1, 0), Degrees = -180 }, } },
+		} },
 	},
 	-- [빛] 이상. 길이는 stud, Intensity는 유니티 세기(구간 1~4), FlickerHz는 구간별 깜빡임(초당)
 	HaloRing = false, -- DT 420606(후광 링. 꺼져 있어 옮기지 않았다)

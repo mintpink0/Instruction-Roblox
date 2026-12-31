@@ -31,13 +31,22 @@ local function moveOf(pivot, to, turn)
 	return CFrame.new(to) * CFrame.fromAxisAngle(turn.Axis.Unit, math.rad(turn.Degrees)) * CFrame.new(-pivot)
 end
 
--- { Move = 원래 월드 자리에 왼쪽에서 곱할 CFrame, Rope = 끈(천장 화분만) }. 옮김 연출이 없는 항목은 nil.
+-- { Move = 원래 월드 자리에 왼쪽에서 곱할 CFrame, Rope = 끈(천장 화분만), Chair = 옮길 소품 번호(K-2만) }. 옮김 연출이 없는 항목은 nil.
 function AnomalyPlaces:Pick(itemId, day, band)
 	local d = AnomalyData.Items[itemId]
 	if not d then return nil end
 	band = math.clamp(band, 1, 4)
 	if d.Turn then
 		return { Move = moveOf(d.Pivot, d.Turn[band].To, d.Turn[band]) }
+	elseif d.Chairs then -- 둘 중 그날 하나(TurnOneChair)
+		local i = self:_index(day, itemId .. ".chair", #d.Chairs) + 1
+		local chair = d.Chairs[i]
+		return { Move = moveOf(chair.Pivot, chair.Turn[band].To, chair.Turn[band]), Chair = i }
+	elseif d.Place then -- 떨어짐·섬: 구간과 무관하게 한 자리
+		return { Move = moveOf(d.Pivot, d.Place.To, d.Place) }
+	elseif d.Falls then -- 쓰러짐: 트인 쪽 중 그날 하나(OpenSide)
+		local fall = d.Falls[self:_index(day, itemId .. ".fall", #d.Falls) + 1]
+		return { Move = moveOf(d.Pivot, fall.To, fall) }
 	elseif d.Spots then
 		local i = self:_index(day, itemId .. ".spot", #d.Spots + 1) -- 0 = 제자리에서 빠져나온 자리
 		local spot = if i == 0 then d.Pulled[band] else d.Spots[i]
