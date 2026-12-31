@@ -4,6 +4,7 @@
 -- 결근이면 카드 없이 끝난다(암전은 클라가 결과 화면 뒤에 둔다). 도는 중에 또 붙잡히면 끝난 뒤 이어서 돈다.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local CaptureData = require(Shared.CaptureData)
+local FinaleData = require(Shared.FinaleData)
 local CoreData = require(Shared.Core.CoreData)
 local NightClock = require(Shared.Core.NightClock)
 local Vocabulary = require(Shared.Core.Vocabulary)
@@ -16,7 +17,7 @@ CaptureFlow.__index = CaptureFlow
 -- restart() → RestartAfterCapture의 결과(시계·자리까지 되돌린다). send(payload) = 클라에 단계를 알린다.
 function CaptureFlow.new(run, restart, send)
 	return setmetatable({
-		Phase = nil, -- "rise" · "black" · "card" · "cardOut" · "wake", 돌지 않으면 nil
+		Phase = nil, -- "rise" · "black" · "card" · "cardOut" · "wake" · "hold"(피날레 위반만), 돌지 않으면 nil
 		_run = run,
 		_restart = restart,
 		_send = send,
@@ -48,9 +49,20 @@ function CaptureFlow:Begin(axis)
 	self:_enter("rise", seconds, { axis = axis, seconds = seconds })
 end
 
+-- 5일차 피날레의 K4 위반(PlayFinaleCapture): 재시작·카드 없이 흔들림 → 정적·암전 → place() → 밝아짐 → done().
+function CaptureFlow:BeginFinale(axis, place, done)
+	if self.Phase then
+		done()
+		return
+	end
+	self._finale = { place = place, done = done }
+	self._run.CaptureScene = true
+	self:_enter("rise", CaptureData.RiseSeconds, { axis = axis, seconds = CaptureData.RiseSeconds })
+end
+
 -- 새 밤: 돌던 것을 거두고 화면을 되돌린다(결근 뒤 남은 암전도).
 function CaptureFlow:Cancel()
-	self.Phase, self._pending = nil, nil
+	self.Phase, self._pending, self._finale = nil, nil, nil
 	table.clear(self._counts)
 	self._run.CaptureScene = false
 	self._send({ phase = "clear" })
@@ -68,6 +80,9 @@ function CaptureFlow:_finish()
 	self._run.CaptureScene = false
 	local axis = self._pending
 	self._pending = nil
+	local finale = self._finale
+	self._finale = nil
+	if finale then finale.done() end
 	if axis and self._run:IsCaptured() then self:Begin(axis) end
 end
 
@@ -98,8 +113,13 @@ function CaptureFlow:Tick(dt)
 	local phase = self.Phase
 	if phase == "rise" then
 		self:_enter("black", CaptureData.SilenceSeconds)
+	elseif phase == "black" and self._finale then
+		self._finale.place()
+		self:_enter("hold", FinaleData.CaptureReturnSeconds)
 	elseif phase == "black" then
 		self:_restartNow()
+	elseif phase == "hold" then
+		self:_enter("wake", CaptureData.FadeSeconds)
 	elseif phase == "card" then
 		self:_enter("cardOut", CaptureData.FadeSeconds)
 	elseif phase == "cardOut" then

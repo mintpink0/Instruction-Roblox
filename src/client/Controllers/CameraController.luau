@@ -98,7 +98,7 @@ local function update()
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	elseif not ClientState.Get("Paused") then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-		if not ClientState.Get("Caught") and not ClientState.Get("Cutscene") then
+		if not ClientState.Get("Caught") and not ClientState.Get("Cutscene") and not ClientState.Get("ControlsHeld") then
 			local d = UserInputService:GetMouseDelta()
 			local s = PlayerRules.LookDegreesPerPixel
 			yaw -= d.X * s

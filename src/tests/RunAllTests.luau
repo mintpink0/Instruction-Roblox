@@ -7,7 +7,7 @@
 	SensorTests는 문을 연 뒤에 돌리면 문 중심 1건이 실패하므로 맨 앞에 둔다(새 Play에서 돌릴 것).
 ]]
 
-local SUITES = { "SensorTests", "CoreTests", "InspectionTests", "ProgramTests", "FinalRuleTests", "DutyTests", "TensionTests", "DirectionFxTests", "CampTests", "BodyTests", "ParadoxTests", "BatteryTests", "TabletTests", "CaptureTests", "ResultTests", "AnomalyTests", "DoorReopenTests", "ScienceModelTests", "LibraryDuckTests" }
+local SUITES = { "SensorTests", "CoreTests", "InspectionTests", "ProgramTests", "FinalRuleTests", "DutyTests", "TensionTests", "DirectionFxTests", "CampTests", "BodyTests", "ParadoxTests", "BatteryTests", "TabletTests", "CaptureTests", "ResultTests", "AnomalyTests", "DoorReopenTests", "ScienceModelTests", "LibraryDuckTests", "FinaleTests" }
 
 local M = {}
 

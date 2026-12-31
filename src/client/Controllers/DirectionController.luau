@@ -278,6 +278,11 @@ local function recognized(camera, id, probe)
 	return pointVisible(camera, body.Position + Vector3.new(0, body.Size.Y / 2 * 0.65, 0)) or pointVisible(camera, body.Position)
 end
 
+-- 서 있는 대역이 지금 화면에 보이는지(SightProbe.VisibleNow). 피날레의 「봤다」도 이것으로 잰다.
+function DirectionController.Recognized(id)
+	return recognized(workspace.CurrentCamera, id, {})
+end
+
 -- 대상을 화면 가운데 GazeAngle° 안에서 가림 없이 보는가(몸 상자에서 시선에 가장 가까운 점을 가운데로 조금 당긴 곳).
 local function gazed(camera, body)
 	local eye, forward = camera.CFrame.Position, camera.CFrame.LookVector

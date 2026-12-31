@@ -21,7 +21,7 @@
 - [x] PT6 출근 시선과 저절로 열리는 문 — 정본 `Flow/Player/StartView.cs`(CCTV 화면 앞에 서서 화면을 봄. 붙잡힘 재시작 뒤에도 같음), `Flow/Interaction/DoorReopener.cs`(직접 닫은 문이 안 볼 때 다시 열림). 문은 `DoorService`의 출처 구분을 지켜 H2·문 판정 신호가 유니티와 같게 난다. 경비실 전체 잠금·화장실 잠금·연출이 쥔 문과 겹치지 않는지 본다. 확인: 새 밤·재시작의 자리와 시선, 문이 열리는 조건과 열리지 않는 조건.
 - [x] PT7 과학실 인체 모형의 자리 이동 — 정본 `Flow/Direction/ScienceModel.cs`, `Scripts/Direction/ModelProgress.cs`. 근무 내내 모형 하나가 서 있고 밤마다, 과학실을 나갈 때마다 자리를 옮긴다. 모델은 플레이스에 있는 `mob.dummy.stand`를 쓴다. 기존 복도 끝 모형(`HallFigure`)·모형 급습(`MannequinRush`)·S-1 점검 소품과 둘이 함께 서거나 겹치지 않는지 유니티 코드대로 맞춘다. 판정과의 관계도 코드로 확인한다. 확인: 1~3일차 시작 자리, 나갈 때 한 칸씩, 보는 앞에서 옮기지 않는지, 새 밤·재시작.
 - [x] PT8 도서관 노란 얼굴의 접근 — 정본 `Flow/Direction/LibraryDuck.cs`. 문이 열린 뒤 플레이어 쪽으로 걸어오고, 손전등으로 비추면 물러나고, 그렇지 않으면 놀람 연출로 끝난다. 주석의 103차와 104차가 다르므로 지금 도는 코드를 따른다. 길 찾기는 `PathfindingService`를 쓰되 도서관 안에서만. 걷기 클립은 있는 `mob_duck_walk`를 쓴다. 문 열기(v142)와 판정 신호는 전과 같아야 한다. 확인: 비춤·안 비춤·도서관을 나가려 함·붙잡힘 도중, 끝난 뒤 문과 대역이 남지 않는지.
-- [ ] PT9 5일차 피날레 ① 구동기와 순서 — 태블릿 뒤에 하기로 정해진 일이다. 정본 `Flow/Finale/FinaleDirector.cs`의 `Begin`부터 `SeenEnding`·`CheckoutEnding` 직전까지, `FinaleMob.cs`, 판정은 이식된 `Core/FinaleWatch`·`NightRun:BeginFinale`. 05:00(또는 5일차 전화 퇴근) → 경비실 밖이면 강제 복귀 → 문자 → 메시지 확인 → 창밖 남자와 두드림 → 문 잠금. K4 위반이면 처음부터. 대역은 있는 `mob.finale`(= `mob.blackman`)을 쓴다. 확인: 구동 경로 두 가지, 위반 뒤 다시 시작, 다른 일차에는 켜지지 않는지. 앞 단계: PT1, PT2
+- [x] PT9 5일차 피날레 ① 구동기와 순서 — 태블릿 뒤에 하기로 정해진 일이다. 정본 `Flow/Finale/FinaleDirector.cs`의 `Begin`부터 `SeenEnding`·`CheckoutEnding` 직전까지, `FinaleMob.cs`, 판정은 이식된 `Core/FinaleWatch`·`NightRun:BeginFinale`. 05:00(또는 5일차 전화 퇴근) → 경비실 밖이면 강제 복귀 → 문자 → 메시지 확인 → 창밖 남자와 두드림 → 문 잠금. K4 위반이면 처음부터. 대역은 있는 `mob.finale`(= `mob.blackman`)을 쓴다. 확인: 구동 경로 두 가지, 위반 뒤 다시 시작, 다른 일차에는 켜지지 않는지. 앞 단계: PT1, PT2
 - [ ] PT10 5일차 피날레 ② 두 결말 — 창을 봄·보지 않음 두 결말(`SeenEnding`·`CheckoutEnding`·`FreezeAndBlack`·`Finish`)과 그 뒤 결과 화면으로 이어짐. 엔딩 크레딧 화면은 글만 옮긴다. 확인: 두 결말 각각 처음부터 끝까지, 끝난 뒤 문·태블릿·화면 효과·소리가 풀리는지, 새 회차에 남지 않는지. 앞 단계: PT9
 - [ ] PT11 역설 문자의 「점검」 미끼 — 정본 `Flow/Interaction/ParadoxLure.cs`(T1 변기, L1 도서관 가구). 역설 문자가 온 뒤 그 수칙을 아직 어기지 않았을 때만 켜진다. 점검판에 아무것도 보내지 않아야 한다. 외곽선·누르고 있기 표시는 기존 점검 조작을 다시 쓴다. 변기 물 프리팹이 필요한 부분은 뺀다. 확인: 켜지는 조건과 꺼지는 조건, 판정·점검판 값이 그대로인지.
 - [ ] PT12 Play 검증(저장 없음): 1일차부터 5일차까지 개발 명령 없이 넘기기 — PT1·PT2가 `[x]`일 때만 한다. 시계는 `minute`으로 건너뛰어도 되고 건너뛴 구간을 적는다. 정상 진행, 중간 붙잡힘, 결근을 각각 본다. 볼 것: 이상 연출·모형·대역이 다음 날에 남지 않는지, 일차별 점검·수칙·배터리가 맞는지, 콘솔 오류. 버그는 고치지 않고 재현 방법과 함께 `night/notes/PT12.md`에 적고, 「남은 포팅 과제」의 「찾은 버그」에 더한다. 앞 단계: PT1, PT2
@@ -98,13 +98,13 @@
 | 변기마다 늘 있는 맑은 물(`ToiletBowls.Awake`) | 단계 없음. `OddWater`의 물 면을 다시 쓰면 작은 일이다. 변기 목록은 유니티에서 뽑는다 |
 | 출근 시선 · 저절로 열리는 문 | PT6 완료(v201) |
 | 과학실 모형 · 노란 얼굴 접근 | PT7 완료(v202) · PT8 완료(v203) |
-| 5일차 피날레 | PT9 · PT10 |
+| 5일차 피날레 | PT9 완료(v204, 결말 직전까지) · PT10 |
 | 역설 미끼 | PT11 |
 | 찾은 버그 | (PT12가 적는다) · PT6: 여럿이 함께 출근하면 벌려 서지 못하고 같은 자리에 설 것으로 보임(`ContractService.startSpots`, 편집 모드에서 잰 값으로 추정. `night/notes/PT6.md` 3절) |
 | 붙잡힘 축별 처형 장면(`CaptureDirector.Scene`) | PT1 뒤. 모델·클립이 플레이스에 있는 축만 단계로 만든다 |
 | 근접 자동문(`ProximityDoors`) · 배치 구간의 관물대(`LayoutCabinets`) | 김진선님 프리셋의 동작을 문·파트로 옮길 수 있는지 먼저 조사하는 단계로 만든다 |
 | 배치 축 맵 변화(`LayoutCorridorMap`·`LayoutToiletMap`·`LayoutRoomMap`·`LayoutScienceMap`·`LayoutLibraryMap`·`LayoutClassroomMap`) | 위와 같음. 조사 뒤 공간별로 나눈다 |
-| 지도의 현재 위치 점(`MapBoardYouAreHere`) · 놀람 때 손전등 끔(`ViolationScare`) · 재입실 금지 때 태블릿 맨 위로(B4w) | 작은 이식. 묶어서 한 단계로 만든다 |
+| 지도의 현재 위치 점(`MapBoardYouAreHere`) · 놀람 때 손전등 끔(`ViolationScare`) · 재입실 금지 때 태블릿 맨 위로(B4w) · 남은 조우가 있을 때의 전화 안내 `PhonePatrolLine`(PT9) | 작은 이식. 묶어서 한 단계로 만든다 |
 | 유도등 빛(`duty.c13.light`·`duty.exit.sign`) · 조우 앞 지시(W15·W2 예약) | 변경기록 §4에 미이식으로 적힘. 지금도 그런지 확인한 뒤 만든다 |
 
 **단계로 만들지 않는 것(결정·승인 필요):** CCTV 전체와 CCTV 사람(시제품 결정 뒤) · 모든 소리(에셋 업로드) · 시체 래그돌과 바퀴벌레 · 조도 축 맵 변화 `IlluminanceMap`·`LibraryFill`(맵 조명 2부와 함께) · 왼쪽 위 조작 안내 `ControlHints`(옮길지 정하지 않음) · 메인 화면·옵션·일시정지 · 다인 규칙.
@@ -123,6 +123,7 @@
 - PT6 | 출근 자리·시선, 저절로 열리는 문 | 새 밤·계약서·재시작의 자리와 시선, 문이 열리는·열리지 않는 조건 9가지 | 새로 이식, 문제 없음(연출이 문을 쥔 중·여러 명은 안 봄)
 - PT7 | 과학실 인체 모형 | 1~5일차 시작 자리, 나갈 때 옮기기, 안 볼 때 다가서기, 재시작·새 밤, S3 비춤 대상 | 새로 이식, 문제 없음(몸에 부딪히는지·S3 위반까지는 안 봄)
 - PT8 | 도서관 노란 얼굴의 접근 | 비춤·안 비춤·나가려 함·창 강제 종료·붙잡힘 도중, 책장 사이 길, 끝난 뒤 문과 대역, L3 판정 | 새로 이식, 고침 1건(옆 벽을 뚫는 길). 책장 모서리를 스칠 수 있음(여러 명·넘어진 동안 정말 붙잡힘은 안 봄)
+- PT9 | 5일차 피날레, 강제 복귀부터 응시 판정까지 | 04:00·전화로 시작, 메시지 확인, 봄·안 봄·확대, K4 위반 뒤 다시, 문 잠금과 풀림, 도는 중 새 밤, 4일차 | 새로 이식, 문제 없음(여러 명·실제 키·소리는 안 봄)
 
 ## 기준선
 - **복사본 v35(2026-12-24, K9 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 779, Program 380, Battery 378, Paradox 529), 서버·클라 콘솔 오류 0.
@@ -146,9 +147,15 @@
 - **메인 v201(2026-12-31, PT6 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 17종 실패 0(Core 209 → 210, 새 DoorReopen 21, 나머지는 v200과 같음), 서버·클라 콘솔 오류 0.
 - **메인 v202(2026-12-31, PT7 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 18종 실패 0(Core 210 → 211, 새 ScienceModel 79), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 빼고 셈).
 - **메인 v203(2026-12-31, PT8 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 19종 실패 0(Core 211 → 212, 새 LibraryDuck 23, 나머지는 v202와 같음), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 빼고 셈).
+- **메인 v204(2026-12-31, PT9 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 20종 실패 0(Core 212 → 214, 새 Finale 58, 나머지는 v203과 같음), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 경고라 세지 않음).
 - 저장하는 단계는 끝에 새 버전 한 줄을 여기에 더하고, 다음 단계는 가장 아래 줄과 비교한다.
 
 ## 인계 메모
+- **PT9(2026-12-31) → PT10:** 메인 v204로 저장했다. 편집 모드이고 임시 인스턴스는 없다. 구조와 잰 값은 `night/notes/PT9.md`.
+- PT9 → PT10: 결말은 `Core/FinaleFlow`의 `_tickGaze` 끝(지금은 `_stop` 뒤 바로 `EndFinale`)에 잇는다. 문구와 시간은 `Shared/FinaleData`에 이미 다 있다. 창을 봄·안 봄은 `run.Finale.Seen`, 두 결말의 화면 뒤 갈 곳은 `run.LastFinaleEnding`(`ResultFlow`에는 아직 갈림이 없다).
+- PT9 → PT10: 아직 없는 것 — 태블릿 문자 전부 지우기, 메시지 탭·확대 고정과 손 떨림, 붉은 문자, 전화 퇴근 대기(`DutyService.phoneOf`는 피날레 동안 안내를 비운다), 경비실 문 상호작용 막기.
+- PT9: 피날레 시험은 `night` 5 → `minute` 240 → 약 5초 뒤 메시지 탭(임시 LocalScript로 `TabletController.SwitchTab`) → 3초 뒤 창밖 남자. 창은 yaw -90 쪽이다.
+- **사람 확인(PT9):** 실제 키로 전화 [E] 두 번과 Tab, 암전 중 마우스로 시점이 돌지 않는지, 괴이문자가 빨리 쌓일 때 태블릿이 읽을 만한지.
 - **PT8(2026-12-31) → PT9:** 메인 v203으로 저장했다. 편집 모드이고 임시 인스턴스는 없다. 구조와 잰 값은 `night/notes/PT8.md`.
 - PT8 → PT9: 죽지 않고 넘어지는 동안 시계·배터리를 세우고 태블릿을 내리는 값은 `run.KnockedDown`(붙잡힘 연출은 `run.CaptureScene`). 점이 화면 안인지는 서버 `SensorService.OnScreen(player, point)`.
 - PT8: 수칙 판정은 00:16부터다. 조우를 시험할 때 `minute` 30 뒤에 걸어야 L3 같은 판정이 난다.
@@ -382,8 +389,14 @@
 - **PT8(2026-12-31):** 도서관 노란 얼굴이 대면하면 길을 찾아 걸어옴(`Services/LibraryDuck`·`Core/DuckApproach`·클라 `LibraryDuck`). 3초 비추면 코앞에 섰다가 문 밖으로 달아나고(L3 성공), 못 비추거나 도서관을 나가려 하면 얼굴이 덮치고 넘어졌다 일어남(L3 실패, 재시작 없음).
   - 확인: 비춤·안 비춤·나가려 함·창 강제 종료·붙잡힘 도중·책장 사이를 Play에서 값으로 봄, 끝난 뒤 문은 닫히고 대역 0. rbx_check 실패 0/경고 2 · RunAllTests 19종 실패 0.
   - 저장: 메인 v203. 소리는 에셋이 없어 키만 부름.
+- **PT9(2026-12-31):** 5일차 04:00이나 경비실 전화 퇴근이 피날레로 이어짐(`Core/FinaleFlow`·`Services/FinaleStage`·클라 `FinaleController`). 강제 복귀 → 문자 → 메시지 확인 → 창밖 남자 → 응시 판정, 경비실 문은 잠김.
+  - 확인: 두 구동 경로, 봄·안 봄·확대, K4 위반 뒤 다시 시작, 도는 중 새 밤, 4일차를 Play에서 값으로 봄. rbx_check 실패 0/경고 2 · RunAllTests 20종 실패 0.
+  - 저장: 메인 v204. 두 결말의 연출은 없어 판정 뒤 바로 근무 일지로 간다(PT10).
 
 ## 결정 기록
+- **PT9:** 단계 줄의 05:00 대신 유니티 코드대로 근무 끝 시각(`NightClock.ShiftEnd`, 화면 시계 04:00)에 시작한다.
+- **PT9:** 창밖 남자가 보이는지는 클라가 재서 알린다(화면 비율을 서버가 모름). 꾸며 보내도 자기 결말만 바뀌므로 서버에서 따로 거르지 않는다.
+- **PT9:** 덤프는 `Builds/RobloxTest/tools/nightduty_rbx_finale.cs` → `export/FinaleData.luau`. 암전 동안 태블릿을 내리지 않고 이동·시점만 막는 `ClientState.ControlsHeld`를 더했다.
 - **PT8:** 붙잡힘은 유니티의 지금 코드(`KnockdownOnCatch` 참)대로 죽지 않는다. 조도 처형 장면은 아직 없어 이미 있는 놀람 얼굴과 암전 넘어짐(`ViolationScare`)으로 대신했다. 일어나는 시간은 그 연출의 값이라 유니티 장면보다 짧다.
 - **PT8:** 자리·빛·거리·길은 서버가 정하고 0.1초마다 `Direction`으로 보낸다(판정 대상도 같이 옮김). 새 Remote는 없다.
 - **PT7:** 과학실을 나갈 때 옮기기는 유니티 코드대로 보이는지 확인하지 않는다(단계 줄의 「보는 앞에서 옮기지 않는지」는 다가서기에만 해당).
@@ -485,6 +498,8 @@
 - PT7 night/shots/PT7_3_model_day3.jpg — 3일차: 동쪽 문 안쪽 통로(DevLight 켬)
 - PT8 night/shots/PT8_2_duck_walking_in.jpg — 도서관 정문으로 걸어 들어오는 노란 얼굴(DevLight 켬)
 - PT8 night/shots/PT8_3_duck_face.jpg — 붙잡혔을 때 덮치는 얼굴(DevLight 켬, 찍으려고 그 순간의 모델을 복제해 세워 둠)
+- PT9 night/shots/PT9_1_shift_over.jpg — 강제 복귀 컷의 검은 화면과 문구(DevLight 끔)
+- PT9 night/shots/PT9_2_window_man.jpg — 경비실 창밖에 선 남자와 괴이문자가 쌓이는 태블릿. 뒤에 보이는 것은 현관 나무(DevLight 끔)
 
 ## 인스턴스 변경
 - 2026-12-30 L2(메인 v183): `Workspace.LightBlockers` 폴더에 `Blocker` 파트 645개 추가. `PlaceSteps`의 `lightblockers` 단계로 만듦.

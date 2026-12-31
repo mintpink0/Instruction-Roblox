@@ -315,6 +315,11 @@ function TabletController.SetTab(value)
 	render()
 end
 
+-- 태블릿을 들고 메시지란을 보고 있는지(알람이 「확인」으로 치는 것과 같다).
+function TabletController.ShowsMessages()
+	return shown and tab == "messages"
+end
+
 function TabletController.SwitchTab()
 	TabletController.SetTab(nextTab())
 end

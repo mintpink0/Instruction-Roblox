@@ -76,7 +76,8 @@ function NightRun.new(player, seed)
 		ShiftStarted = false,        -- 경비실을 나섰거나 붙듦 상한이 지났다
 		CaptureScene = false,        -- 붙잡힘 연출·재시작 카드가 도는 중(CaptureFlow가 쓴다). 재시작 뒤에도 카드가 걷힐 때까지 참
 		KnockedDown = false,         -- 노란 얼굴에게 붙잡혀 넘어졌다 일어나는 중(LibraryDuck이 쓴다). 죽지 않고 시계와 배터리만 선다
-		StartHoldPinned = false,     -- 시작 붙듦을 ReleaseStartHold까지 잡아 두는 중(1일차 태블릿 안내)
+		FinaleScene = false,         -- 5일차 피날레가 도는 중(FinaleFlow가 쓴다). 강제 복귀 컷부터라 Finale.Active보다 먼저 참이 된다
+		StartHoldPinned = false,    -- 시작 붙듦을 ReleaseStartHold까지 잡아 두는 중(1일차 태블릿 안내)
 		_startHoldSeconds = 0,
 		_nightOpen = false,
 		_tabletOpen = false,

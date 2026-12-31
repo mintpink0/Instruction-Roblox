@@ -17,6 +17,7 @@
 	- "capture" {phase, …}: 붙잡힘 연출의 단계(CaptureFlow). 도는 동안 밤 시계는 멈춘다. 클라는 "captureSkip"(카드 넘기기)을 보낸다.
 	- "result" {phase, …}: 밤이 정산된 뒤의 근무 일지와 일차 소개(ResultFlow). 클라는 "resultNext"(확인)를 보낸다.
 	  확인하면 다음 일차의 밤을 열고, 마지막 날이면 새 회차로 비우고 계약서 방에서 다시 태어난다(유니티의 메인 화면 자리).
+	- "finale" {phase}: 5일차 피날레의 단계(FinaleFlow). 도는 동안 밤 시계는 멈춘다. 클라는 "finaleChecked"(메시지란을 봄)와 "finaleSight" 참·거짓(창밖 남자가 보임)을 보낸다.
 	- "props": 점검 이상으로 내 화면에서만 옮겨 놓은 소품 목록. "glows": 내 화면에만 켜지는 약한 빛 목록. 보내는 곳은 InspectionAnomalyService.
 	- 지금 일차는 플레이어 속성 NightDay(유니티 GameSession.CurrentDay). 밤을 열 때마다 적고 새 회차에 1로 되돌린다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
@@ -38,6 +39,7 @@ local NightRun = require(ServerScriptService.Core.NightRun)
 local NightClockTracker = require(ServerScriptService.Core.NightClockTracker)
 local TabletMessages = require(ServerScriptService.Core.TabletMessages)
 local CaptureFlow = require(ServerScriptService.Core.CaptureFlow)
+local FinaleFlow = require(ServerScriptService.Core.FinaleFlow)
 local ResultFlow = require(ServerScriptService.Core.ResultFlow)
 local TabletIntroHold = require(ServerScriptService.Core.TabletIntroHold)
 local TabletGlyphs = require(ServerScriptService.Core.TabletGlyphs)
@@ -139,6 +141,12 @@ function NightService.Begin(player, day, seed)
 			hudRemote:FireClient(player, "capture", payload)
 		end)
 		run.Bus.Captured:Connect(function(axis) e.capture:Begin(axis) end)
+		e.finale = FinaleFlow.new(run, function(payload)
+			hudRemote:FireClient(player, "finale", payload)
+		end, function()
+			NightService.PlaceAtStart(player)
+			SensorService.NoteTeleport(player)
+		end, e.capture, Random.new())
 		e.result = ResultFlow.new(function(nextDay) NightService.BeginDay(player, nextDay) end, function() leaveToContract(player) end, function(payload)
 			hudRemote:FireClient(player, "result", payload)
 		end)
@@ -159,6 +167,7 @@ function NightService.Begin(player, day, seed)
 	e.day =math.max(1, math.floor(day))
 	e.real = 0
 	player:SetAttribute("NightDay", e.day)
+	e.finale:Cancel()
 	e.capture:Cancel() -- 결근 뒤 남은 암전도 걷는다
 	e.result:Cancel()
 	e.tablet:Clear() -- 지난 밤의 문자를 비운다
@@ -191,6 +200,18 @@ function NightService.StartNewRun(player)
 	e.capture:Cancel()
 	e.tablet:Clear()
 	player:SetAttribute("NightDay", e.day)
+end
+
+-- 근무가 끝났다(04:00 또는 경비실 전화). 5일차는 정산하지 않고 피날레로 간다 — 피날레가 끝에 정산한다.
+function NightService.EndShift(player)
+	local e = runs[player]
+	return e ~= nil and (e.finale:Begin() or e.run:RequestEndNight())
+end
+
+-- 그 플레이어의 피날레 순서(FinaleFlow).
+function NightService.FinaleOf(player)
+	local e = runs[player]
+	return e and e.finale or nil
 end
 
 function NightService.End(player)
@@ -316,13 +337,17 @@ function NightService.Start()
 		end
 	end)
 
-	hudRemote.OnServerEvent:Connect(function(player, kind)
+	hudRemote.OnServerEvent:Connect(function(player, kind, value)
 		local e = runs[player]
 		if not e then return end
 		if kind == "captureSkip" then
 			e.capture:Skip()
 		elseif kind == "resultNext" then
 			e.result:Next()
+		elseif kind == "finaleChecked" then
+			e.finale:NoteChecked()
+		elseif kind == "finaleSight" then
+			e.finale:NoteSight(value == true)
 		end
 	end)
 
@@ -338,9 +363,10 @@ function NightService.Start()
 			elseif run:IsNightActive() and not run:IsCaptured() then
 				e.tracker:Advance(minuteOf(e))
 				run:Tick(dt)
-				if not run:ClockHeld() and not run.CaptureScene and not run.KnockedDown then e.real += dt end
-				if minuteOf(e) >= NightClock.ShiftEnd then
-					run:RequestEndNight()
+				if not run:ClockHeld() and not run.CaptureScene and not run.KnockedDown and not run.FinaleScene then e.real += dt end
+				e.finale:Tick(dt)
+				if minuteOf(e) >= NightClock.ShiftEnd and not run.FinaleScene then
+					NightService.EndShift(player)
 				end
 			else
 				BatteryService.CancelSwap(player) -- 붙잡혔거나 끝난 밤에서는 갈기가 취소된다(FlashlightPower.Update의 live)

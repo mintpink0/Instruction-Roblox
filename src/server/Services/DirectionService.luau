@@ -51,6 +51,7 @@ local NightService = require(script.Parent.NightService)
 local InspectionSensor = require(script.Parent.InspectionSensor)
 local ScienceModel = require(script.Parent.ScienceModel)
 local LibraryDuck = require(script.Parent.LibraryDuck)
+local FinaleStage = require(script.Parent.FinaleStage)
 
 local E = CoreData.Encounter
 local Space = Vocabulary.SpaceId
@@ -1422,6 +1423,7 @@ local function attach(player, run)
 	local st = { run = run, staged = {}, presented = {}, treeSettled = 0 }
 	st.science = ScienceModel.new(player, run, function(cmd, data) send(player, cmd, data) end, HALL_GAZE)
 	states[player] = st
+	NightService.FinaleOf(player).Stage = FinaleStage.new(player, function(cmd, data) send(player, cmd, data) end, function() clearAll(player, st) end, spaceBox(Space.SecurityRoom), closedCenter)
 	run.EncounterSightGating = true
 	run.CorpseOnReport = true
 	run.DeepInSpaceProbe = function(space, margin)

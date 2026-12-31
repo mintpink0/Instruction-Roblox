@@ -3,7 +3,7 @@ local ReplicatedShared = game:GetService("ReplicatedStorage").Shared
 -- 화면·알람은 모른다 — 목록이 바뀌면 Changed, 화면이 지지직거릴 때면 Effect만 알리고, 보내는 것은 구동기(NightService)가 한다.
 -- 문자 = {Key, Serial, Minute, Lines = {{Text, Done}}}. Lines의 Done이 유니티의 취소선(<s>)이다.
 -- Serial은 새 문자마다 하나씩 늘고 새 밤에도 되감지 않는다. 같은 문자의 본문만 고치면 그대로다(클라는 새 Serial만 새 문자로 본다).
--- 빼 둔 것: 언어 전환(_live), 피날레 분기, 순차 지시에서 쓰지 않는 점검표 한 통(SyncChecklist).
+-- 빼 둔 것: 언어 전환(_live), 순차 지시에서 쓰지 않는 점검표 한 통(SyncChecklist).
 local CoreData = require(ReplicatedShared.Core.CoreData)
 local DutyCatalog = require(ReplicatedShared.Core.DutyCatalog)
 local Signal = require(ReplicatedShared.Core.Signal)
@@ -102,7 +102,11 @@ function TabletMessages:_syncOrders()
 		end
 		local key = ORDER_PREFIX .. order.Index
 		local found = self:_find(key)
-		if found then found.Lines = lines else self:_add(key, lines, self:_now()) end
+		if found then
+			found.Lines = lines
+		elseif not self._run.Finale.Active then -- 피날레가 지운 문자는 다시 넣지 않는다
+			self:_add(key, lines, self:_now())
+		end
 	end
 	self.Changed:Fire()
 end
