@@ -211,6 +211,14 @@ local function spawnStandIn(data)
 	if data.standIn == "mob.duck" or data.standIn == "mob.windowman" then
 		DoorDuck.Attach(model) -- 문 여는 노란 얼굴(DirectionStage)·창밖 얼굴(WindowFace.Place)
 	end
+	if data.solid then
+		-- 몸에 부딪히는 대역(과학실 모형, StandInFactory.Dress의 응시 상자)
+		local box = hiddenPart(model, model.PrimaryPart.Position)
+		box.Name = "Solid"
+		box.Size = data.solid.Size
+		box.CFrame = data.cframe * CFrame.new(data.solid.Center)
+		box.CanCollide = true
+	end
 	table.insert(stage(data.id).models, model)
 end
 
@@ -600,6 +608,13 @@ end
 
 local handlers = {
 	spawn = spawnStandIn,
+	move = function(data) -- 서 있는 대역을 단번에 옮긴다(과학실 모형)
+		local st = staged[data.id]
+		local model = st and st.models[1]
+		if model then
+			model:PivotTo(data.cframe * CFrame.new(0, S(StandInShapes.Of(model.Name).CenterY), 0))
+		end
+	end,
 	borrow = function(data)
 		-- 70차: 복도 끝에 선 자 = 밤 내내 서 있는 복도 끝 모형을 그대로 쓴다 — 이 조우의 clear는 모형을 지우지 않는다(DirectionStage 573·2127).
 		-- 104차: 사람 나무 = 현관 나무(HumanTree)가 복도로 나온 것.

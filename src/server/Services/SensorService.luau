@@ -384,7 +384,7 @@ local function litTarget(player, character, origin, look)
 	local slack = UnityFrame.ToStuds(BEAM_PROP_SLACK_METERS)
 	local best, bestD = "", math.huge
 	for _, c in pairs(candidates) do
-		if c.kind ~= "Point" or c.id:sub(1, 5) ~= "rule." or (c.userId and c.userId ~= player.UserId) then
+		if c.kind ~= "Point" or c.id:sub(1, 5) ~= "rule." or (c.userId and c.userId ~= player.UserId) or isHidden(c.inst, player.UserId) then
 			continue
 		end
 		local point = c.inst.Position
@@ -510,7 +510,7 @@ function SensorService.Sees(player, part, judge)
 	return false
 end
 
--- 모델(문)이 지금 화면에 보이는지(UnseenDespawn.VisibleTo). 모델 자신은 가리지 않는다.
+-- 모델(문)이나 파트(대역의 몸 상자)가 지금 화면에 보이는지(UnseenDespawn.VisibleTo). 자신은 가리지 않는다.
 -- 투명한 판정 상자는 가림으로 치지 않는다(corridor.door.13 상자가 뚫린 문 자리를 막고 있다).
 function SensorService.SeesModel(player, model)
 	local st = viewOf(player)
@@ -534,7 +534,7 @@ function SensorService.SeesModel(player, model)
 		end
 		return true
 	end
-	for _, part in model:GetDescendants() do
+	for _, part in if model:IsA("BasePart") then { model } else model:GetDescendants() do
 		if part:IsA("BasePart") and inView(st, part) then
 			local cf, h = part.CFrame, part.Size / 2
 			local up = math.abs(cf.RightVector.Y) * h.X + math.abs(cf.UpVector.Y) * h.Y + math.abs(cf.LookVector.Y) * h.Z

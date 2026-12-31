@@ -19,7 +19,7 @@
 - [x] PT4 점검 이상 연출 ② [빛] — H-1 압력계, C-2 책상 램프, S-2 현미경, T-3 거울 위 형광등, L-2 블라인드와 달빛. 정본과 바탕은 PT3과 같다. 후광 링이 있는 항목과 없는 항목을 유니티 코드대로 나눈다. 소등·깜빡임 연출과 겹칠 때 원래 값으로 돌아오는지(`Orig*` 속성), 등이 벽 너머로 새지 않는지 본다. 사진은 항목마다 정상·이상 1장씩. 앞 단계: PT3
 - [x] PT5 점검 이상 연출 ③ 물과 쓰레기통 — H-2 식수대 물, T-1 변기의 물과 머리카락, H-4 쓰레기통(`Presentation/TrashCanKick.cs`). 물은 파트와 파티클로, 핏물 프리팹이 꼭 필요한 부분은 빼고 적는다. H-4는 이상일 때만 날아가고, 정상이면 아무 일도 없어야 한다. 확인: 정상·이상, 새 밤·재시작 뒤, 쓰레기통이 제자리로 돌아오는지. 사진 최대 8장. 앞 단계: PT3
 - [x] PT6 출근 시선과 저절로 열리는 문 — 정본 `Flow/Player/StartView.cs`(CCTV 화면 앞에 서서 화면을 봄. 붙잡힘 재시작 뒤에도 같음), `Flow/Interaction/DoorReopener.cs`(직접 닫은 문이 안 볼 때 다시 열림). 문은 `DoorService`의 출처 구분을 지켜 H2·문 판정 신호가 유니티와 같게 난다. 경비실 전체 잠금·화장실 잠금·연출이 쥔 문과 겹치지 않는지 본다. 확인: 새 밤·재시작의 자리와 시선, 문이 열리는 조건과 열리지 않는 조건.
-- [ ] PT7 과학실 인체 모형의 자리 이동 — 정본 `Flow/Direction/ScienceModel.cs`, `Scripts/Direction/ModelProgress.cs`. 근무 내내 모형 하나가 서 있고 밤마다, 과학실을 나갈 때마다 자리를 옮긴다. 모델은 플레이스에 있는 `mob.dummy.stand`를 쓴다. 기존 복도 끝 모형(`HallFigure`)·모형 급습(`MannequinRush`)·S-1 점검 소품과 둘이 함께 서거나 겹치지 않는지 유니티 코드대로 맞춘다. 판정과의 관계도 코드로 확인한다. 확인: 1~3일차 시작 자리, 나갈 때 한 칸씩, 보는 앞에서 옮기지 않는지, 새 밤·재시작.
+- [x] PT7 과학실 인체 모형의 자리 이동 — 정본 `Flow/Direction/ScienceModel.cs`, `Scripts/Direction/ModelProgress.cs`. 근무 내내 모형 하나가 서 있고 밤마다, 과학실을 나갈 때마다 자리를 옮긴다. 모델은 플레이스에 있는 `mob.dummy.stand`를 쓴다. 기존 복도 끝 모형(`HallFigure`)·모형 급습(`MannequinRush`)·S-1 점검 소품과 둘이 함께 서거나 겹치지 않는지 유니티 코드대로 맞춘다. 판정과의 관계도 코드로 확인한다. 확인: 1~3일차 시작 자리, 나갈 때 한 칸씩, 보는 앞에서 옮기지 않는지, 새 밤·재시작.
 - [ ] PT8 도서관 노란 얼굴의 접근 — 정본 `Flow/Direction/LibraryDuck.cs`. 문이 열린 뒤 플레이어 쪽으로 걸어오고, 손전등으로 비추면 물러나고, 그렇지 않으면 놀람 연출로 끝난다. 주석의 103차와 104차가 다르므로 지금 도는 코드를 따른다. 길 찾기는 `PathfindingService`를 쓰되 도서관 안에서만. 걷기 클립은 있는 `mob_duck_walk`를 쓴다. 문 열기(v142)와 판정 신호는 전과 같아야 한다. 확인: 비춤·안 비춤·도서관을 나가려 함·붙잡힘 도중, 끝난 뒤 문과 대역이 남지 않는지.
 - [ ] PT9 5일차 피날레 ① 구동기와 순서 — 태블릿 뒤에 하기로 정해진 일이다. 정본 `Flow/Finale/FinaleDirector.cs`의 `Begin`부터 `SeenEnding`·`CheckoutEnding` 직전까지, `FinaleMob.cs`, 판정은 이식된 `Core/FinaleWatch`·`NightRun:BeginFinale`. 05:00(또는 5일차 전화 퇴근) → 경비실 밖이면 강제 복귀 → 문자 → 메시지 확인 → 창밖 남자와 두드림 → 문 잠금. K4 위반이면 처음부터. 대역은 있는 `mob.finale`(= `mob.blackman`)을 쓴다. 확인: 구동 경로 두 가지, 위반 뒤 다시 시작, 다른 일차에는 켜지지 않는지. 앞 단계: PT1, PT2
 - [ ] PT10 5일차 피날레 ② 두 결말 — 창을 봄·보지 않음 두 결말(`SeenEnding`·`CheckoutEnding`·`FreezeAndBlack`·`Finish`)과 그 뒤 결과 화면으로 이어짐. 엔딩 크레딧 화면은 글만 옮긴다. 확인: 두 결말 각각 처음부터 끝까지, 끝난 뒤 문·태블릿·화면 효과·소리가 풀리는지, 새 회차에 남지 않는지. 앞 단계: PT9
@@ -97,7 +97,7 @@
 | 점검 이상 연출 — 맡은 단계가 없는 11개(C-3·C-4·C-5·H-6·S-4·S-5·S-6·T-5·L-5·K-2·K-3) | 단계 없음. 바탕은 PT3 것을 쓴다. 표는 `night/notes/PT3.md` 1절. 둘로 나누면 알맞다 |
 | 변기마다 늘 있는 맑은 물(`ToiletBowls.Awake`) | 단계 없음. `OddWater`의 물 면을 다시 쓰면 작은 일이다. 변기 목록은 유니티에서 뽑는다 |
 | 출근 시선 · 저절로 열리는 문 | PT6 완료(v201) |
-| 과학실 모형 · 노란 얼굴 접근 | PT7 · PT8 |
+| 과학실 모형 · 노란 얼굴 접근 | PT7 완료(v202) · PT8 |
 | 5일차 피날레 | PT9 · PT10 |
 | 역설 미끼 | PT11 |
 | 찾은 버그 | (PT12가 적는다) · PT6: 여럿이 함께 출근하면 벌려 서지 못하고 같은 자리에 설 것으로 보임(`ContractService.startSpots`, 편집 모드에서 잰 값으로 추정. `night/notes/PT6.md` 3절) |
@@ -121,6 +121,7 @@
 - PT4 | 점검 이상 H-1·C-2·S-2·T-3·L-2 | 이상 모습, 소등과 겹침, 새 밤·재시작·새 회차, 늦은 T-3, 벽 너머 | 새로 이식. H-1·T-3 빛이 벽 뒤 다른 벽면에 조금 닿음(보이는지 미확인)
 - PT5 | 점검 이상 H-2·T-1·H-4 | 물·핏물·걷어차임, 정상, 재시작·새 밤, 역보고 | 새로 이식, 문제 없음(어두운 화면·여러 명은 안 봄)
 - PT6 | 출근 자리·시선, 저절로 열리는 문 | 새 밤·계약서·재시작의 자리와 시선, 문이 열리는·열리지 않는 조건 9가지 | 새로 이식, 문제 없음(연출이 문을 쥔 중·여러 명은 안 봄)
+- PT7 | 과학실 인체 모형 | 1~5일차 시작 자리, 나갈 때 옮기기, 안 볼 때 다가서기, 재시작·새 밤, S3 비춤 대상 | 새로 이식, 문제 없음(몸에 부딪히는지·S3 위반까지는 안 봄)
 
 ## 기준선
 - **복사본 v35(2026-12-24, K9 뒤):** 편집 rbx_check 실패 0/경고 2 · Play `RunAllTests` 12종 실패 0(DirectionFx 779, Program 380, Battery 378, Paradox 529), 서버·클라 콘솔 오류 0.
@@ -142,9 +143,15 @@
 - **메인 v197(2026-12-31, PT4 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 16종 실패 0(Core 205 → 207, Anomaly 40 → 97, 나머지는 v196과 같음), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 빼고 셈).
 - **메인 v200(2026-12-31, PT5 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 16종 실패 0(Core 207 → 209, Anomaly 97 → 123, 나머지는 v197과 같음), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 빼고 셈).
 - **메인 v201(2026-12-31, PT6 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 17종 실패 0(Core 209 → 210, 새 DoorReopen 21, 나머지는 v200과 같음), 서버·클라 콘솔 오류 0.
+- **메인 v202(2026-12-31, PT7 뒤):** 편집 rbx_check 실패 0/경고 2(같은 2건) · Play `RunAllTests` 18종 실패 0(Core 210 → 211, 새 ScienceModel 79), 서버·클라 콘솔 오류 0(에셋 불러오기 실패 메시지는 빼고 셈).
 - 저장하는 단계는 끝에 새 버전 한 줄을 여기에 더하고, 다음 단계는 가장 아래 줄과 비교한다.
 
 ## 인계 메모
+- **PT7(2026-12-31) → PT8:** 메인 v202로 저장했다. 편집 모드이고 임시 인스턴스는 없다. 구조와 잰 값은 `night/notes/PT7.md`.
+- PT7 → PT8: 서 있는 대역을 단번에 옮기려면 `Direction` 「move」(id, 발 자리 cframe), 부딪히게 하려면 `spawn`에 `solid`. 대역이 화면에 보이는지는 `SensorService.SeesModel(player, 판정 상자)`로 잰다(파트도 받는다).
+- PT7: 시험에서 `PivotTo` 높이는 9.6으로 준다. 8.3이면 발이 바닥 아래로 들어가 공간이 잠깐 None이 된다.
+- PT7: 임시 서버 Script(`ServerScriptService`에 만든 것)에서 `require`하면 게임이 쓰는 모듈을 그대로 읽는다. 손전등은 `run.Battery.Charge = 1` 뒤 `BatteryService.Sync`로 켤 수 있다.
+- **사람 확인(PT7):** 과학실 모형에 몸이 막히는지, 뒷걸음으로 나갈 때 모형이 옮겨지는 것이 보이는지(유니티도 확인 없이 옮김), 어두울 때의 모습.
 - **PT6(2026-12-31) → PT7:** 메인 v201로 저장했다. 편집 모드이고 임시 인스턴스는 없다. 잰 값은 `night/notes/PT6.md`.
 - PT6 → PT7·PT8: 모델이 화면에 보이는지는 서버 `SensorService.SeesModel(player, model)`로 잰다(서버에 있는 모델만, 문 말고는 써 보지 않음). 출근 자리로 옮길 때는 `NightService.PlaceAtStart(player)`(PT9의 강제 복귀도).
 - PT6: 플레이어가 닫은 방문은 6~14초 뒤 안 볼 때 다시 열린다. 시험 중 문이 닫혀 있어야 하면 잠그거나 새 밤을 연다.
@@ -362,8 +369,13 @@
 - **PT6(2026-12-31):** 새 밤·출근 승인·붙잡힘 재시작 때 경비실 CCTV 화면 앞에 서서 화면을 봄(`NightService.PlaceAtStart`). 플레이어가 닫은 방문은 떨어져 있고 안 볼 때 저절로 열림(`DoorReopenService`).
   - 확인: 세 길의 자리와 시선, 문이 열리는·열리지 않는 조건 9가지를 Play에서 값으로 봄. rbx_check 실패 0/경고 2 · RunAllTests 17종 실패 0. 연출이 문을 쥔 중과 여러 명은 보지 않음.
   - 저장: 메인 v201.
+- **PT7(2026-12-31):** 과학실에 인체 모형 하나가 서서 일차마다 다른 자리에서 시작하고, 2일차부터 안 보는 사이 다가오며, 과학실을 나가면 옮겨지거나 제자리로 감(`ScienceModel`·`Core/ModelProgress`). 바닥의 토르소는 숨기고 S3 비춤 대상은 이 모형을 따라감.
+  - 확인: 1~5일차 자리, 나갈 때, 다가서기, 재시작, 새 밤, 비춤 대상을 Play에서 값으로 봄. rbx_check 실패 0/경고 2 · RunAllTests 18종 실패 0. 몸에 부딪히는지는 확인하지 못함.
+  - 저장: 메인 v202.
 
 ## 결정 기록
+- **PT7:** 과학실을 나갈 때 옮기기는 유니티 코드대로 보이는지 확인하지 않는다(단계 줄의 「보는 앞에서 옮기지 않는지」는 다가서기에만 해당).
+- **PT7:** 자리와 수치는 `MapData.ScienceModel`에 넣었다. 유니티 쪽 `nightduty_rbx_export.cs`·`targets_payload.py`·`README_tools.md`·`export/targets.json`을 고쳤다(야간 커밋에는 들어가지 않는다). `export/_scratch/`의 덤프와 `%TEMP%/MapData_pt7.luau`가 남아 있다(삭제 금지라 지우지 않음).
 - **PT6:** 시간과 거리는 `MapData.DoorReopen`에 넣었다. 새 생성 파일을 만들지 않으려고 같은 덤프(`nightduty_rbx_export.cs`의 `targets` 모드)와 `targets_payload.py`에 더했다. 유니티 쪽 두 파일과 `README_tools.md`, `export/targets.json`을 고쳤다(야간 커밋에는 들어가지 않는다).
 - **PT6:** 덤프 모드 파일 `%TEMP%/nightduty_rbx_mode.txt`가 없어서 새로 만들었고 `targets scratch`인 채 남아 있다(삭제 금지라 지우지 않음).
 - **PT6:** 다른 플레이어가 보고 있어도 닫은 사람이 안 보면 문이 열린다. 다인 규칙이 없어 닫은 사람만 본다.
@@ -456,6 +468,9 @@
 - PT5 night/shots/PT5_3_toilet_hair.jpg — 화장실 변기 이상: 핏물과 머리카락(DevLight 켬)
 - PT5 night/shots/PT5_4_toilet_gush.jpg — 변기에서 핏물이 솟는 순간(DevLight 켬, 촬영용으로 파티클을 느리게 함)
 - PT6 night/shots/PT6_2_start_view_cctv.jpg — 3일차 시작 자리에서 CCTV 모니터를 보는 시선(경비실, DevLight 켬)
+- PT7 night/shots/PT7_1_model_day1.jpg — 1일차 인체 모형: 과학실 서쪽 문 옆 구석(DevLight 켬)
+- PT7 night/shots/PT7_2_model_day2.jpg — 2일차: 칠판 앞에 서서 문을 봄. 바닥의 옛 토르소는 안 보임(DevLight 켬)
+- PT7 night/shots/PT7_3_model_day3.jpg — 3일차: 동쪽 문 안쪽 통로(DevLight 켬)
 
 ## 인스턴스 변경
 - 2026-12-30 L2(메인 v183): `Workspace.LightBlockers` 폴더에 `Blocker` 파트 645개 추가. `PlaceSteps`의 `lightblockers` 단계로 만듦.

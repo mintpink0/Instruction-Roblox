@@ -83,6 +83,15 @@ return table.freeze({
 	ShiftEndPhone = Vector3.new(-34.7571, 7.5357, 66.5536),
 	PlayerStart = {Position = Vector3.new(-38.0349, 8.3214, 60.8261), Look = Vector3.new(-0.357, 0, 0.9341), Pitch = -27.0821},
 	DoorReopen = {MinDelay = 6, MaxDelay = 14, MinDistance = 3, GiveUpSeconds = 90},   -- 닫은 문이 저절로 열림(DoorReopener). 초·m
+	ScienceModel = {
+		Corner = Vector3.new(-75.6786, 0, 51.4643),
+		Tape = Vector3.new(-87.3929, 0, 43.5714),
+		Aisle = Vector3.new(-107.2857, 0, 44.5),
+		WestDoor = Vector3.new(-80.1429, 0, 54.1429),
+		EastDoor = Vector3.new(-108.7143, 0, 54.1429),
+		CreepFromDay = 2, CreepMinDistance = 2.5,
+		Creep = {{Delay = 5, Step = 0.5}, {Delay = 5, Step = 0.5}, {Delay = 3.5, Step = 0.75}, {Delay = 2.5, Step = 1}, {Delay = 2.5, Step = 1}},
+	},
 	Duty = {
 		LogBook = {Center = Vector3.new(-36.6464, 7.6817, 66.5214), Size = Vector3.new(1.3571, 0.3571, 1.1429)},
 		LibraryBook = {Center = Vector3.new(60.9055, 8.0472, 92.4026), Size = Vector3.new(1.2608, 0.1215, 1.1248)},

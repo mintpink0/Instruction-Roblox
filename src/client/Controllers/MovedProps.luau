@@ -17,6 +17,7 @@ local SAME_STUDS = 0.05
 local MovedProps = {}
 
 local items = {} -- { spec, original, saved, proxy, rope }
+local gone = {} -- 숨기기만 하는 소품(과학실 바닥의 토르소, ScienceModel). 새 밤에도 그대로 숨겨 둔다
 local folder
 
 local function findOriginal(spec)
@@ -56,7 +57,7 @@ end
 local function apply(item)
 	local original = findOriginal(item.spec)
 	if not original then return end
-	if not item.proxy then
+	if item.spec.to and not item.proxy then
 		local proxy = original:Clone()
 		proxy.Anchored = true
 		proxy.CFrame = item.spec.to
@@ -113,7 +114,15 @@ function MovedProps.Start()
 	folder.Name = "MovedProps"
 	folder.Parent = workspace
 	ReplicatedStorage.Shared.Remotes:WaitForChild("NightHud").OnClientEvent:Connect(function(kind, payload)
-		if kind == "props" then show(payload) end
+		if kind == "props" then
+			show(payload)
+		elseif kind == "gone" then
+			for _, spec in payload do
+				local item = { spec = spec }
+				table.insert(gone, item)
+				apply(item)
+			end
+		end
 	end)
 	RunService.RenderStepped:Connect(function()
 		for _, item in items do
@@ -123,6 +132,7 @@ function MovedProps.Start()
 	while true do
 		task.wait(CHECK_SECONDS)
 		for _, item in items do apply(item) end
+		for _, item in gone do apply(item) end
 	end
 end
 

@@ -10,6 +10,7 @@
 	고정 자리 RevealDoor(노란 얼굴 도서관 정문)는 세워 둔 동안 열고 끝나면 닫고 다시 잠근다(entry.undo).
 	걷기(고정 자리 WalkTo — 판정 대상도 같이 옮긴다) · 모형 급습·위반 놀람·화면 효과·점프스케어는 클라이언트(DirectionController).
 	복도 끝 모형(HallFigure, sampleHall) — 오래 보면 목이 꺾인다(FixedMobStare → "neck"). 사망 컷신 중 숨기는 것은 아직 없음(컷신 없음).
+	과학실 인체 모형은 Services/ScienceModel(spawn·move).
 	소년(120002): 자리가 가려질 때 앉히고 곧장 머리 박기 · 교실을 나가면 덮침 · C2 위반이면 머리 박기(클라이언트 BoyHeadBang).
 	창밖 노란 얼굴(WindowFace, sampleWindow) — 고개 돌림은 클라 DoorDuck. 사망 컷신 중 숨김·화면 밖이면 바로 지우기는 아직 없음(상자 대역).
 	사람 나무 = 현관 인체 나무(HumanTreeGrowth, sampleTree → 클라 HumanTree): 안 보는 사이 복도로("treeOut" → "treePlaced") · 조우가 끝나면 현관으로("treeHome").
@@ -47,6 +48,7 @@ local DoorService = require(script.Parent.DoorService)
 local BatteryService = require(script.Parent.BatteryService)
 local NightService = require(script.Parent.NightService)
 local InspectionSensor = require(script.Parent.InspectionSensor)
+local ScienceModel = require(script.Parent.ScienceModel)
 
 local E = CoreData.Encounter
 local Space = Vocabulary.SpaceId
@@ -305,6 +307,7 @@ local function clearAll(player, st)
 		release(player, st.hall.entry) -- 복도 끝 모형도 클라이언트 clearAll이 거둔다 — 다음 샘플에 다시 선다(sampleHall)
 		st.hall = nil
 	end
+	st.science:Cleared() -- 과학실 모형도 다음 샘플에 다시 선다
 	st.treeOut, st.treeWait, st.treeStands = nil, nil, nil -- 현관 나무는 클라이언트 clearAll이 다시 세운다(다음 샘플에 "tree")
 	if st.window then
 		release(player, st.window.entry) -- 창밖 노란 얼굴도 거둔다 — 재시작이면 조우가 다시 세운다(WindowFace.OnRestarted)
@@ -1403,6 +1406,7 @@ end
 
 local function attach(player, run)
 	local st = { run = run, staged = {}, presented = {}, treeSettled = 0 }
+	st.science = ScienceModel.new(player, run, function(cmd, data) send(player, cmd, data) end, HALL_GAZE)
 	states[player] = st
 	run.EncounterSightGating = true
 	run.CorpseOnReport = true
@@ -1427,6 +1431,7 @@ local function attach(player, run)
 			st.treeSettled = 0 -- 새 판(1일차): 사람 나무를 겪은 일은 없던 일(HumanTreeGrowth.Rebuild)
 		end
 		st.red = nil
+		st.science:NewNight()
 		clearAll(player, st)
 	end)
 	run.Bus.ProgramBuilt:Connect(function(program)
@@ -1437,6 +1442,7 @@ local function attach(player, run)
 		if st.treeSettled >= run.Day then
 			st.treeSettled = 0 -- 그 밤에 처음 겪은 사람 나무는 없던 일(HumanTreeGrowth.Rebuild)
 		end
+		st.science:Restarted()
 		clearAll(player, st)
 		if st.red then
 			st.red.inside = false -- 판정 책이 되돌렸다: 다시 들어서면 단서를 새로 보낸다
@@ -1462,6 +1468,7 @@ function DirectionService.Describe(player)
 			table.insert(rows, ("%s %s(대상 %d · 구역 %d)"):format(label, id, #entry.targets, #entry.zones))
 		end
 	end
+	table.insert(rows, "과학실 모형 " .. st.science:Describe())
 	return table.concat(rows, " / ")
 end
 
@@ -1503,6 +1510,7 @@ function DirectionService.Start()
 			sampleToilet(player, st, feet)
 			sampleBoyExit(player, st, feet)
 			sampleHall(player, st, step, gazeId)
+			st.science:Sample(step, feet, st.presented[ProgramCatalog.ModelRush] ~= nil, st.staged[ProgramCatalog.ModelRush] ~= nil)
 			sampleWindow(player, st)
 			sampleTree(player, st)
 			sampleCamp(player, st, feet)
@@ -1560,6 +1568,7 @@ function DirectionService.Start()
 					release(player, entry)
 				end
 			end
+			st.science:Cleared()
 			states[player] = nil
 		end
 	end)
