@@ -81,7 +81,8 @@ return table.freeze({
 		{Id = "stage.yellow.door", Position = Vector3.new(26.8393, 5.3571, 47.7143), Look = Vector3.new(1, 0, 0), WalkSpeed = 0.45, DebugViewDistance = 4, GazeProxy = nil, RevealDoor = {Name = "DoorWide (2)", Position = Vector3.new(30.2321, 5.3571, 47)}, WalkTo = nil},
 	},
 	ShiftEndPhone = Vector3.new(-34.7571, 7.5357, 66.5536),
-	PlayerStart = {Position = Vector3.new(-43.4643, 8.3214, 63.6429), Look = Vector3.new(0, 0, -1)},
+	PlayerStart = {Position = Vector3.new(-38.0349, 8.3214, 60.8261), Look = Vector3.new(-0.357, 0, 0.9341), Pitch = -27.0821},
+	DoorReopen = {MinDelay = 6, MaxDelay = 14, MinDistance = 3, GiveUpSeconds = 90},   -- 닫은 문이 저절로 열림(DoorReopener). 초·m
 	Duty = {
 		LogBook = {Center = Vector3.new(-36.6464, 7.6817, 66.5214), Size = Vector3.new(1.3571, 0.3571, 1.1429)},
 		LibraryBook = {Center = Vector3.new(60.9055, 8.0472, 92.4026), Size = Vector3.new(1.2608, 0.1215, 1.1248)},

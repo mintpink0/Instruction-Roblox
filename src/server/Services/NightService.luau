@@ -20,8 +20,8 @@
 	- "props": 점검 이상으로 내 화면에서만 옮겨 놓은 소품 목록. "glows": 내 화면에만 켜지는 약한 빛 목록. 보내는 곳은 InspectionAnomalyService.
 	- 지금 일차는 플레이어 속성 NightDay(유니티 GameSession.CurrentDay). 밤을 열 때마다 적고 새 회차에 1로 되돌린다.
 	- 정시 알림: NightClockTracker가 01·02·03시를 지날 때 문자함에 넣는다. 시계를 옮기면(재시작·개발자 모드) 지나친 정시는 울리지 않는다.
-	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실)에서. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
-	외부 API: Start, RunOf(player), TabletOf(player), Begin(player, day, seed?), BeginDay(player, day), StartNewRun(player), End(player), Restart(player), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
+	- 밤 시작·재시작은 유니티처럼 출근 자리(MapData.PlayerStart, 경비실 CCTV 화면 앞)에서 화면을 보며. 스폰은 복도라 옮기지 않으면 시작 붙듦이 바로 풀린다.
+	외부 API: Start, RunOf(player), TabletOf(player), Begin(player, day, seed?), BeginDay(player, day), StartNewRun(player), End(player), Restart(player), PlaceAtStart(player, position?), SetMinute(player, minute), ForceOrder(player), ForceDuty(player), Describe(player)
 ]]
 
 local Players = game:GetService("Players")
@@ -56,6 +56,7 @@ NightService.RunCreated = require(Core.Signal).new() -- (player, run) 플레이�
 
 local runs = {} -- player -> { run, real = 실시간 초, day, tablet = 태블릿 문자함, tracker = 정시 추적기, intro = 1일차 안내, glyphs = 글자 깨짐, capture = 붙잡힘 연출, result = 근무 일지와 일차 소개 }
 local hudRemote = ReplicatedStorage.Shared.Remotes:WaitForChild("NightHud")
+local faceTurn = 0 -- FaceLook의 셋째 값(같은 방향을 다시 줄 때도 속성이 바뀌어야 한다)
 
 function NightService.RunOf(player)
 	local e = runs[player]
@@ -94,10 +95,16 @@ local function pushRules(player, run)
 	hudRemote:FireClient(player, "rules", lines)
 end
 
+-- 출근 자리에 세우고 CCTV 화면을 보게 한다(StartView.FaceCctv). position = 자리만 바꿀 때.
 -- 센서를 비우기 전에 부른다(옮긴 자리의 공간이 첫 신호로 나가게).
-local function placeAtStart(player)
+function NightService.PlaceAtStart(player, position)
 	local character = player.Character
-	if character then character:PivotTo(CFrame.lookAlong(MapData.PlayerStart.Position, MapData.PlayerStart.Look)) end
+	if not character then return end
+	local start = MapData.PlayerStart
+	character:PivotTo(CFrame.lookAlong(position or start.Position, start.Look))
+	faceTurn += 1
+	-- CameraController: yaw 0 = −Z, −90 = +X, pitch는 위가 +
+	character:SetAttribute("FaceLook", Vector3.new(math.deg(math.atan2(-start.Look.X, -start.Look.Z)), start.Pitch, faceTurn))
 end
 
 -- 회차가 끝났다: 계약서 방(스폰)으로 돌아가 다시 출근할 수 있게 한다.
@@ -157,7 +164,7 @@ function NightService.Begin(player, day, seed)
 	e.tablet:Clear() -- 지난 밤의 문자를 비운다
 	e.tracker:Reset(0)
 	BatteryService.CancelSwap(player) -- 지난 밤에 갈던 배터리가 새 밤에서 끝나지 않게
-	placeAtStart(player)
+	NightService.PlaceAtStart(player)
 	SensorService.SetActive(player, true)
 	e.run:BeginNight(e.day, function() return minuteOf(e) end)
 	e.intro:Begin()
@@ -202,7 +209,7 @@ function NightService.Restart(player)
 	if result.StartMinute >= 0 then
 		e.real = NightClock.RealSecondsAt(result.StartMinute, e.day)
 		e.tracker:Reset(result.StartMinute)
-		placeAtStart(player)
+		NightService.PlaceAtStart(player)
 		SensorService.Reset(player)
 	end
 	return result

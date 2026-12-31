@@ -462,14 +462,9 @@ function SensorService.CameraOf(player)
 	return st and st.cam and st.cam.cf.Position or nil
 end
 
--- 소품이 지금 화면에 보이는지(UnseenDespawn.Seen: 화면 안이고 가운데·위·아래 중 한 점이 안 가려짐). 카메라를 모르면 보인다고 본다.
+-- 파트의 상자가 화면 안에 조금이라도 걸치는지(가림은 보지 않음).
 -- 화면 비율은 서버가 모르므로 넓은 화면으로 잡는다(보이는 데서 바뀌지 않는 쪽).
-function SensorService.Sees(player, part, judge)
-	local st = states[player]
-	local character = player.Character
-	if not (st and st.cam and character) or os.clock() - st.cam.t > CAMERA_STALE_SECONDS then
-		return true
-	end
+local function inView(st, part)
 	local cf, h = st.cam.cf, part.Size / 2
 	local v = math.tan(math.rad(st.cam.fov) / 2)
 	local u = v * SEES_ASPECT
@@ -483,14 +478,71 @@ function SensorService.Sees(player, part, judge)
 		if p.Y < p.Z * v then bottom += 1 end
 		if p.Z > 0 then front += 1 end
 	end
-	if right == 8 or left == 8 or top == 8 or bottom == 8 or front == 8 then
+	return not (right == 8 or left == 8 or top == 8 or bottom == 8 or front == 8)
+end
+
+-- 화면을 알 수 있는 상태인지. 모르면 부른 쪽은 보인다고 본다.
+local function viewOf(player)
+	local st = states[player]
+	if st and st.cam and player.Character and os.clock() - st.cam.t <= CAMERA_STALE_SECONDS then
+		return st
+	end
+	return nil
+end
+
+-- 소품이 지금 화면에 보이는지(UnseenDespawn.Seen: 화면 안이고 가운데·위·아래 중 한 점이 안 가려짐). 카메라를 모르면 보인다고 본다.
+function SensorService.Sees(player, part, judge)
+	local st = viewOf(player)
+	if not st then
+		return true
+	end
+	if not inView(st, part) then
 		return false
 	end
+	local cf, character = st.cam.cf, player.Character
 	for _, dy in { 0, 0.8, -0.8 } do
 		local at = judge.Position + Vector3.yAxis * (judge.Size.Y / 2 * dy)
 		local hit = firstSolid(character, cf.Position, at - cf.Position, player.UserId)
 		if hit == nil or hit.Instance == part or hit.Instance == judge then
 			return true
+		end
+	end
+	return false
+end
+
+-- 모델(문)이 지금 화면에 보이는지(UnseenDespawn.VisibleTo). 모델 자신은 가리지 않는다.
+-- 투명한 판정 상자는 가림으로 치지 않는다(corridor.door.13 상자가 뚫린 문 자리를 막고 있다).
+function SensorService.SeesModel(player, model)
+	local st = viewOf(player)
+	if not st then
+		return true
+	end
+	local eye = st.cam.cf.Position
+	local function clear(at)
+		local ignore = { player.Character, model }
+		for _ = 1, MAX_RAY_SKIPS do
+			rayParams.FilterDescendantsInstances = ignore
+			local r = workspace:Raycast(eye, at - eye, rayParams)
+			if not r then
+				return true
+			end
+			local part = r.Instance
+			if (part.CanCollide or part:GetAttribute("ClosedCFrame") ~= nil) and not isHidden(part, player.UserId) then
+				return false
+			end
+			table.insert(ignore, part)
+		end
+		return true
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and inView(st, part) then
+			local cf, h = part.CFrame, part.Size / 2
+			local up = math.abs(cf.RightVector.Y) * h.X + math.abs(cf.UpVector.Y) * h.Y + math.abs(cf.LookVector.Y) * h.Z
+			for _, dy in { 0, 0.8, -0.8 } do
+				if clear(cf.Position + Vector3.yAxis * (up * dy)) then
+					return true
+				end
+			end
 		end
 	end
 	return false

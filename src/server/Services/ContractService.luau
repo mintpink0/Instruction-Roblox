@@ -64,7 +64,7 @@ local function startSpots(count)
 	local start = MapData.PlayerStart
 	local look = start.Look.Unit
 	local right = look:Cross(Vector3.yAxis).Unit
-	local offsets = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, -1 }, { 1, -1 }, { -1, -1 }, { 2, 0 }, { -2, 0 }, { 2, -1 }, { -2, -1 }, { 0, 1 }, { 1, 1 }, { -1, 1 } }
+	local offsets = { { 1, 0 }, { -1, 0 }, { 0, -1 }, { 1, -1 }, { -1, -1 }, { 2, 0 }, { -2, 0 }, { 2, -1 }, { -2, -1 }, { 0, 1 }, { 1, 1 }, { -1, 1 } }
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local chars = {}
@@ -76,32 +76,26 @@ local function startSpots(count)
 	params.FilterDescendantsInstances = chars
 	params.RespectCanCollide = true
 
-	local spots = {}
+	local spots = { start.Position } -- 첫 사람은 CCTV 화면 앞 그대로(유니티 StartView가 빈 자리로 고른 곳)
 	for _, o in ipairs(offsets) do
+		if #spots >= count then
+			break
+		end
 		local pos = start.Position + right * (o[1] * SPREAD) + look * (o[2] * SPREAD)
 		if #workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(2, 4.5, 2), params) == 0 then
 			table.insert(spots, pos)
-		end
-		if #spots >= count then
-			break
 		end
 	end
 	while #spots < count do
 		table.insert(spots, start.Position)
 	end
-	return spots, look
+	return spots
 end
 
 local function sendToGuardRoom(players)
-	local spots, look = startSpots(#players)
-	-- 카메라 시선 속성(CameraController): yaw 0 = −Z, −90 = +X
-	local yaw = math.deg(math.atan2(-look.X, -look.Z))
+	local spots = startSpots(#players)
 	for i, p in ipairs(players) do
-		local character = p.Character
-		if character then
-			character:PivotTo(CFrame.lookAlong(spots[i], look))
-			character:SetAttribute("FaceLook", Vector3.new(yaw, 0, os.clock() % 1))
-		end
+		NightService.PlaceAtStart(p, spots[i])
 	end
 end
 
